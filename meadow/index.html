@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Meadow Day — Tap &amp; Roar</title>
+<meta name="description" content="Peekaboo and feeding games with everyday animals, in Hindi and English, for toddlers and their grown-ups. No ads, no sign-up, works offline.">
+<meta name="theme-color" content="#63c4f2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!-- No analytics, fonts or other third-party requests on this page:
+     a child's play should not be tracked. -->
+<link rel="stylesheet" href="meadow.css?v=1">
+</head>
+<body class="phase-day">
+
+  <!-- ============ START: the tap that unlocks sound ============ -->
+  <section id="start" class="screen start is-active" aria-label="Start">
+    <div class="sky-deco" aria-hidden="true">
+      <span class="cloud c1"></span><span class="cloud c2"></span>
+    </div>
+    <button id="playBtn" class="sun-btn" type="button" aria-label="Tap the sun to play">
+      <span aria-hidden="true">☀️</span>
+    </button>
+    <p class="start-title">Meadow Day</p>
+    <p class="start-sub">Tap the sun to play</p>
+    <div class="start-links">
+      <button id="startGate" class="gate-btn" type="button" aria-label="Grown-ups: press and hold for 3 seconds">
+        <span class="gate-ring" aria-hidden="true"></span>
+        <span class="gate-label">Grown-ups: hold 3 sec</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ============ MEADOW ============ -->
+  <main id="meadow" class="screen meadow" aria-label="Meadow" hidden>
+    <div class="sky" aria-hidden="true">
+      <span class="sun-disc"></span>
+      <span class="cloud c1"></span><span class="cloud c2"></span>
+    </div>
+    <div class="grass" aria-hidden="true"></div>
+
+    <nav class="parent-bar" aria-label="Grown-up controls">
+      <button id="muteBtn" class="pill" type="button" aria-label="Mute" aria-pressed="false">🔊</button>
+      <button id="meadowGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds">
+        <span class="gate-ring" aria-hidden="true"></span>
+        <span class="gate-label">⚙︎</span>
+      </button>
+    </nav>
+
+    <!-- Peekaboo Meadow -->
+    <section id="peekaboo" class="scene is-active" aria-label="Peekaboo: who is hiding?">
+      <div id="spots" class="spots"></div>
+      <p id="peekCaption" class="caption" aria-live="polite"></p>
+    </section>
+
+    <!-- Feed the Friends -->
+    <section id="feed" class="scene" aria-label="Feed the friends" hidden>
+      <div class="diner">
+        <div id="wish" class="wish" aria-hidden="true"></div>
+        <div id="diner" class="diner-animal" role="img"></div>
+      </div>
+      <div id="tray" class="tray"></div>
+      <p id="feedCaption" class="caption" aria-live="polite"></p>
+    </section>
+
+    <!-- Scene switch: two big picture buttons, no words needed -->
+    <nav class="scene-switch" aria-label="Games">
+      <button id="toPeek" class="scene-btn is-on" type="button" aria-label="Peekaboo">🙈</button>
+      <button id="toFeed" class="scene-btn" type="button" aria-label="Feed the friends">🍌</button>
+    </nav>
+  </main>
+
+  <!-- ============ SUNSET: the gentle built-in ending ============ -->
+  <section id="night" class="screen night" aria-label="Good night" hidden>
+    <span class="moon" aria-hidden="true">🌙</span>
+    <span class="stars" aria-hidden="true">✨ ⭐ ✨</span>
+    <div id="sleepers" class="sleepers" aria-hidden="true"></div>
+    <p id="nightCaption" class="night-caption">Shubh ratri · Good night</p>
+    <button id="nightGate" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: press and hold for 3 seconds to play again">
+      <span class="gate-ring" aria-hidden="true"></span>
+      <span class="gate-label">Grown-ups: hold 3 sec</span>
+    </button>
+  </section>
+
+  <!-- ============ GROWN-UPS PANEL (behind the hold gate) ============ -->
+  <div id="parent" class="parent-overlay" hidden>
+    <div class="parent-card" role="dialog" aria-modal="true" aria-labelledby="parentTitle">
+      <header class="parent-head">
+        <h2 id="parentTitle">For grown-ups</h2>
+        <button id="parentClose" class="pill" type="button" aria-label="Close">✕</button>
+      </header>
+
+      <p class="parent-note">Play together: name the animals, copy their sounds, ask "Where's the cow?". Play ends with a sunset when the timer runs out.</p>
+
+      <label class="field">
+        <span>Child's name</span>
+        <input id="childName" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Kashvi">
+      </label>
+
+      <fieldset class="field">
+        <legend>Language</legend>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="lang" value="hi"> हिंदी</label>
+          <label><input type="radio" name="lang" value="en"> English</label>
+          <label><input type="radio" name="lang" value="both"> Both</label>
+        </div>
+      </fieldset>
+
+      <label class="field">
+        <span>Play time</span>
+        <select id="minutes"></select>
+      </label>
+
+      <section class="field voices">
+        <h3>Family voices</h3>
+        <p class="parent-note">Record Mama, Papa, Dadi or Nani saying a word, and your child hears them in the game. Recordings stay on this phone and are never uploaded. Anything not recorded uses the phone's own narrator voice.</p>
+        <p id="recordUnsupported" class="parent-warn" hidden>This browser can't record. Try Chrome on Android or Safari on iPhone.</p>
+        <div id="voiceList" class="voice-list"></div>
+      </section>
+
+      <footer class="parent-foot">
+        <a class="foot-link" href="../">A to Z letters</a>
+        <button id="parentDone" class="done-btn" type="button">Done</button>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.mjs?v=1"></script>
+</body>
+</html>

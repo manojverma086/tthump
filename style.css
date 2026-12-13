@@ -709,6 +709,11 @@ button { font-family: inherit; border: none; cursor: pointer; }
   z-index: 1;
 }
 
+.meadow-day-launch {
+  text-decoration: none;
+  background: linear-gradient(180deg, var(--grass-light) 0%, var(--grass-dark) 100%);
+}
+
 .stories-launch-icon { font-size: 1.25em; line-height: 1; }
 
 .stories-launch-text { line-height: 1.1; }

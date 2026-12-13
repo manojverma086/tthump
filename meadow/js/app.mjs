@@ -1,0 +1,817 @@
+/* =========================================================
+   Meadow Day — the page
+   Peekaboo Meadow + Feed the Friends, family voices, sunset ending.
+   Everything runs on the phone: no accounts, no analytics, and family
+   recordings never leave the device.
+   ========================================================= */
+
+import {
+  ANIMALS,
+  FOODS,
+  HIDING_SPOTS,
+  PHRASES,
+  PHRASE_LABELS,
+  SESSION_MINUTES,
+  foodById
+} from "./data.mjs";
+import {
+  normalizeSettings,
+  languageSequence,
+  phraseText,
+  pickSpot,
+  pickAnimal,
+  foodChoices,
+  isRightFood,
+  isNearTarget,
+  createSession,
+  sessionPhase,
+  gateProgress,
+  GATE_HOLD_MS
+} from "./logic.mjs";
+import * as clips from "./voice-store.mjs";
+
+const SETTINGS_KEY = "meadowDay.settings";
+const NIGHT_KEY = "meadowDay.nightAt";
+const REST_AFTER_SUNSET_MS = 30 * 60 * 1000;
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------------- settings ---------------- */
+
+function loadSettings() {
+  try {
+    return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
+  } catch {
+    return normalizeSettings({});
+  }
+}
+let settings = loadSettings();
+function saveSettings() {
+  settings = normalizeSettings(settings);
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* private mode */ }
+}
+
+/* ---------------- audio ---------------- */
+
+let ctx = null;
+let master = null;
+let muted = false;
+let playToken = 0;
+const liveSources = new Set();
+const bufferCache = new Map(); // url or clip key -> AudioBuffer
+let clipKeys = new Set();
+
+function ensureAudio() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : 0.8;
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  return ctx;
+}
+
+function decode(arrayBuffer) {
+  return new Promise((resolve, reject) => {
+    // Older Safari only supports the callback form.
+    const p = ctx.decodeAudioData(arrayBuffer, resolve, reject);
+    if (p && typeof p.then === "function") p.then(resolve, reject);
+  });
+}
+
+async function bufferFromUrl(url) {
+  if (bufferCache.has(url)) return bufferCache.get(url);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Missing sound " + url);
+  const buf = await decode(await res.arrayBuffer());
+  bufferCache.set(url, buf);
+  return buf;
+}
+
+async function bufferFromClip(key) {
+  const cacheKey = "clip:" + key;
+  if (bufferCache.has(cacheKey)) return bufferCache.get(cacheKey);
+  const blob = await clips.getClip(key);
+  if (!blob) throw new Error("No clip " + key);
+  const buf = await decode(await blob.arrayBuffer());
+  bufferCache.set(cacheKey, buf);
+  return buf;
+}
+
+function playBuffer(buf, maxSec = 4) {
+  return new Promise((resolve) => {
+    if (!ctx || !buf) return resolve();
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(master);
+    liveSources.add(src);
+    src.onended = () => {
+      liveSources.delete(src);
+      resolve();
+    };
+    src.start(0, 0, Math.min(buf.duration, maxSec));
+  });
+}
+
+/* Narrator: the phone's own text-to-speech, used for any line nobody recorded. */
+let voices = [];
+function refreshVoices() {
+  if ("speechSynthesis" in window) voices = window.speechSynthesis.getVoices() || [];
+}
+if ("speechSynthesis" in window) {
+  refreshVoices();
+  window.speechSynthesis.addEventListener?.("voiceschanged", refreshVoices);
+}
+
+function pickVoice(lang) {
+  const by = (pred) => voices.find(pred);
+  if (lang === "hi") {
+    return by((v) => /^hi/i.test(v.lang)) || by((v) => /en[-_]IN/i.test(v.lang)) || null;
+  }
+  return by((v) => /en[-_]IN/i.test(v.lang)) || by((v) => /^en/i.test(v.lang)) || null;
+}
+
+function speak(text, lang) {
+  return new Promise((resolve) => {
+    if (!text || !("speechSynthesis" in window)) return resolve();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = pickVoice(lang);
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : lang === "hi" ? "hi-IN" : "en-IN";
+    u.rate = 0.85;
+    u.pitch = 1.15;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      resolve();
+    };
+    u.onend = done;
+    u.onerror = done;
+    // Some Android browsers never fire onend; don't let the game hang.
+    setTimeout(done, 1500 + text.length * 120);
+    window.speechSynthesis.speak(u);
+  });
+}
+
+function stopAllSound() {
+  playToken++;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  for (const s of liveSources) {
+    try { s.stop(); } catch { /* already stopped */ }
+  }
+  liveSources.clear();
+}
+
+/** One spoken line: family recording if there is one, else a bundled clip, else narrator. */
+async function playLine(line) {
+  if (muted) return;
+  if (line.rec && clipKeys.has(line.rec)) {
+    try {
+      return await playBuffer(await bufferFromClip(line.rec), 6);
+    } catch { /* fall through to the next source */ }
+  }
+  if (line.url) {
+    try {
+      return await playBuffer(await bufferFromUrl(line.url), 3);
+    } catch { /* fall through */ }
+  }
+  return speak(line.text, line.lang);
+}
+
+/** Play lines in order. A new call interrupts the old one, so every tap feels instant. */
+async function say(lines) {
+  stopAllSound();
+  const token = playToken;
+  for (const line of lines) {
+    if (token !== playToken) return false;
+    await playLine(line);
+  }
+  return token === playToken;
+}
+
+const langs = () => languageSequence(settings.lang);
+const nameLines = (a) => langs().map((l) => ({ rec: `animal:${a.id}:${l}`, text: a[l], lang: l }));
+const foodLines = (f) => langs().map((l) => ({ rec: `food:${f.id}:${l}`, text: f[l], lang: l }));
+const callLine = (a) => ({ rec: `call:${a.id}`, url: a.sound, text: a.call, lang: "en" });
+const phraseLines = (key) =>
+  langs().map((l) => ({ rec: `phrase:${key}:${l}`, text: phraseText(key, l, settings.childName), lang: l }));
+
+/* Tiny sound effects made in code (no files): pop, rustle, munch. */
+function sfx(kind) {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime;
+  const g = ctx.createGain();
+  g.connect(master);
+  if (kind === "pop") {
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(420, t);
+    o.frequency.exponentialRampToValueAtTime(980, t + 0.12);
+    g.gain.setValueAtTime(0.25, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    o.connect(g);
+    o.start(t);
+    o.stop(t + 0.2);
+    return;
+  }
+  // Noise-based: rustle (soft, long) or munch (three short bites)
+  const len = kind === "munch" ? 0.5 : 0.35;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = kind === "munch" ? "lowpass" : "bandpass";
+  f.frequency.value = kind === "munch" ? 900 : 2500;
+  src.connect(f);
+  f.connect(g);
+  g.gain.setValueAtTime(0, t);
+  if (kind === "munch") {
+    [0, 0.16, 0.32].forEach((d) => {
+      g.gain.linearRampToValueAtTime(0.35, t + d + 0.02);
+      g.gain.linearRampToValueAtTime(0, t + d + 0.1);
+    });
+  } else {
+    g.gain.linearRampToValueAtTime(0.12, t + 0.05);
+    g.gain.linearRampToValueAtTime(0, t + len);
+  }
+  src.start(t);
+}
+
+/* ---------------- screens ---------------- */
+
+const screens = { start: $("start"), meadow: $("meadow"), night: $("night") };
+function show(name) {
+  for (const [key, el] of Object.entries(screens)) {
+    const on = key === name;
+    el.hidden = !on;
+    el.classList.toggle("is-active", on);
+  }
+}
+
+function setPhase(phase) {
+  document.body.classList.remove("phase-day", "phase-evening", "phase-night");
+  document.body.classList.add("phase-" + phase);
+}
+
+/* ---------------- peekaboo meadow ---------------- */
+
+const spotsEl = $("spots");
+const peekCaption = $("peekCaption");
+const peek = { spot: 0, animal: null, revealed: false, misses: 0, finds: 0, recent: [], busy: false };
+
+HIDING_SPOTS.forEach((spot, i) => {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "spot";
+  btn.dataset.index = String(i);
+  btn.setAttribute("aria-label", spot.en);
+  btn.innerHTML = `<span class="peeker" aria-hidden="true"></span><span class="cover" aria-hidden="true">${spot.emoji}</span>`;
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    tapSpot(i);
+  });
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      tapSpot(i);
+    }
+  });
+  spotsEl.appendChild(btn);
+});
+const spotEls = () => Array.from(spotsEl.children);
+
+function hideNextAnimal(announce) {
+  peek.animal = pickAnimal(peek.recent);
+  peek.recent.push(peek.animal.id);
+  peek.spot = pickSpot(HIDING_SPOTS.length, peek.spot);
+  peek.revealed = false;
+  peek.misses = 0;
+  spotEls().forEach((el, i) => {
+    el.classList.remove("reveal", "hint");
+    const peeker = el.querySelector(".peeker");
+    peeker.textContent = i === peek.spot ? peek.animal.emoji : "";
+    peeker.classList.toggle("dark", i === peek.spot && peek.animal.tint === "dark");
+  });
+  peekCaption.textContent = "";
+  if (announce) say(phraseLines("who"));
+}
+
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth; // restart the CSS animation
+  el.classList.add(cls);
+}
+
+async function tapSpot(i) {
+  ensureAudio();
+  const el = spotEls()[i];
+  if (i !== peek.spot) {
+    replay(el, "rustle");
+    sfx("rustle");
+    flutter(el);
+    peek.misses++;
+    // After two empty spots, the hiding place gives a little wiggle.
+    if (peek.misses >= 2 && !peek.revealed) replay(spotEls()[peek.spot], "hint");
+    return;
+  }
+  const a = peek.animal;
+  if (peek.revealed) {
+    replay(el, "wiggle");
+    say([callLine(a)]);
+    return;
+  }
+  if (peek.busy) return;
+  peek.busy = true;
+  peek.revealed = true;
+  peek.finds++;
+  el.classList.remove("hint");
+  el.classList.add("reveal");
+  sfx("pop");
+  peekCaption.textContent = `${a.hi} · ${a.en}`;
+  const lines = [callLine(a), ...nameLines(a)];
+  if (peek.finds % 3 === 0) lines.push(...phraseLines("praise"));
+  const started = Date.now();
+  const finished = await say(lines);
+  const wait = Math.max(0, 2200 - (Date.now() - started));
+  setTimeout(() => {
+    peek.busy = false;
+    if (!screens.meadow.classList.contains("is-active") || activeScene !== "peek") return;
+    if (endIfNight()) return;
+    hideNextAnimal(finished && peek.finds % 2 === 0);
+  }, wait + 600);
+}
+
+function flutter(fromEl) {
+  const b = document.createElement("span");
+  b.className = "flutter";
+  b.textContent = Math.random() < 0.5 ? "🦋" : "🍃";
+  b.setAttribute("aria-hidden", "true");
+  fromEl.appendChild(b);
+  setTimeout(() => b.remove(), 1400);
+}
+
+/* ---------------- feed the friends ---------------- */
+
+const dinerEl = $("diner");
+const wishEl = $("wish");
+const trayEl = $("tray");
+const feedCaption = $("feedCaption");
+const feed = { animal: null, recent: [], busy: false, fed: 0 };
+
+function newDiner() {
+  feed.animal = pickAnimal(feed.recent);
+  feed.recent.push(feed.animal.id);
+  feed.busy = false;
+  const a = feed.animal;
+  dinerEl.textContent = a.emoji;
+  dinerEl.classList.toggle("dark", a.tint === "dark");
+  dinerEl.setAttribute("aria-label", `${a.en}, hungry`);
+  dinerEl.className = dinerEl.className.replace(/\b(munch|shake|dance)\b/g, "").trim();
+  replay(dinerEl, "arrive");
+  wishEl.textContent = foodById[a.food].emoji;
+  replay(wishEl, "pop-in");
+  feedCaption.textContent = `${a.hi} · ${a.en}`;
+  trayEl.innerHTML = "";
+  for (const f of foodChoices(a)) trayEl.appendChild(foodButton(f));
+  say([callLine(a), ...phraseLines("hungry")]);
+}
+
+function foodButton(f) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "food";
+  btn.textContent = f.emoji;
+  btn.dataset.food = f.id;
+  btn.setAttribute("aria-label", f.en);
+
+  let start = null;
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    ensureAudio();
+    if (feed.busy) return;
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    try { btn.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
+    btn.classList.add("lifted");
+  });
+  btn.addEventListener("pointermove", (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    btn.style.transform = `translate(${e.clientX - start.x}px, ${e.clientY - start.y}px) scale(1.15)`;
+  });
+  const end = (e, cancelled) => {
+    if (!start || e.pointerId !== start.id) return;
+    const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    start = null;
+    btn.classList.remove("lifted");
+    const r = dinerEl.getBoundingClientRect();
+    const pad = Math.max(90, Math.min(window.innerWidth, window.innerHeight) * 0.18);
+    // Any tap counts; a drag counts if it ends anywhere near the animal.
+    if (!cancelled && (moved < 14 || isNearTarget({ x: e.clientX, y: e.clientY }, r, pad))) {
+      offer(f, btn);
+    } else {
+      springBack(btn);
+    }
+  };
+  btn.addEventListener("pointerup", (e) => end(e, false));
+  btn.addEventListener("pointercancel", (e) => end(e, true));
+  btn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      ensureAudio();
+      if (!feed.busy) offer(f, btn);
+    }
+  });
+  return btn;
+}
+
+function springBack(btn) {
+  btn.style.transition = "transform 0.35s cubic-bezier(.3,1.6,.5,1)";
+  btn.style.transform = "";
+  setTimeout(() => (btn.style.transition = ""), 400);
+}
+
+function flyTo(btn, target, scale) {
+  const a = btn.getBoundingClientRect();
+  const b = target.getBoundingClientRect();
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+  const dy = b.top + b.height * 0.6 - (a.top + a.height / 2);
+  btn.style.transition = "transform 0.4s ease-in, opacity 0.4s ease-in";
+  btn.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+}
+
+async function offer(f, btn) {
+  if (feed.busy) return;
+  const a = feed.animal;
+  if (isRightFood(a, f.id)) {
+    feed.busy = true;
+    feed.fed++;
+    flyTo(btn, dinerEl, 0.3);
+    btn.style.opacity = "0";
+    setTimeout(() => {
+      replay(dinerEl, "munch");
+      sfx("munch");
+    }, 380);
+    wishEl.textContent = "💛";
+    const lines = [...foodLines(f), ...phraseLines("yum")];
+    if (feed.fed % 2 === 0) lines.push(...phraseLines("praise"));
+    const started = Date.now();
+    setTimeout(() => replay(dinerEl, "dance"), 900);
+    await new Promise((r) => setTimeout(r, 420));
+    await say(lines);
+    const wait = Math.max(0, 2600 - (Date.now() - started));
+    setTimeout(() => {
+      if (!screens.meadow.classList.contains("is-active") || activeScene !== "feed") {
+        feed.busy = false;
+        return;
+      }
+      if (endIfNight()) return;
+      newDiner();
+    }, wait + 400);
+  } else {
+    // A playful head-shake, never a buzzer. The animal names what it wants.
+    replay(dinerEl, "shake");
+    replay(wishEl, "pop-in");
+    springBack(btn);
+    say(foodLines(foodById[a.food]));
+  }
+}
+
+/* ---------------- scene switch ---------------- */
+
+let activeScene = "peek";
+function setScene(name) {
+  activeScene = name;
+  $("peekaboo").hidden = name !== "peek";
+  $("feed").hidden = name !== "feed";
+  $("peekaboo").classList.toggle("is-active", name === "peek");
+  $("feed").classList.toggle("is-active", name === "feed");
+  $("toPeek").classList.toggle("is-on", name === "peek");
+  $("toFeed").classList.toggle("is-on", name === "feed");
+  peek.busy = false;
+  feed.busy = false;
+  if (name === "peek") hideNextAnimal(true);
+  else newDiner();
+}
+$("toPeek").addEventListener("click", () => { ensureAudio(); if (activeScene !== "peek") setScene("peek"); });
+$("toFeed").addEventListener("click", () => { ensureAudio(); if (activeScene !== "feed") setScene("feed"); });
+
+/* ---------------- session + sunset ---------------- */
+
+let session = null;
+let pausedAt = null;
+let clock = null;
+
+function startPlay() {
+  ensureAudio();
+  session = createSession(settings.minutes, Date.now());
+  try { localStorage.removeItem(NIGHT_KEY); } catch { /* ignore */ }
+  setPhase("day");
+  show("meadow");
+  // Warm up the bundled animal clips so the first tap is instant.
+  ANIMALS.filter((a) => a.sound).forEach((a) => bufferFromUrl(a.sound).catch(() => {}));
+  setScene(activeScene);
+  clearInterval(clock);
+  clock = setInterval(tick, 1000);
+}
+
+function tick() {
+  if (!session || pausedAt) return;
+  const phase = sessionPhase(session, Date.now());
+  if (phase === "evening") setPhase("evening");
+  if (phase === "night") endIfNight();
+}
+
+/** Go to the sunset once the current little moment has finished. */
+function endIfNight() {
+  if (!session || pausedAt || sessionPhase(session, Date.now()) !== "night") return false;
+  if (peek.busy || feed.busy) return false;
+  goNight(true);
+  return true;
+}
+
+function goNight(speakIt) {
+  clearInterval(clock);
+  session = null;
+  stopAllSound();
+  setPhase("night");
+  const sleepers = $("sleepers");
+  sleepers.innerHTML = "";
+  for (const a of ANIMALS) {
+    const s = document.createElement("span");
+    s.className = "sleeper" + (a.tint === "dark" ? " dark" : "");
+    s.textContent = a.emoji;
+    sleepers.appendChild(s);
+  }
+  $("nightCaption").textContent = settings.childName
+    ? `Shubh ratri, ${settings.childName} · Good night`
+    : "Shubh ratri · Good night";
+  show("night");
+  try { localStorage.setItem(NIGHT_KEY, String(Date.now())); } catch { /* ignore */ }
+  if (speakIt) say([...phraseLines("sunset"), ...phraseLines("goodnight")]);
+}
+
+/* ---------------- grown-up gate (press and hold) ---------------- */
+
+function holdGate(btn, onOpen) {
+  let startAt = 0;
+  let raf = 0;
+  const ring = btn.querySelector(".gate-ring");
+  const set = (p) => ring && ring.style.setProperty("--p", String(p));
+  const step = () => {
+    const p = gateProgress(Date.now() - startAt, GATE_HOLD_MS);
+    set(p);
+    if (p >= 1) {
+      cancel();
+      onOpen();
+      return;
+    }
+    raf = requestAnimationFrame(step);
+  };
+  const begin = (e) => {
+    e.preventDefault();
+    if (raf) return;
+    startAt = Date.now();
+    btn.classList.add("holding");
+    raf = requestAnimationFrame(step);
+  };
+  const cancel = () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    btn.classList.remove("holding");
+    set(0);
+  };
+  btn.addEventListener("pointerdown", begin);
+  btn.addEventListener("pointerup", cancel);
+  btn.addEventListener("pointerleave", cancel);
+  btn.addEventListener("pointercancel", cancel);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  btn.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && !e.repeat) begin(e);
+  });
+  btn.addEventListener("keyup", cancel);
+}
+
+holdGate($("startGate"), openParent);
+holdGate($("meadowGate"), openParent);
+holdGate($("nightGate"), startPlay);
+
+/* ---------------- grown-ups panel ---------------- */
+
+const parentEl = $("parent");
+
+function openParent() {
+  stopAllSound();
+  if (session) pausedAt = Date.now();
+  $("childName").value = settings.childName;
+  document.querySelectorAll('input[name="lang"]').forEach((r) => (r.checked = r.value === settings.lang));
+  $("minutes").value = String(settings.minutes);
+  renderVoiceList();
+  parentEl.hidden = false;
+  $("parentDone").focus();
+}
+
+function closeParent() {
+  settings.childName = $("childName").value;
+  const lang = document.querySelector('input[name="lang"]:checked');
+  if (lang) settings.lang = lang.value;
+  const newMinutes = Number($("minutes").value);
+  const minutesChanged = newMinutes !== settings.minutes;
+  settings.minutes = newMinutes;
+  saveSettings();
+  stopRecording();
+  parentEl.hidden = true;
+  if (session && pausedAt) {
+    // The clock pauses while a grown-up is in settings.
+    session.endsAt += Date.now() - pausedAt;
+    if (minutesChanged) session = createSession(settings.minutes, Date.now());
+    pausedAt = null;
+  }
+}
+
+$("parentClose").addEventListener("click", closeParent);
+$("parentDone").addEventListener("click", closeParent);
+parentEl.addEventListener("keydown", (e) => { if (e.key === "Escape") closeParent(); });
+
+const minutesSel = $("minutes");
+for (const m of SESSION_MINUTES) {
+  const o = document.createElement("option");
+  o.value = String(m);
+  o.textContent = `${m} minutes`;
+  minutesSel.appendChild(o);
+}
+
+function voiceGroups() {
+  const name = $("childName").value.trim();
+  return [
+    {
+      title: "Animal names",
+      rows: ANIMALS.flatMap((a) => [
+        { key: `animal:${a.id}:hi`, icon: a.emoji, label: `${a.hi} (Hindi)`, dark: a.tint === "dark" },
+        { key: `animal:${a.id}:en`, icon: a.emoji, label: `${a.en} (English)`, dark: a.tint === "dark" }
+      ])
+    },
+    {
+      title: "Animal sounds",
+      rows: ANIMALS.map((a) => ({ key: `call:${a.id}`, icon: a.emoji, label: `${a.en}: “${a.call}”`, dark: a.tint === "dark" }))
+    },
+    {
+      title: "Foods",
+      rows: FOODS.flatMap((f) => [
+        { key: `food:${f.id}:hi`, icon: f.emoji, label: `${f.hi} (Hindi)` },
+        { key: `food:${f.id}:en`, icon: f.emoji, label: `${f.en} (English)` }
+      ])
+    },
+    {
+      title: "Little phrases",
+      rows: Object.keys(PHRASES).flatMap((k) => [
+        { key: `phrase:${k}:hi`, icon: "💬", label: `${phraseText(k, "hi", name)}`, hint: PHRASE_LABELS[k] },
+        { key: `phrase:${k}:en`, icon: "💬", label: `${phraseText(k, "en", name)}`, hint: PHRASE_LABELS[k] }
+      ])
+    }
+  ];
+}
+
+let recording = null; // { key, handle }
+
+function renderVoiceList() {
+  const list = $("voiceList");
+  const can = clips.recordingSupported();
+  $("recordUnsupported").hidden = can;
+  list.innerHTML = "";
+  voiceGroups().forEach((g, gi) => {
+    const det = document.createElement("details");
+    det.className = "voice-group";
+    if (gi === 0) det.open = true;
+    const recorded = g.rows.filter((r) => clipKeys.has(r.key)).length;
+    const sum = document.createElement("summary");
+    sum.textContent = `${g.title} (${recorded}/${g.rows.length} recorded)`;
+    det.appendChild(sum);
+    for (const r of g.rows) det.appendChild(voiceRow(r, can));
+    list.appendChild(det);
+  });
+}
+
+function voiceRow(r, can) {
+  const row = document.createElement("div");
+  row.className = "voice-row";
+  const has = clipKeys.has(r.key);
+  const isRec = recording && recording.key === r.key;
+  row.innerHTML = `
+    <span class="v-icon${r.dark ? " dark" : ""}" aria-hidden="true"></span>
+    <span class="v-label"></span>
+    <button type="button" class="v-btn v-rec${isRec ? " is-recording" : ""}"></button>
+    <button type="button" class="v-btn v-play" aria-label="Play">▶</button>
+    <button type="button" class="v-btn v-del" aria-label="Delete">✕</button>`;
+  row.querySelector(".v-icon").textContent = r.icon;
+  row.querySelector(".v-label").textContent = r.label;
+  if (r.hint) row.querySelector(".v-label").title = r.hint;
+  const rec = row.querySelector(".v-rec");
+  rec.textContent = isRec ? "■ Stop" : has ? "● Redo" : "● Record";
+  rec.setAttribute("aria-label", isRec ? "Stop recording" : `Record ${r.label}`);
+  rec.disabled = !can || Boolean(recording && !isRec);
+  rec.addEventListener("click", () => (isRec ? stopRecording() : startRecording(r.key)));
+  const play = row.querySelector(".v-play");
+  play.disabled = !has;
+  play.addEventListener("click", async () => {
+    ensureAudio();
+    stopAllSound();
+    try { await playBuffer(await bufferFromClip(r.key), 6); } catch { /* ignore */ }
+  });
+  const del = row.querySelector(".v-del");
+  del.disabled = !has;
+  del.addEventListener("click", async () => {
+    await clips.deleteClip(r.key).catch(() => {});
+    clipKeys.delete(r.key);
+    bufferCache.delete("clip:" + r.key);
+    renderVoiceList();
+  });
+  return row;
+}
+
+async function startRecording(key) {
+  ensureAudio();
+  stopAllSound();
+  try {
+    const handle = await clips.recordClip();
+    recording = { key, handle };
+    renderVoiceList();
+    const blob = await handle.done;
+    if (blob && blob.size > 0) {
+      await clips.saveClip(key, blob);
+      clipKeys.add(key);
+      bufferCache.delete("clip:" + key);
+    }
+  } catch (err) {
+    console.warn("Recording failed:", err);
+    const warn = $("recordUnsupported");
+    warn.textContent = "The microphone isn't available. Allow microphone access for this site and try again.";
+    warn.hidden = false;
+  } finally {
+    recording = null;
+    if (!parentEl.hidden) {
+      const openTitles = Array.from(document.querySelectorAll(".voice-group[open] summary")).map((s) => s.textContent.split(" (")[0]);
+      renderVoiceList();
+      document.querySelectorAll(".voice-group").forEach((d) => {
+        d.open = openTitles.includes(d.querySelector("summary").textContent.split(" (")[0]);
+      });
+    }
+  }
+}
+
+function stopRecording() {
+  if (recording) recording.handle.stop();
+}
+
+$("childName").addEventListener("input", () => {
+  // Keep the phrase labels showing the name as it's typed.
+  if (!parentEl.hidden) {
+    const open = Array.from(document.querySelectorAll(".voice-group")).map((d) => d.open);
+    renderVoiceList();
+    document.querySelectorAll(".voice-group").forEach((d, i) => (d.open = open[i]));
+  }
+});
+
+/* ---------------- start ---------------- */
+
+const playBtn = $("playBtn");
+let starting = false;
+function onPlay(e) {
+  e.preventDefault();
+  if (starting) return;
+  starting = true;
+  startPlay();
+  setTimeout(() => (starting = false), 500);
+}
+playBtn.addEventListener("pointerdown", onPlay);
+playBtn.addEventListener("click", onPlay);
+
+$("muteBtn").addEventListener("click", () => {
+  muted = !muted;
+  $("muteBtn").textContent = muted ? "🔇" : "🔊";
+  $("muteBtn").setAttribute("aria-pressed", String(muted));
+  if (master) master.gain.value = muted ? 0 : 0.8;
+  if (muted) stopAllSound();
+});
+
+// Pause sound when the app goes to the background.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopAllSound();
+});
+
+clips.listClipKeys().then((keys) => (clipKeys = new Set(keys))).catch(() => {});
+
+// Opened again soon after a sunset? Stay on the sleeping meadow.
+try {
+  const nightAt = Number(localStorage.getItem(NIGHT_KEY) || 0);
+  if (nightAt && Date.now() - nightAt < REST_AFTER_SUNSET_MS) goNight(false);
+} catch { /* ignore */ }
+
+// Offline play and "Add to home screen".
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Offline mode unavailable:", err));
+}
