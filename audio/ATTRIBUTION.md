@@ -13,6 +13,9 @@ Audio files are downloaded by `npm run fetch-audio` from [Internet Archive](http
 | `audio/stories/en/tortoise-race.mp3` | tortoise-race | [78rpm — Aesop](https://archive.org/details/78_the-tortoise-and-the-hare_sterling-holloway-aesop-idriss-tibbles-paul-fitzpatrick_gbia0459280b) |
 | `audio/rhymes/hi/nani-teri-morni.mp3` | nani-teri-morni | [Archive community upload](https://archive.org/details/nani-teri-morni) |
 | `audio/rhymes/hi/chanda-mama.mp3` | chanda-mama | [Archive community upload](https://archive.org/details/chanda-mama-dur-ke) |
+| `audio/rhymes/hi/aloo-kachaloo.mp3` | aloo-kachaloo | [Archive — Aloo Kachalu](https://archive.org/details/aloo-kachalu) |
+| `audio/rhymes/hi/ek-kauwa-pyasa.mp3` | ek-kauwa-pyasa | [Archive — Ek Kauwa Pyasa](https://archive.org/details/ek-kauwa-pyasa-tha) |
+| `audio/rhymes/hi/lakdi-ki-kathi.mp3` | lakdi-ki-kathi | [Archive — Lakdi Ki Kathi](https://archive.org/details/lakdi-ki-kathi_202503) |
 
 Historical **78rpm** children’s recordings are generally public domain in the United States. Hindi community uploads may have unclear rights — replace with your own recordings for commercial release if needed.
 

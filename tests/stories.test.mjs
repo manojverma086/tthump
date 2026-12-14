@@ -62,6 +62,12 @@ describe("story locale JSON", () => {
     assert.ok(withAudio.length >= 5, "expected at least 5 English rhymes with audio");
   });
 
+  it("hi rhymes with audio cover the main set", async () => {
+    const pack = JSON.parse(await readFile(path.join(root, "stories/hi.json"), "utf8"));
+    const withAudio = (pack.rhymes || []).filter((r) => resolveStoryAudio(r));
+    assert.ok(withAudio.length >= 5, "expected at least 5 Hindi rhymes with audio");
+  });
+
   it("every referenced audio file exists on disk", async () => {
     const manifest = JSON.parse(await readFile(path.join(root, "audio/manifest.json"), "utf8"));
     const manifestPaths = new Set(manifest.files.map((f) => f.path));

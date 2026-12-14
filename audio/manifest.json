@@ -63,6 +63,27 @@
       "storyId": "chanda-mama",
       "source": "Internet Archive community upload",
       "archive": "https://archive.org/details/chanda-mama-dur-ke"
+    },
+    {
+      "path": "audio/rhymes/hi/aloo-kachaloo.mp3",
+      "url": "https://archive.org/download/aloo-kachalu/allokachalu.mp3",
+      "storyId": "aloo-kachaloo",
+      "source": "Internet Archive community upload",
+      "archive": "https://archive.org/details/aloo-kachalu"
+    },
+    {
+      "path": "audio/rhymes/hi/ek-kauwa-pyasa.mp3",
+      "url": "https://archive.org/download/ek-kauwa-pyasa-tha/Ek_Kauwa_Pyasa_Tha.mp3",
+      "storyId": "ek-kauwa-pyasa",
+      "source": "Internet Archive community upload",
+      "archive": "https://archive.org/details/ek-kauwa-pyasa-tha"
+    },
+    {
+      "path": "audio/rhymes/hi/lakdi-ki-kathi.mp3",
+      "url": "https://archive.org/download/lakdi-ki-kathi_202503/Lakdi_Ki_Kathi.mp3",
+      "storyId": "lakdi-ki-kathi",
+      "source": "Internet Archive community upload",
+      "archive": "https://archive.org/details/lakdi-ki-kathi_202503"
     }
   ]
 }

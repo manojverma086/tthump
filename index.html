@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
 <!-- Bump ASSET_VERSION after CSS/JS changes (Cloudflare caches static files). -->
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=9">
 
 <!-- ===================== ANALYTICS (privacy-friendly, no cookies) =====================
      Sign up free at https://www.cloudflare.com/web-analytics/ then paste your own
@@ -37,11 +37,15 @@
         <span class="tap-ring" aria-hidden="true"></span>
       </button>
       <p class="splash-title">Tap &amp; Roar</p>
-      <p class="splash-sub">Tap the sun to play!</p>
+      <p class="splash-sub">Tap the sun for animal sounds!</p>
+      <p id="splashTagline" class="splash-tagline">Big-screen rhymes &amp; songs — always free</p>
     </div>
-    <button id="storiesSplashBtn" class="stories-launch stories-launch--splash" type="button">
-      <span class="stories-launch-icon" aria-hidden="true">🎵</span>
-      <span class="stories-launch-text">Rhymes &amp; songs</span>
+    <button id="storiesSplashBtn" class="splash-tile" type="button">
+      <span class="splash-tile-art" aria-hidden="true">🎵 🐑 ⭐ 🌙</span>
+      <span class="splash-tile-body">
+        <span class="stories-launch-text">Rhymes &amp; songs</span>
+        <span id="splashRhymesHint" class="splash-tile-hint">Full-screen show — tap to pick a rhyme</span>
+      </span>
     </button>
   </div>
 
@@ -52,6 +56,7 @@
 
     <!-- Parent controls — top edge, away from toddler tap zone -->
     <nav class="parent-bar" aria-label="Parent controls">
+      <button id="storiesBarBtn" class="parent-pill parent-pill--rhymes" type="button" aria-haspopup="dialog" aria-controls="storiesModal" aria-label="Rhymes &amp; songs">🎵</button>
       <button id="feedbackBtn" class="parent-pill" aria-label="Send feedback" aria-haspopup="dialog" aria-controls="feedbackModal">💬</button>
       <button id="muteBtn" class="parent-pill" aria-label="Mute sounds" aria-pressed="false">🔊</button>
     </nav>
@@ -76,10 +81,22 @@
         <span id="animalName" class="animal-name"></span>
       </div>
 
-      <!-- Stage Mode — rhyme karaoke overlay on the meadow (not in modal) -->
+      <!-- Rhyme Theater — full-screen playback (free; stays out of the small modal) -->
       <div id="rhymeStage" class="rhyme-stage" hidden>
-        <span id="stageCharacter" class="stage-character" aria-hidden="true">🎵</span>
-        <p id="stageLyric" class="stage-lyric" aria-live="polite"></p>
+        <div class="theater-backdrop" aria-hidden="true">
+          <div class="theater-stars"></div>
+          <div class="theater-hills"></div>
+        </div>
+        <header class="theater-header">
+          <p id="stageTitle" class="stage-title"></p>
+          <button id="stageStopBtn" type="button" class="stage-stop-btn" hidden>Stop</button>
+        </header>
+        <div class="theater-stage">
+          <span id="stageCharacter" class="stage-character" aria-hidden="true">🎵</span>
+          <div class="stage-lyric-card">
+            <p id="stageLyric" class="stage-lyric" aria-live="polite"></p>
+          </div>
+        </div>
         <div class="stage-progress-wrap">
           <div id="stageProgress" class="stage-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="">
             <div id="stageProgressFill" class="stage-progress-fill"></div>
@@ -219,6 +236,7 @@
 
       <div class="stories-actions">
         <button type="button" id="storyPlayBtn" class="feedback-submit">Play story</button>
+        <button type="button" id="storyRecordBtn" class="stories-secondary" hidden>Record</button>
         <button type="button" id="storyEditBtn" class="stories-secondary" hidden>Edit story</button>
         <button type="button" id="storyStopBtn" class="stories-secondary" hidden>Stop</button>
       </div>
@@ -242,15 +260,16 @@
     <button type="button" id="storyMiniStop" class="story-mini-stop">Stop</button>
   </div>
 
-  <script src="js/legacy-cache-cleanup.js?v=2"></script>
-  <script src="js/voice-api-client.js?v=2"></script>
-  <script src="js/voice-clone-audio.js?v=2"></script>
-  <script src="js/mic.js?v=2"></script>
-  <script src="js/locale.js?v=2"></script>
-  <script src="js/voices.js?v=2"></script>
-  <script src="js/custom-stories.js?v=2"></script>
-  <script src="js/story-audio.js?v=2"></script>
-  <script src="js/stories.js?v=2"></script>
-  <script src="script.js?v=2"></script>
+  <script src="js/legacy-cache-cleanup.js?v=9"></script>
+  <script src="js/voice-api-client.js?v=9"></script>
+  <script src="js/voice-clone-audio.js?v=9"></script>
+  <script src="js/mic.js?v=9"></script>
+  <script src="js/locale.js?v=9"></script>
+  <script src="js/voices.js?v=9"></script>
+  <script src="js/custom-stories.js?v=9"></script>
+  <script src="js/story-audio.js?v=9"></script>
+  <script src="js/sarvam-tts.js?v=9"></script>
+  <script src="js/stories.js?v=9"></script>
+  <script src="script.js?v=9"></script>
 </body>
 </html>
