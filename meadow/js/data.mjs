@@ -39,6 +39,23 @@ export const ANIMALS = [
   { id: "hen",      emoji: "🐔", hi: "Murgi",  en: "Hen",      call: "Kuk kuk kuk!",   sound: null,                       food: "corn" }
 ];
 
+/**
+ * One warm narrator line per animal, said when a found animal is tapped
+ * again. Short "X says Y" words a 2-year-old hears every day, so the
+ * grown-up can join in ("Moo moo!"). Roman Hindi here for the screen and
+ * the phone's voice; the Devanagari for Bulbul is in scripts/meadow-voice-lines.mjs.
+ */
+export const ANIMAL_SAYS = {
+  cow:      { hi: "Gaay kehti hai, moo moo!", en: "The cow says moo moo!" },
+  dog:      { hi: "Kutta kehta hai, bhow bhow!", en: "The dog says woof woof!" },
+  cat:      { hi: "Billi kehti hai, meow meow!", en: "The cat says meow meow!" },
+  crow:     { hi: "Kauva kehta hai, kaanv kaanv!", en: "The crow says caw caw!" },
+  parrot:   { hi: "Tota kehta hai, mitthu mitthu!", en: "The parrot says mitthu mitthu!" },
+  monkey:   { hi: "Bandar kehta hai, oo oo aa aa!", en: "The monkey says oo oo aa aa!" },
+  elephant: { hi: "Haathi kehta hai, paaoo!", en: "The elephant says paaoo!" },
+  hen:      { hi: "Murgi kehti hai, kuk kuk kuk!", en: "The hen says cluck cluck!" }
+};
+
 /** Places an animal can hide in Peekaboo Meadow. */
 export const HIDING_SPOTS = [
   { id: "tree",      emoji: "🌳", hi: "Ped",     en: "Tree" },
@@ -81,13 +98,14 @@ export const foodById = Object.fromEntries(FOODS.map((f) => [f.id, f]));
  * Every line a family member can record, as storage keys.
  *   animal:<id>:hi / animal:<id>:en  — the animal's name
  *   call:<id>                        — the animal's sound (any language)
+ *   says:<id>:hi / says:<id>:en      — its narrator line ("The cow says moo moo!")
  *   food:<id>:hi / food:<id>:en      — a food's name
  *   phrase:<key>:hi / phrase:<key>:en
  */
 export function recordableKeys() {
   const keys = [];
   for (const a of ANIMALS) {
-    keys.push(`animal:${a.id}:hi`, `animal:${a.id}:en`, `call:${a.id}`);
+    keys.push(`animal:${a.id}:hi`, `animal:${a.id}:en`, `call:${a.id}`, `says:${a.id}:hi`, `says:${a.id}:en`);
   }
   for (const f of FOODS) {
     keys.push(`food:${f.id}:hi`, `food:${f.id}:en`);

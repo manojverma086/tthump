@@ -10,7 +10,7 @@
    name is never sent to any service.
    ========================================================= */
 
-import { ANIMALS, FOODS, PHRASES } from "../meadow/js/data.mjs";
+import { ANIMALS, ANIMAL_SAYS, FOODS, PHRASES } from "../meadow/js/data.mjs";
 import { fillName } from "../meadow/js/logic.mjs";
 
 const ANIMAL_HI = {
@@ -22,6 +22,18 @@ const ANIMAL_HI = {
   monkey: "बंदर",
   elephant: "हाथी",
   hen: "मुर्गी"
+};
+
+// "X says Y": one warm line per animal (see ANIMAL_SAYS in data.mjs).
+const SAYS_HI = {
+  cow: "गाय कहती है, मू मू!",
+  dog: "कुत्ता कहता है, भौं भौं!",
+  cat: "बिल्ली कहती है, म्याऊँ म्याऊँ!",
+  crow: "कौआ कहता है, काँव काँव!",
+  parrot: "तोता कहता है, मिट्ठू मिट्ठू!",
+  monkey: "बंदर कहता है, ऊ ऊ आ आ!",
+  elephant: "हाथी कहता है, पाऊँ!",
+  hen: "मुर्गी कहती है, कुक कुक कुक!"
 };
 
 const FOOD_HI = {
@@ -63,6 +75,8 @@ export function meadowVoiceLines() {
     add(`animal:${a.id}:hi`, "hi", ANIMAL_HI[a.id] || a.hi);
     add(`animal:${a.id}:en`, "en", a.en);
     if (!a.sound) add(`call:${a.id}`, "en", a.call);
+    add(`says:${a.id}:hi`, "hi", SAYS_HI[a.id]);
+    add(`says:${a.id}:en`, "en", ANIMAL_SAYS[a.id].en);
   }
   for (const f of FOODS) {
     add(`food:${f.id}:hi`, "hi", FOOD_HI[f.id] || f.hi);

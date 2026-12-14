@@ -21,6 +21,16 @@ describe("Meadow Day narrator lines for Sarvam Bulbul", () => {
     assert.deepEqual(lines.map((l) => l.key).sort(), expected);
   });
 
+  it("records each animal's narrator line in both languages", () => {
+    for (const a of ANIMALS) {
+      const hi = lines.find((l) => l.key === `says:${a.id}:hi`);
+      const en = lines.find((l) => l.key === `says:${a.id}:en`);
+      assert.ok(hi && en, a.id);
+      assert.ok(/कहत/.test(hi.text), `${a.id}: "${hi.text}"`);
+      assert.match(en.text, / says /);
+    }
+  });
+
   it("never includes a child's name or a name placeholder", () => {
     for (const l of lines) assert.ok(!/\{name\}/.test(l.text), l.key);
   });
