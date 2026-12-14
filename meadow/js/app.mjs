@@ -187,7 +187,7 @@ async function playLine(line) {
       return await playBuffer(await bufferFromClip(line.rec), 6);
     } catch { /* fall through to the next source */ }
   }
-  const narrated = line.rec && narratorClipUrl(narratorClips, line.rec);
+  const narrated = line.rec && !line.named && narratorClipUrl(narratorClips, line.rec);
   if (narrated) {
     try {
       return await playBuffer(await bufferFromUrl(narrated), 6);
@@ -224,8 +224,15 @@ const langs = () => languageSequence(settings.lang);
 const nameLines = (a) => langs().map((l) => ({ rec: `animal:${a.id}:${l}`, text: a[l], lang: l }));
 const foodLines = (f) => langs().map((l) => ({ rec: `food:${f.id}:${l}`, text: f[l], lang: l }));
 const callLine = (a) => ({ rec: `call:${a.id}`, url: a.sound, text: a.call, lang: "en" });
+// A line with the child's name skips the shipped narrator clips (recorded
+// without a name), so the name is still spoken.
 const phraseLines = (key) =>
-  langs().map((l) => ({ rec: `phrase:${key}:${l}`, text: phraseText(key, l, settings.childName), lang: l }));
+  langs().map((l) => ({
+    rec: `phrase:${key}:${l}`,
+    text: phraseText(key, l, settings.childName),
+    lang: l,
+    named: Boolean(settings.childName) && /\{name\}/.test(PHRASES[key]?.[l] || "")
+  }));
 
 /* Tiny sound effects made in code (no files): pop, rustle, munch. */
 function sfx(kind) {

@@ -22,6 +22,23 @@ Each spoken line is played from the first source that exists:
 3. **A bundled clip:** the dog, cat, monkey and elephant sounds reuse the Pixabay clips in `sounds/`.
 4. **The phone's own narrator** (Web Speech API). `rankVoices()` in `logic.mjs` picks the best voice the phone has: Hindi voices for Hindi (Indian English as a fallback), Indian English first for English, higher-quality "natural/enhanced" engines and gentle voices preferred, and novelty voices never used. It speaks a little slower and brighter than normal (`NARRATOR_RATE`, `NARRATOR_PITCH`). Grown-ups can pick a different voice in the panel and press "Try" to hear it.
 
+### Making the narrator clips with Sarvam Bulbul
+
+`scripts/make-meadow-voices.mjs` records every narrator line with Sarvam's Bulbul v3 voices (Hindi: `roopa`, English: `ritu`, pace 0.82) and writes the clips and `manifest.json` into `meadow/audio/narrator/`. It uses `lib/sarvam-tts.mjs`, brought over from the `cursor/stories-locale-family-voices` branch.
+
+```bash
+cp .env.example .env                    # add SARVAM_API_KEY from dashboard.sarvam.ai
+npm run meadow-voices -- --dry-run      # list the 50 lines, nothing is sent
+npm run meadow-voices                   # make the clips (skips ones that exist)
+git add meadow/audio/narrator && git commit -m "Meadow Day: Bulbul narrator clips"
+```
+
+- Run it on your own computer. The key is read from `.env` (gitignored) or the environment, and never goes into the site.
+- Hindi lines are sent in Devanagari so they sound natural. The lines are in `scripts/meadow-voice-lines.mjs`.
+- Lines with the child's name ("Shabaash {name}!") are recorded without the name, and the game only uses those clips when no name is set, so the name is still spoken by the phone. A child's name is never sent to Sarvam.
+- Animal calls are only recorded for the cow, crow, parrot and hen; the other four keep their real recorded sounds.
+- Change the voice or pace with `SARVAM_SPEAKER_HI`, `SARVAM_SPEAKER_EN` and `SARVAM_PACE` in `.env`, then run again with `--force`.
+
 Narrator clips should be a consenting adult's voice, recorded or generated with a service you have rights to use. Never record or upload a child's voice for this, and do not use film songs or clone anyone's voice without permission. To add the missing animal sounds (cow, crow, parrot, hen), add files you recorded or licensed and point `sound` in `meadow/js/data.mjs` at them.
 
 ## Privacy
