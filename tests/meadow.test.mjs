@@ -31,7 +31,7 @@ import {
   chooseVoice,
   narratorClipUrl
 } from "../meadow/js/logic.mjs";
-import { CHARACTER_IDS, characterSVG } from "../meadow/js/characters.mjs";
+import { CHARACTER_IDS, characterSVG, TAP_MOVES, TAP_MOVE_MS, tapMoveFor } from "../meadow/js/characters.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -210,6 +210,46 @@ describe("animated characters", () => {
       assert.ok(!/<script|<foreignObject|href=|url\(/i.test(svg), `${id} must be plain shapes`);
     }
     assert.ok(/class="trunk /.test(characterSVG("elephant")));
+  });
+});
+
+describe("animal moves", () => {
+  const cssFile = () => readFile(path.join(root, "meadow/characters.css"), "utf8");
+
+  it("takes turns: first tap, second tap, then first again", () => {
+    assert.deepEqual([1, 2, 3, 4].map(tapMoveFor), ["is-tap1", "is-tap2", "is-tap1", "is-tap2"]);
+    assert.equal(tapMoveFor(0), "is-tap1");
+    assert.equal(tapMoveFor("x"), "is-tap1");
+  });
+
+  it("gives every animal its own blink, first-tap and second-tap move", async () => {
+    const css = await cssFile();
+    for (const id of CHARACTER_IDS) {
+      assert.ok(new RegExp(`\\.ch-${id} \\.eyes\\s*\\{[^}]*animation:`).test(css), `${id} blink`);
+      for (const move of TAP_MOVES) {
+        assert.ok(css.includes(`.${move} .ch-${id} `), `${id} ${move}`);
+      }
+    }
+  });
+
+  it("finishes every tap move in under a second", async () => {
+    const css = await cssFile();
+    const rules = css.match(/\.is-tap[12][^{]*\{[^}]*\}/g) || [];
+    assert.ok(rules.length >= CHARACTER_IDS.length * 2);
+    for (const rule of rules) {
+      const anim = rule.match(/animation:\s*([^;}]+)/);
+      assert.ok(anim, rule);
+      const [, secs] = anim[1].match(/([\d.]+)s/);
+      const parts = anim[1].trim().split(/\s+/);
+      const count = Number(parts.find((p) => /^\d+$/.test(p)) || 1);
+      assert.ok(Number(secs) * count * 1000 <= TAP_MOVE_MS, `${rule.split("{")[0].trim()} lasts ${Number(secs) * count}s`);
+    }
+  });
+
+  it("starts a move on the touch itself, not after a sound loads", async () => {
+    const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    assert.match(app, /tapMove\(peeker, \{ first: true \}\)/);
+    assert.match(app, /dinerEl\.addEventListener\("pointerdown"[\s\S]{0,200}tapMove\(dinerEl\)/);
   });
 });
 

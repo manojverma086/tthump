@@ -17,6 +17,8 @@
            g.m-closed / g.m-open
    State classes go on the element that holds the svg:
      is-surprised, is-talk, is-happy, is-eat, is-no, is-sleep
+   Tap moves (tapMove) go on the same element and sit on top of a state:
+     is-tap1 on the first tap, is-tap2 on the next, then they take turns
    ========================================================= */
 
 const INK = "#3d2e5c";
@@ -266,4 +268,36 @@ export function setState(holder, state, ms) {
       if (holder.dataset.stateToken === token) holder.classList.remove(state);
     }, ms);
   }
+}
+
+/** The tap moves, in turn order. Each animal's version is in characters.css. */
+export const TAP_MOVES = ["is-tap1", "is-tap2"];
+/** Longest tap move in ms; the class comes off after this. */
+export const TAP_MOVE_MS = 1000;
+
+/** Which move a tap gets: 1st, 3rd, 5th... tap → is-tap1, the others → is-tap2. */
+export function tapMoveFor(tapCount) {
+  const n = Math.max(1, Math.floor(Number(tapCount) || 1));
+  return TAP_MOVES[(n - 1) % TAP_MOVES.length];
+}
+
+/**
+ * Play the animal's next tap move straight away. Counts taps on the holder;
+ * pass `first` to start the count again (a newly found animal).
+ * Returns the class it used.
+ */
+export function tapMove(holder, { first = false } = {}) {
+  if (!holder) return null;
+  const count = first ? 1 : (Number(holder.dataset.taps) || 0) + 1;
+  holder.dataset.taps = String(count);
+  const move = tapMoveFor(count);
+  TAP_MOVES.forEach((m) => holder.classList.remove(m));
+  void holder.offsetWidth; // restart the CSS animation on every tap
+  holder.classList.add(move);
+  const token = String(Math.random());
+  holder.dataset.tapToken = token;
+  setTimeout(() => {
+    if (holder.dataset.tapToken === token) holder.classList.remove(move);
+  }, TAP_MOVE_MS);
+  return move;
 }

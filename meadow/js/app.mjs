@@ -34,7 +34,7 @@ import {
   NARRATOR_PITCH,
   GATE_HOLD_MS
 } from "./logic.mjs?v=2";
-import { characterSVG, setState } from "./characters.mjs?v=1";
+import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 
 const SETTINGS_KEY = "meadowDay.settings";
@@ -333,6 +333,7 @@ function hideNextAnimal(announce) {
     el.classList.remove("reveal", "hint");
     const peeker = el.querySelector(".peeker");
     setState(peeker, null);
+    peeker.classList.remove("is-tap1", "is-tap2");
     peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
   peekCaption.textContent = "";
@@ -361,6 +362,7 @@ async function tapSpot(i) {
   const peeker = el.querySelector(".peeker");
   if (peek.revealed) {
     replay(el, "wiggle");
+    tapMove(peeker);
     say(saysLines(a), peeker);
     return;
   }
@@ -372,7 +374,7 @@ async function tapSpot(i) {
   el.classList.add("reveal");
   sfx("pop");
   peekCaption.textContent = `${a.hi} · ${a.en}`;
-  setState(peeker, "is-surprised", 450);
+  tapMove(peeker, { first: true });
   const lines = [callLine(a), ...nameLines(a)];
   if (peek.finds % 3 === 0) lines.push(...phraseLines("praise"));
   const started = Date.now();
@@ -412,6 +414,7 @@ function newDiner() {
   dinerEl.innerHTML = characterSVG(a.id);
   dinerEl.setAttribute("aria-label", `${a.en}, hungry`);
   dinerEl.className = "diner-animal";
+  dinerEl.dataset.taps = "0";
   replay(dinerEl, "arrive");
   wishEl.textContent = foodById[a.food].emoji;
   replay(wishEl, "pop-in");
@@ -420,6 +423,14 @@ function newDiner() {
   for (const f of foodChoices(a)) trayEl.appendChild(foodButton(f));
   say([callLine(a), ...phraseLines("hungry")], dinerEl);
 }
+
+// Tapping the hungry animal itself: its own move, straight away.
+dinerEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  ensureAudio();
+  if (!feed.animal) return;
+  tapMove(dinerEl);
+});
 
 function foodButton(f) {
   const btn = document.createElement("button");
@@ -893,6 +904,7 @@ for (const id of ["cow", "monkey", "elephant", "hen"]) {
     ensureAudio();
     const a = ANIMALS.find((x) => x.id === id);
     setState(f, "is-happy", 1200);
+    tapMove(f);
     say([callLine(a)]);
   });
   startFriends.appendChild(f);
