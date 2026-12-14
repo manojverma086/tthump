@@ -62,9 +62,28 @@
   let audioCtx = null;
   let masterGain = null;
   const soundBuffers = {};
+  const soundBytes = {};
   let soundsReady = false;
+  let preloadPromise = null;
   let lastPressedKey = null;
   let idleTimer = null;
+
+  // Warm MP3 bytes before AudioContext exists (helps first tap on mobile).
+  async function fetchSoundBytes() {
+    await Promise.all(
+      ANIMALS.map(async (animal) => {
+        if (soundBytes[animal.letter]) return;
+        try {
+          const res = await fetch(animal.sound);
+          if (!res.ok) return;
+          soundBytes[animal.letter] = await res.arrayBuffer();
+        } catch (_) {
+          /* offline / blocked — fallback Audio element will retry */
+        }
+      })
+    );
+  }
+  fetchSoundBytes();
 
   // ---- Build the on-screen keyboard (also serves touch/tablet users) ----
   ANIMALS.forEach((a, i) => {
@@ -77,6 +96,7 @@
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       if (!started) startExperience();
+      unlockAudioContext();
       playLetter(a.letter, btn);
     });
     keyboard.appendChild(btn);
@@ -98,6 +118,21 @@
     stage.removeAttribute("hidden");
   }
 
+  function unlockAudioContext() {
+    if (!audioCtx || !masterGain) return;
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    // Short silent blip — iOS Safari often needs this inside the tap gesture.
+    try {
+      const tick = audioCtx.createBuffer(1, 1, 22050);
+      const ping = audioCtx.createBufferSource();
+      ping.buffer = tick;
+      ping.connect(masterGain);
+      ping.start(0);
+    } catch (_) {
+      /* ignore */
+    }
+  }
+
   function startExperience() {
     if (started) return;
     started = true;
@@ -112,13 +147,8 @@
     masterGain.gain.value = 0.35;
     masterGain.connect(audioCtx.destination);
 
-    const unlock = () => {
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      preloadSounds();
-    };
-    // resume() is a promise; some browsers need the gesture-triggered
-    // call itself, others are fine a tick later — cover both.
-    audioCtx.resume().then(unlock).catch(unlock);
+    unlockAudioContext();
+    preloadSounds();
   }
   startBtn.addEventListener("pointerdown", startExperience);
   startBtn.addEventListener("click", startExperience);
@@ -208,34 +238,64 @@
 
   // ---- Animal sounds: fetch MP3s once, replay from AudioBuffers ----
   async function preloadSounds() {
-    if (soundsReady || !audioCtx) return;
-    await Promise.all(
-      ANIMALS.map(async (animal) => {
-        if (soundBuffers[animal.letter]) return;
-        const res = await fetch(animal.sound);
-        if (!res.ok) throw new Error("Could not load " + animal.sound);
-        const data = await res.arrayBuffer();
-        soundBuffers[animal.letter] = await audioCtx.decodeAudioData(data);
-      })
-    );
-    soundsReady = true;
+    if (!audioCtx || soundsReady) return preloadPromise;
+    if (preloadPromise) return preloadPromise;
+
+    preloadPromise = (async () => {
+      try {
+        await fetchSoundBytes();
+        await Promise.all(
+          ANIMALS.map(async (animal) => {
+            if (soundBuffers[animal.letter]) return;
+            let data = soundBytes[animal.letter];
+            if (!data) {
+              const res = await fetch(animal.sound);
+              if (!res.ok) throw new Error("Could not load " + animal.sound);
+              data = await res.arrayBuffer();
+              soundBytes[animal.letter] = data;
+            }
+            soundBuffers[animal.letter] = await audioCtx.decodeAudioData(data.slice(0));
+          })
+        );
+        soundsReady = true;
+      } catch (err) {
+        console.warn("Web Audio preload failed; letter taps use HTML audio:", err);
+      }
+    })();
+
+    return preloadPromise;
+  }
+
+  function playAnimalSoundFallback(animal) {
+    if (muted) return;
+    const el = new Audio(animal.sound);
+    el.volume = 0.85;
+    el.play().catch(function () {});
   }
 
   function playAnimalSound(letter) {
-    if (!audioCtx || muted) return;
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    const animal = animalByLetter[letter];
+    if (!animal || muted) return;
+    if (!audioCtx) return;
+
+    unlockAudioContext();
 
     const buffer = soundBuffers[letter];
     if (!buffer) {
-      preloadSounds().then(() => playAnimalSound(letter));
+      playAnimalSoundFallback(animal);
+      preloadSounds();
       return;
     }
 
-    const playSec = Math.min(MAX_SOUND_SEC, buffer.duration);
-    const src = audioCtx.createBufferSource();
-    src.buffer = buffer;
-    src.connect(masterGain);
-    src.start(0, 0, playSec);
+    try {
+      const playSec = Math.min(MAX_SOUND_SEC, buffer.duration);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(masterGain);
+      src.start(0, 0, playSec);
+    } catch (_) {
+      playAnimalSoundFallback(animal);
+    }
   }
 
   // ---- Visuals: animal hops onto the grass stage + speech bubble ----
@@ -334,12 +394,13 @@
   });
 
   // ---- Stories: locale pack, family voices, name parade ----
-  /** Re-enable when voice-api + XTTS hosting is deployed. */
-  const FAMILY_VOICE_ENABLED = false;
-  /** Full bedtime stories (TTS / story audio). Off until narration quality is ready. */
+  /** Family-voice recorder (device-local takes). AI clone still needs voice-api + XTTS. */
+  const FAMILY_VOICE_ENABLED = true;
+  /** Full bedtime stories (Sarvam TTS / story audio). Off until you run `npm run tts` — see docs/SARVAM_TTS.md. */
   const STORIES_ENABLED = false;
 
   const storiesBtn = document.getElementById("storiesBtn");
+  const storiesBarBtn = document.getElementById("storiesBarBtn");
   const storiesModal = document.getElementById("storiesModal");
   const storiesClose = document.getElementById("storiesClose");
   const storiesLocale = document.getElementById("storiesLocale");
@@ -349,6 +410,7 @@
   const storyListEl = document.getElementById("storyList");
   const storyCaption = document.getElementById("storyCaption");
   const storyPlayBtn = document.getElementById("storyPlayBtn");
+  const storyRecordBtn = document.getElementById("storyRecordBtn");
   const storyStopBtn = document.getElementById("storyStopBtn");
   const storiesSplashBtn = document.getElementById("storiesSplashBtn");
   const voiceCloneStatus = document.getElementById("voiceCloneStatus");
@@ -361,7 +423,8 @@
 
   function setStoryBusy(busy) {
     storyBusy = busy;
-    storyPlayBtn.disabled = busy;
+    storyPlayBtn.disabled = busy || !!rhymeRecordSession;
+    if (storyRecordBtn) storyRecordBtn.disabled = busy && !rhymeRecordSession;
     storyPlayBtn.classList.toggle("is-busy", busy);
     storyPlayBtn.textContent = busy ? TapRoarLocale.t("voicePreparing") || "Preparing…" : playLabelDefault();
     syncStoryMiniPlayer();
@@ -445,6 +508,8 @@
   const stageProgress = document.getElementById("stageProgress");
   const stageProgressFill = document.getElementById("stageProgressFill");
   const stageTime = document.getElementById("stageTime");
+  const stageTitle = document.getElementById("stageTitle");
+  const stageStopBtn = document.getElementById("stageStopBtn");
   let editingStoryId = null;
   let mergedStories = [];
   let storiesModalMinimized = false;
@@ -515,6 +580,11 @@
       stageCharacter.textContent = rhymeEmojiFor(story);
       stageCharacter.classList.add("is-playing");
     }
+    if (stageTitle && story) stageTitle.textContent = story.title || "";
+    if (stageStopBtn) {
+      stageStopBtn.hidden = false;
+      stageStopBtn.textContent = TapRoarLocale.t("stageStop") || TapRoarLocale.t("stop");
+    }
     const miniIcon = document.querySelector(".story-mini-icon");
     if (miniIcon && !STORIES_ENABLED) {
       miniIcon.textContent = rhymeEmojiFor(story);
@@ -538,6 +608,8 @@
     document.body.classList.remove("stage-is-live");
     if (rhymeStage) rhymeStage.hidden = true;
     if (stageCharacter) stageCharacter.classList.remove("is-playing");
+    if (stageTitle) stageTitle.textContent = "";
+    if (stageStopBtn) stageStopBtn.hidden = true;
     if (stageLyric) {
       stageLyric.textContent = "";
       stageLyric.classList.remove("is-changing");
@@ -558,9 +630,11 @@
   }
 
   function clearPlayingState() {
+    storiesModalMinimized = false;
     exitStageMode();
     hideStoryMiniPlayer();
     showIdleState();
+    updateStoryChrome();
   }
 
   function miniPlayerLabel() {
@@ -574,6 +648,7 @@
   let pendingSampleBlob = null;
   let pendingApiVoiceId = null;
   let profileSession = null;
+  let rhymeRecordSession = null;
   let profilePreviewAudio = null;
   const CHILD_NAME_KEY = "tapRoarChildName";
 
@@ -582,7 +657,7 @@
   }
 
   function isStoriesRecording() {
-    return !!profileSession;
+    return !!profileSession || !!rhymeRecordSession;
   }
 
   function applyFamilyVoiceUi() {
@@ -599,6 +674,9 @@
     const nameField = childNameInput.closest(".stories-field");
     if (nameField) nameField.hidden = !STORIES_ENABLED;
     writeStoryBtn.hidden = !STORIES_ENABLED;
+    if (storyListEl) {
+      storyListEl.classList.toggle("story-list--tiles", !STORIES_ENABLED);
+    }
     if (!STORIES_ENABLED) {
       storyEditBtn.hidden = true;
       const miniLabel = document.getElementById("storyMiniLabel");
@@ -706,6 +784,10 @@
       profileSession.cancel();
       profileSession = null;
     }
+    if (rhymeRecordSession) {
+      rhymeRecordSession.cancel();
+      rhymeRecordSession = null;
+    }
     if (window.TapRoarRecorder && window.TapRoarRecorder.isActive()) {
       window.TapRoarRecorder.stopTracks();
     }
@@ -736,6 +818,9 @@
       recordHint.textContent = t("voiceRecordHint");
     }
     storyPlayBtn.textContent = STORIES_ENABLED ? t("play") : t("playRhyme");
+    if (storyRecordBtn) {
+      storyRecordBtn.textContent = STORIES_ENABLED ? t("recordStory") : t("recordRhyme");
+    }
     storyStopBtn.textContent = t("stop");
     document.getElementById("voiceSetupTitle").textContent = t("voiceSetupTitle");
     document.getElementById("voiceSetupHint").textContent = t("voiceSetupHint");
@@ -769,6 +854,21 @@
             : "Rhymes & songs"
           : label;
     });
+    const splashTagline = document.getElementById("splashTagline");
+    if (splashTagline) splashTagline.textContent = t("splashTagline");
+    const splashRhymesHint = document.getElementById("splashRhymesHint");
+    if (splashRhymesHint) splashRhymesHint.textContent = t("splashRhymesHint");
+    if (storiesBarBtn) {
+      const barLabel = STORIES_ENABLED ? t("storiesLaunch") : t("rhymesLaunch");
+      storiesBarBtn.setAttribute(
+        "aria-label",
+        barLabel === "storiesLaunch" || barLabel === "rhymesLaunch"
+          ? STORIES_ENABLED
+            ? "Stories & voices"
+            : "Rhymes & songs"
+          : barLabel
+      );
+    }
     updateStoryChrome();
     applyFamilyVoiceUi();
     applyRhymesOnlyUi();
@@ -817,7 +917,7 @@
     profileSession = null;
     voiceSampleStopBtn.hidden = true;
     voiceSamplePlayBtn.hidden = !pendingSampleBlob;
-    voiceSampleCloneBtn.hidden = !pendingSampleBlob;
+    voiceSampleCloneBtn.hidden = !pendingSampleBlob || !TapRoarVoiceApi.enabled();
     voiceSampleRecordBtn.hidden = false;
     voiceSampleSaveBtn.disabled = !pendingSampleBlob;
     return pendingSampleBlob;
@@ -932,15 +1032,26 @@
     }
   }
 
+  function rhymeHasPrerecordedAudio(rhyme) {
+    if (!window.TapRoarStoryAudio) return false;
+    const locale =
+      (window.TapRoarLocale && window.TapRoarLocale.activeLocale) || "en";
+    const src = window.TapRoarStoryAudio.resolveStoryAudio(rhyme, locale);
+    return !!(src && window.TapRoarStoryAudio.isPrerecordedSrc(src));
+  }
+
   async function buildStoryList() {
     const pack = TapRoarLocale.pack;
     if (!pack) return [];
     const rhymeLabel = TapRoarLocale.t("rhymeSource");
-    const rhymes = (pack.rhymes || []).map((r) => ({
+    let rhymes = (pack.rhymes || []).map((r) => ({
       ...r,
       type: "rhyme",
       source: r.source || rhymeLabel
     }));
+    if (!STORIES_ENABLED) {
+      rhymes = rhymes.filter(rhymeHasPrerecordedAudio);
+    }
     if (!STORIES_ENABLED) return rhymes;
 
     if (!pack.stories) return rhymes;
@@ -963,6 +1074,7 @@
   function renderStoryList() {
     storyListEl.innerHTML = "";
     if (!mergedStories.length) return;
+    const useTiles = !STORIES_ENABLED;
     mergedStories.forEach((story) => {
       const isPlaying = playingStoryId === story.id;
       const btn = document.createElement("button");
@@ -972,23 +1084,39 @@
         (selectedStoryId === story.id ? " selected" : "") +
         (story.custom ? " story-item--custom" : "") +
         (story.type === "rhyme" ? " story-item--rhyme" : "") +
+        (useTiles && story.type === "rhyme" ? " story-item--tile" : "") +
         (isPlaying ? " story-item--playing" : "");
       const hasAudio =
         story.audio &&
         (typeof story.audio === "string" ||
           Object.values(story.audio).some(Boolean));
-      const titlePrefix = story.type === "rhyme" ? "🎵 " : hasAudio ? "🔊 " : "";
       const eqMarkup = isPlaying
         ? '<span class="story-eq" aria-hidden="true"><span class="story-eq-bar"></span><span class="story-eq-bar"></span><span class="story-eq-bar"></span></span>'
         : "";
-      btn.innerHTML =
-        '<span class="story-item-title">' +
-        eqMarkup +
-        titlePrefix +
-        story.title +
-        '</span><span class="story-item-source">' +
-        (story.source || "") +
-        "</span>";
+      if (useTiles && story.type === "rhyme") {
+        btn.innerHTML =
+          '<span class="story-item-emoji" aria-hidden="true">' +
+          rhymeEmojiFor(story) +
+          "</span>" +
+          '<span class="story-item-body">' +
+          '<span class="story-item-title">' +
+          eqMarkup +
+          story.title +
+          "</span>" +
+          '<span class="story-item-source">' +
+          (story.source || "") +
+          "</span></span>";
+      } else {
+        const titlePrefix = story.type === "rhyme" ? "🎵 " : hasAudio ? "🔊 " : "";
+        btn.innerHTML =
+          '<span class="story-item-title">' +
+          eqMarkup +
+          titlePrefix +
+          story.title +
+          '</span><span class="story-item-source">' +
+          (story.source || "") +
+          "</span>";
+      }
       btn.addEventListener("click", async () => {
         selectedStoryId = story.id;
         renderStoryList();
@@ -1016,19 +1144,40 @@
 
   async function updateRecordHint() {
     if (!FAMILY_VOICE_ENABLED || effectiveVoiceId() === "default") {
+      if (storyRecordBtn) storyRecordBtn.hidden = true;
       storyCaption.textContent = "";
       return;
+    }
+    if (storyRecordBtn) {
+      storyRecordBtn.hidden = false;
+      storyRecordBtn.textContent = rhymeRecordSession
+        ? TapRoarLocale.t("stopRecord")
+        : STORIES_ENABLED
+          ? TapRoarLocale.t("recordStory")
+          : TapRoarLocale.t("recordRhyme");
     }
     const hasSample = await TapRoarVoices.hasProfileSample(selectedVoiceId);
     if (!hasSample) {
       storyCaption.textContent = TapRoarLocale.t("voiceNeedsSetup");
       return;
     }
-    if (!TapRoarVoiceApi.enabled()) {
-      storyCaption.textContent = TapRoarLocale.t("voiceApiRequired");
+    const story = mergedStories.find((s) => s.id === selectedStoryId);
+    if (story && story.type !== "name-parade") {
+      const hasTake = await TapRoarVoices.hasFullStory(selectedVoiceId, story.id);
+      if (hasTake) {
+        storyCaption.textContent = TapRoarLocale.t(
+          story.type === "rhyme" ? "rhymeRecorded" : "storyRecorded"
+        );
+        return;
+      }
+    }
+    if (TapRoarVoiceApi.enabled()) {
+      storyCaption.textContent = TapRoarLocale.t("voiceCloneReady");
       return;
     }
-    storyCaption.textContent = TapRoarLocale.t("voiceCloneReady");
+    storyCaption.textContent = TapRoarLocale.t(
+      STORIES_ENABLED ? "recordStory" : "recordRhymeHint"
+    );
   }
 
   async function refreshStoriesUI() {
@@ -1058,11 +1207,13 @@
 
   function openStoriesFromGesture() {
     if (!started) startExperience();
+    else unlockAudioContext();
     openStoriesModal();
   }
 
-  storiesBtn.addEventListener("click", openStoriesFromGesture);
-  if (storiesSplashBtn) storiesSplashBtn.addEventListener("click", openStoriesFromGesture);
+  storiesBtn.addEventListener("pointerdown", openStoriesFromGesture);
+  if (storiesBarBtn) storiesBarBtn.addEventListener("pointerdown", openStoriesFromGesture);
+  if (storiesSplashBtn) storiesSplashBtn.addEventListener("pointerdown", openStoriesFromGesture);
   storiesClose.addEventListener("click", requestCloseStoriesModal);
   storiesModal.addEventListener("click", (e) => {
     if (e.target === storiesModal) requestCloseStoriesModal();
@@ -1150,14 +1301,12 @@
     try {
       const voice = await TapRoarVoices.createVoice(label);
       await TapRoarVoices.saveProfileSample(voice.id, pendingSampleBlob);
-      if (!TapRoarVoiceApi.enabled()) {
-        voiceSetupHint.textContent = TapRoarLocale.t("voiceApiRequired");
-        return;
-      }
-      if (pendingApiVoiceId) {
-        await TapRoarVoices.attachApiVoice(voice.id, pendingApiVoiceId);
-      } else {
-        await TapRoarVoices.ensureApiVoice(voice.id);
+      if (TapRoarVoiceApi.enabled()) {
+        if (pendingApiVoiceId) {
+          await TapRoarVoices.attachApiVoice(voice.id, pendingApiVoiceId);
+        } else {
+          await TapRoarVoices.ensureApiVoice(voice.id);
+        }
       }
       pendingApiVoiceId = null;
       selectedVoiceId = voice.id;
@@ -1175,7 +1324,7 @@
   function setPendingSample(blob) {
     pendingSampleBlob = blob;
     voiceSamplePlayBtn.hidden = !pendingSampleBlob;
-    voiceSampleCloneBtn.hidden = !pendingSampleBlob;
+    voiceSampleCloneBtn.hidden = !pendingSampleBlob || !TapRoarVoiceApi.enabled();
     voiceSampleSaveBtn.disabled = !pendingSampleBlob;
   }
 
@@ -1271,12 +1420,15 @@
     updateStoryChrome();
 
     if (effectiveVoiceId() !== "default") {
-      showVoiceCloneStatus({
-        title: TapRoarLocale.t("voiceSynthTitle"),
-        detail: TapRoarLocale.t("voiceSynthOnce"),
-        busy: true,
-        indeterminate: true
-      });
+      const hasTake = await TapRoarVoices.hasFullStory(effectiveVoiceId(), story.id);
+      if (!hasTake && TapRoarVoiceApi.enabled()) {
+        showVoiceCloneStatus({
+          title: TapRoarLocale.t("voiceSynthTitle"),
+          detail: TapRoarLocale.t("voiceSynthOnce"),
+          busy: true,
+          indeterminate: true
+        });
+      }
     }
 
     await TapRoarStories.playStory(story, {
@@ -1324,7 +1476,69 @@
     });
   });
 
-  storyStopBtn.addEventListener("click", () => {
+  if (storyRecordBtn) {
+    storyRecordBtn.addEventListener("click", async () => {
+      if (storyBusy && !rhymeRecordSession) return;
+      if (effectiveVoiceId() === "default") return;
+      const hasSample = await TapRoarVoices.hasProfileSample(selectedVoiceId);
+      if (!hasSample) {
+        showVoiceSetup(true);
+        return;
+      }
+
+      if (rhymeRecordSession) {
+        try {
+          const blob = await rhymeRecordSession.stop();
+          const recStory = mergedStories.find((s) => s.id === selectedStoryId);
+          const recId =
+            recStory && recStory.type === "name-parade"
+              ? "name-parade:" + childNameInput.value.trim().toUpperCase()
+              : selectedStoryId;
+          await TapRoarVoices.saveFullStoryRecording(selectedVoiceId, recId, blob);
+          storyCaption.textContent = TapRoarLocale.t(
+            recStory && recStory.type === "rhyme" ? "rhymeRecorded" : "storyRecorded"
+          );
+        } catch (err) {
+          storyCaption.textContent = TapRoarMic.micErrorMessage(err);
+        }
+        rhymeRecordSession = null;
+        exitStageMode();
+        storyPlayBtn.disabled = false;
+        await updateRecordHint();
+        updateStoryChrome();
+        return;
+      }
+
+      const recStory = mergedStories.find((s) => s.id === selectedStoryId);
+      if (!recStory) return;
+      TapRoarStories.stop();
+      const blocked = TapRoarMic.checkMicSupport();
+      if (blocked) {
+        storyCaption.textContent = blocked;
+        return;
+      }
+      try {
+        rhymeRecordSession = await TapRoarMic.beginSession();
+      } catch (err) {
+        storyCaption.textContent = TapRoarMic.micErrorMessage(err);
+        return;
+      }
+      enterStageMode(recStory);
+      const segments = getSegmentsForStory(recStory);
+      if (stageLyric) {
+        stageLyric.textContent = segments.map((s) => s.text).join("  ");
+      }
+      storyCaption.textContent = TapRoarLocale.t("voiceRecording");
+      storyPlayBtn.disabled = true;
+      await updateRecordHint();
+      updateStoryChrome();
+    });
+  }
+
+  storyStopBtn.addEventListener("click", stopStoryPlayback);
+  if (stageStopBtn) stageStopBtn.addEventListener("click", stopStoryPlayback);
+
+  function stopStoryPlayback() {
     TapRoarStories.stop();
     storyStopBtn.hidden = true;
     storyCaption.textContent = "";
@@ -1332,7 +1546,7 @@
     setStoryBusy(false);
     clearPlayingState();
     updateStoryChrome();
-  });
+  }
 
   initStories();
 })();

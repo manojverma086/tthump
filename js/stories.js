@@ -1,4 +1,4 @@
-/* Story player: Friendly voice (browser TTS) or family voice via voice-api + XTTS */
+/* Story player: Friendly voice (Sarvam Bulbul, else browser TTS) or family voice via XTTS */
 (function (global) {
   "use strict";
 
@@ -238,7 +238,9 @@
     resetPlaybackProgress(segments.length);
 
     return new Promise((resolve, reject) => {
-      releaseAudioUrl();
+      if (url !== audioObjectUrl) {
+        releaseAudioUrl();
+      }
       audioEl = new Audio(url);
       audioEl.preservesPitch = true;
       audioEl.volume = BEDTIME.volume;
@@ -295,6 +297,14 @@
     } catch (err) {
       playing = false;
       clearSyncTimers();
+      if (story.type === "rhyme" && story.audio) {
+        console.warn("Prerecorded rhyme failed:", err.message || err);
+        if (opts.onError) {
+          opts.onError(global.TapRoarLocale.t("rhymeAudioFailed"));
+        }
+        if (opts.onDone) opts.onDone();
+        return true;
+      }
       console.warn("Prerecorded audio failed, using TTS:", err.message || err);
       return false;
     }
@@ -305,7 +315,27 @@
     return true;
   }
 
-  async function playBlobAndWait(blob) {
+  async function playRecordedTake(blob, segments, opts) {
+    playing = true;
+    stopRequested = false;
+    try {
+      await wait(BEDTIME.introPauseMs);
+      releaseAudioUrl();
+      audioObjectUrl = URL.createObjectURL(blob);
+      await playFileUrl(audioObjectUrl, segments, opts);
+    } catch (err) {
+      playing = false;
+      clearSyncTimers();
+      if (opts.onError) opts.onError(err.message || String(err));
+      if (opts.onDone) opts.onDone();
+      return;
+    }
+    playing = false;
+    clearSyncTimers();
+    if (opts.onDone) opts.onDone();
+  }
+
+  async function playBlobAndWait(blob, playbackRate) {
     return new Promise((resolve, reject) => {
       if (stopRequested) {
         resolve();
@@ -315,7 +345,8 @@
       audioObjectUrl = URL.createObjectURL(blob);
       audioEl = new Audio(audioObjectUrl);
       audioEl.preservesPitch = true;
-      audioEl.playbackRate = BEDTIME.clonedPlaybackRate;
+      audioEl.playbackRate =
+        playbackRate != null ? playbackRate : BEDTIME.clonedPlaybackRate;
       audioEl.volume = BEDTIME.volume;
       audioEl.onended = () => {
         audioEl = null;
@@ -533,6 +564,140 @@
     if (opts.onDone) opts.onDone();
   }
 
+  async function canUseSarvam(lang) {
+    const tts = global.TapRoarSarvamTts;
+    if (!tts || !tts.supportsLocale(lang || "en")) return false;
+    return tts.ready();
+  }
+
+  function sarvamCacheKey(locale, storyId, index) {
+    return ["sarvam", locale, storyId, index].join("::");
+  }
+
+  async function fetchSarvamSegmentBlob(locale, storyId, segments, index, opts, generation) {
+    const key = sarvamCacheKey(locale, storyId, index);
+    if (segmentBlobCache.has(key)) {
+      return segmentBlobCache.get(key);
+    }
+
+    const text = softenLine(segments[index].text);
+    if (!text) return Promise.resolve(null);
+
+    const promise = (async () => {
+      if (generation !== prefetchGeneration || stopRequested) {
+        throw new Error("cancelled");
+      }
+      return global.TapRoarSarvamTts.synthesize({ text, locale });
+    })();
+
+    segmentBlobCache.set(key, promise);
+    promise.catch(() => segmentBlobCache.delete(key));
+    return promise;
+  }
+
+  function warmSarvamBuffer(locale, storyId, segments, fromIndex, opts, generation) {
+    const ahead = BEDTIME.bufferAhead;
+    for (let i = fromIndex; i < Math.min(fromIndex + ahead, segments.length); i++) {
+      const text = softenLine(segments[i].text);
+      if (!text) continue;
+      const key = sarvamCacheKey(locale, storyId, i);
+      if (!segmentBlobCache.has(key)) {
+        fetchSarvamSegmentBlob(locale, storyId, segments, i, opts, generation).catch(() => {});
+      }
+    }
+  }
+
+  async function playSarvamSegments(storyId, segments, opts) {
+    playing = true;
+    stopRequested = false;
+    resetPlaybackProgress(segments.length);
+    const generation = prefetchGeneration;
+    const locale =
+      opts.speechLang ||
+      (global.TapRoarLocale && global.TapRoarLocale.activeLocale) ||
+      "en";
+    const total = segments.length;
+
+    try {
+      reportProgress(opts, {
+        phase: "synth",
+        title: global.TapRoarLocale.t("voiceSynthTitle"),
+        detail: global.TapRoarLocale.t("voiceSynthStart"),
+        percent: null,
+        busy: true,
+        indeterminate: true
+      });
+
+      warmSarvamBuffer(locale, storyId, segments, 0, opts, generation);
+      await wait(BEDTIME.introPauseMs);
+
+      for (let i = 0; i < total; i++) {
+        if (stopRequested || generation !== prefetchGeneration) break;
+
+        warmSarvamBuffer(locale, storyId, segments, i + 1, opts, generation);
+
+        reportProgress(opts, {
+          phase: i === 0 ? "synth" : "buffer",
+          title: global.TapRoarLocale.t("voiceSynthTitle"),
+          detail: lineProgressDetail(i + 1, total, i > 0),
+          percent: null,
+          busy: true,
+          indeterminate: true
+        });
+
+        let blob;
+        try {
+          blob = await fetchSarvamSegmentBlob(
+            locale,
+            storyId,
+            segments,
+            i,
+            opts,
+            generation
+          );
+        } catch (err) {
+          if (String(err.message) === "cancelled") break;
+          throw err;
+        }
+
+        if (stopRequested || generation !== prefetchGeneration || !blob) break;
+
+        if (i === 0) {
+          reportProgress(opts, {
+            phase: "play",
+            title: global.TapRoarLocale.t("voiceSynthPlay"),
+            detail: "",
+            percent: 100,
+            busy: false,
+            indeterminate: false
+          });
+          if (opts.onPlaybackStart) opts.onPlaybackStart();
+        }
+
+        const seg = segments[i];
+        reportSegmentProgress(opts, i, total);
+        if (opts.onSegment) opts.onSegment(seg);
+        if (seg.letter && opts.onLetter) opts.onLetter(seg.letter);
+
+        await playBlobAndWait(blob, 1);
+
+        segmentBlobCache.delete(sarvamCacheKey(locale, storyId, i));
+
+        if (i < total - 1 && !stopRequested) {
+          await wait(segmentPauseMs(seg, opts.contentType === "rhyme"));
+        }
+      }
+    } catch (err) {
+      if (String(err.message) !== "cancelled" && opts.onError) {
+        opts.onError(err.message || String(err));
+      }
+    }
+
+    playing = false;
+    clearSyncTimers();
+    if (opts.onDone) opts.onDone();
+  }
+
   async function prefetchStory(voiceId, storyId, segments, opts) {
     if (!global.TapRoarVoiceApi || !global.TapRoarVoiceApi.enabled()) return;
     if (!voiceId || voiceId === "default" || !segments || !segments.length) return;
@@ -570,7 +735,22 @@
 
       if (useFamilyVoice) {
         const paradeId = "name-parade:" + name.toUpperCase();
-        return playClonedSegments(opts.voiceId, paradeId, segments, storyOpts);
+        const saved =
+          global.TapRoarVoices &&
+          (await global.TapRoarVoices.getFullStoryRecording(opts.voiceId, paradeId));
+        if (saved && saved.blob) {
+          return playRecordedTake(saved.blob, segments, storyOpts);
+        }
+        if (global.TapRoarVoiceApi && global.TapRoarVoiceApi.enabled()) {
+          return playClonedSegments(opts.voiceId, paradeId, segments, storyOpts);
+        }
+        if (opts.onError) opts.onError(global.TapRoarLocale.t("recordRhymeHint"));
+        if (opts.onDone) opts.onDone();
+        return;
+      }
+      if (await canUseSarvam(storyOpts.speechLang)) {
+        const paradeId = "name-parade:" + name.toUpperCase();
+        return playSarvamSegments(paradeId, segments, storyOpts);
       }
       return playSegments(segments, storyOpts);
     }
@@ -578,8 +758,20 @@
     const segments = story.segments || [];
 
     if (!useFamilyVoice) {
+      if (story.type === "rhyme" && !resolvePrerecordedSrc(story, storyOpts)) {
+        if (opts.onError) opts.onError(global.TapRoarLocale.t("rhymeAudioFailed"));
+        if (opts.onDone) opts.onDone();
+        return;
+      }
       const played = await playPrerecorded(story, segments, storyOpts);
       if (played) return;
+      if (await canUseSarvam(storyOpts.speechLang)) {
+        if (!segments.length) {
+          if (opts.onError) opts.onError(global.TapRoarLocale.t("noStories"));
+          return;
+        }
+        return playSarvamSegments(story.id, segments, storyOpts);
+      }
     }
 
     if (useFamilyVoice) {
@@ -587,7 +779,24 @@
         if (opts.onError) opts.onError(global.TapRoarLocale.t("noStories"));
         return;
       }
-      return playClonedSegments(opts.voiceId, story.id, segments, storyOpts);
+      const saved =
+        global.TapRoarVoices &&
+        (await global.TapRoarVoices.getFullStoryRecording(opts.voiceId, story.id));
+      if (saved && saved.blob) {
+        return playRecordedTake(saved.blob, segments, storyOpts);
+      }
+      if (global.TapRoarVoiceApi && global.TapRoarVoiceApi.enabled()) {
+        return playClonedSegments(opts.voiceId, story.id, segments, storyOpts);
+      }
+      if (opts.onError) {
+        opts.onError(
+          global.TapRoarLocale.t(
+            story.type === "rhyme" ? "recordRhymeHint" : "recordStory"
+          )
+        );
+      }
+      if (opts.onDone) opts.onDone();
+      return;
     }
 
     return playSegments(segments, storyOpts);

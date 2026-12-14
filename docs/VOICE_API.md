@@ -35,6 +35,8 @@ localStorage.setItem("tapRoarVoiceApi", "http://127.0.0.1:8787");
 
 Family voice UI is currently hidden in the frontend until hosting is ready (`FAMILY_VOICE_ENABLED` in `script.js`).
 
+Friendly Voice (default narrator) uses **Sarvam Bulbul** when the local TTS proxy is running — see [SARVAM_TTS.md](./SARVAM_TTS.md).
+
 ## Migrate secrets from old in-repo folder
 
 If you still have `voice-api/.env` inside **tthump**:
