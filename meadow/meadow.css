@@ -265,6 +265,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   width: clamp(160px, 40vmin, 250px);
   height: clamp(160px, 40vmin, 250px);
   transform-origin: 50% 100%;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 .diner-animal.arrive { animation: arrive 0.5s cubic-bezier(.3,1.6,.5,1); }
 .diner-animal.munch { animation: munch 0.5s ease 2; }

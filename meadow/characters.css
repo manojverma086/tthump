@@ -140,3 +140,104 @@
   .ch .bob, .ch .tail, .ch .head, .ch .trunk, .ch .wing,
   .ch .ear-l, .ch .ear-r, .ch .eyes { animation: none !important; }
 }
+
+/* =========================================================
+   Pass 2: each animal's own blink, first-tap and second-tap moves.
+   Tap moves are classes on the holder, set by tapMove() in
+   js/characters.mjs the moment a finger lands: is-tap1 on the first
+   tap, is-tap2 on the next, then they take turns. They sit on top of
+   talking and happy, and every one is over in under a second.
+   ========================================================= */
+
+/* ---------- blinks: each animal on its own rhythm, some double-blink ---------- */
+
+.ch-cow .eyes      { animation: ch-blink 5.3s infinite -0.4s; }
+.ch-dog .eyes      { animation: ch-blink2 4.1s infinite -1.9s; }
+.ch-cat .eyes      { animation: ch-blink 6.1s infinite -3.2s; }
+.ch-crow .eyes     { animation: ch-blink 3.7s infinite -0.9s; }
+.ch-parrot .eyes   { animation: ch-blink2 4.7s infinite -2.6s; }
+.ch-monkey .eyes   { animation: ch-blink2 3.9s infinite -1.3s; }
+.ch-elephant .eyes { animation: ch-blink 5.9s infinite -4.1s; }
+.ch-hen .eyes      { animation: ch-blink 4.3s infinite -2.2s; }
+
+/* ---------- first tap: a quick blink and a move of its own ---------- */
+
+.is-tap1 .ch .eyes { animation: ch-blink-now 0.28s ease-out; }
+
+.is-tap1 .ch-cow .bob { animation: tap-hop 0.6s ease-out; }
+.is-tap1 .ch-cow .ear-l { animation: tap-ear-l 0.5s ease-in-out; }
+.is-tap1 .ch-cow .ear-r { animation: tap-ear-r 0.5s ease-in-out; }
+
+.is-tap1 .ch-dog .bob { animation: tap-hop 0.6s ease-out; }
+.is-tap1 .ch-dog .tail { animation: ch-wag 0.15s ease-in-out 6; }
+.is-tap1 .ch-dog .ear-l { animation: tap-ear-l 0.5s ease-in-out; }
+.is-tap1 .ch-dog .ear-r { animation: tap-ear-r 0.5s ease-in-out; }
+
+.is-tap1 .ch-cat .bob { animation: tap-stretch 0.7s ease-in-out; }
+.is-tap1 .ch-cat .ear-l { animation: tap-ear-l 0.25s ease-in-out 2; }
+.is-tap1 .ch-cat .ear-r { animation: tap-ear-r 0.25s ease-in-out 2; }
+
+.is-tap1 .ch-crow .bob { animation: tap-hop 0.6s ease-out; }
+.is-tap1 .ch-crow .wing { animation: ch-wing-flap 0.2s ease-in-out 3; }
+
+.is-tap1 .ch-parrot .head { animation: tap-sway 0.6s ease-in-out; }
+.is-tap1 .ch-parrot .wing { animation: ch-wing-flap 0.2s ease-in-out 3; }
+
+.is-tap1 .ch-monkey .bob { animation: tap-spring 0.7s ease-out; }
+.is-tap1 .ch-monkey .ear-l { animation: tap-ear-l 0.35s ease-in-out 2; }
+.is-tap1 .ch-monkey .ear-r { animation: tap-ear-r 0.35s ease-in-out 2; }
+
+.is-tap1 .ch-elephant .ear-l { animation: tap-ear-l 0.4s ease-in-out 2; }
+.is-tap1 .ch-elephant .ear-r { animation: tap-ear-r 0.4s ease-in-out 2; }
+.is-tap1 .ch-elephant .trunk { animation: tap-trunk-up 0.8s ease-in-out; }
+
+.is-tap1 .ch-hen .bob { animation: tap-hop 0.6s ease-out; }
+.is-tap1 .ch-hen .wing { animation: ch-wing-flap 0.18s ease-in-out 4; }
+
+/* ---------- second tap: a bigger, sillier move ---------- */
+
+.is-tap2 .ch-cow .head { animation: tap-tilt 0.8s ease-in-out; }
+.is-tap2 .ch-cow .tail { animation: ch-wag 0.2s ease-in-out 4; }
+.is-tap2 .ch-cow .bob { animation: tap-shimmy 0.6s ease-in-out; }
+
+.is-tap2 .ch-dog .bob { animation: tap-double-hop 0.8s ease-in-out; }
+.is-tap2 .ch-dog .head { animation: tap-tilt 0.8s ease-in-out; }
+.is-tap2 .ch-dog .tail { animation: ch-wag 0.12s ease-in-out 6; }
+
+.is-tap2 .ch-cat .head { animation: tap-tilt 0.8s ease-in-out; }
+.is-tap2 .ch-cat .tail { animation: ch-wag 0.4s ease-in-out 2; }
+.is-tap2 .ch-cat .bob { animation: tap-shimmy 0.6s ease-in-out; }
+
+.is-tap2 .ch-crow .head { animation: tap-tilt 0.8s ease-in-out; }
+.is-tap2 .ch-crow .bob { animation: tap-double-hop 0.8s ease-in-out; }
+
+.is-tap2 .ch-parrot .bob { animation: tap-double-hop 0.8s ease-in-out; }
+.is-tap2 .ch-parrot .wing { animation: ch-wing-flap 0.2s ease-in-out 4; }
+
+.is-tap2 .ch-monkey .bob { animation: tap-shimmy 0.6s ease-in-out; }
+.is-tap2 .ch-monkey .head { animation: tap-tilt 0.8s ease-in-out; }
+.is-tap2 .ch-monkey .tail { animation: ch-wag 0.2s ease-in-out 4; }
+
+.is-tap2 .ch-elephant .trunk { animation: tap-trunk-swing 0.9s ease-in-out; }
+.is-tap2 .ch-elephant .bob { animation: tap-hop 0.6s ease-out; }
+
+.is-tap2 .ch-hen .head { animation: tap-peck 0.3s ease-in-out 2; }
+.is-tap2 .ch-hen .bob { animation: tap-shimmy 0.6s ease-in-out; }
+
+/* ---------- pass 2 moves ---------- */
+
+@keyframes ch-blink2 { 0%, 88%, 94%, 100% { transform: scaleY(1); } 90%, 96% { transform: scaleY(0.08); } }
+@keyframes ch-blink-now { 0%, 100% { transform: scaleY(1); } 40% { transform: scaleY(0.08); } }
+@keyframes tap-hop { 0%, 100% { transform: none; } 25% { transform: translateY(2%) scale(1.06, 0.92); } 55% { transform: translateY(-10%) scale(0.96, 1.05); } 80% { transform: translateY(0) scale(1.04, 0.96); } }
+@keyframes tap-double-hop { 0%, 50%, 100% { transform: none; } 22%, 72% { transform: translateY(-8%) scale(0.97, 1.04); } }
+@keyframes tap-spring { 0%, 100% { transform: none; } 20% { transform: scale(1.08, 0.88); } 50% { transform: translateY(-14%) scale(0.94, 1.08); } 80% { transform: scale(1.04, 0.96); } }
+@keyframes tap-stretch { 0%, 100% { transform: none; } 45% { transform: scale(0.94, 1.12); } }
+@keyframes tap-shimmy { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } 80% { transform: rotate(-3deg); } }
+@keyframes tap-tilt { 0%, 100% { transform: rotate(0); } 30%, 65% { transform: rotate(-14deg); } }
+@keyframes tap-sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
+@keyframes tap-peck { 0%, 100% { transform: none; } 50% { transform: translateY(8%) rotate(6deg); } }
+@keyframes tap-ear-l { 0%, 100% { transform: rotate(0); } 40% { transform: rotate(-20deg); } 75% { transform: rotate(6deg); } }
+@keyframes tap-ear-r { 0%, 100% { transform: rotate(0); } 40% { transform: rotate(20deg); } 75% { transform: rotate(-6deg); } }
+@keyframes tap-trunk-up { 0%, 100% { transform: rotate(0); } 45%, 70% { transform: rotate(-40deg); } }
+@keyframes tap-trunk-swing { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-28deg); } 60% { transform: rotate(18deg); } }
+
