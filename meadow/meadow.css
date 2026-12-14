@@ -224,7 +224,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   position: absolute;
   left: 50%;
   bottom: 30%;
-  font-size: clamp(66px, 18vmin, 112px);
+  width: clamp(92px, 25vmin, 150px);
+  height: clamp(92px, 25vmin, 150px);
   transform: translate(-50%, 30%) scale(0.2);
   opacity: 0;
   z-index: 1;
@@ -261,16 +262,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   margin-bottom: 6px;
 }
 .diner-animal {
-  font-family: var(--emoji);
-  font-size: clamp(120px, 34vmin, 210px);
-  line-height: 1;
+  width: clamp(160px, 40vmin, 250px);
+  height: clamp(160px, 40vmin, 250px);
   transform-origin: 50% 100%;
 }
 .diner-animal.arrive { animation: arrive 0.5s cubic-bezier(.3,1.6,.5,1); }
 .diner-animal.munch { animation: munch 0.5s ease 2; }
 .diner-animal.shake { animation: shake 0.6s ease; }
 .diner-animal.dance { animation: dance 0.9s ease 2; }
-.diner-animal.dark.munch, .diner-animal.dark.shake, .diner-animal.dark.dance, .diner-animal.dark.arrive { filter: brightness(0.3) saturate(0); }
 
 .wish {
   position: absolute;
@@ -345,9 +344,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .sleeper {
   position: relative;
-  font-size: clamp(44px, 11vmin, 64px);
-  font-family: var(--emoji);
-  animation: snooze 3s ease-in-out infinite;
+  width: clamp(64px, 15vmin, 96px);
+  height: clamp(64px, 15vmin, 96px);
 }
 .sleeper::after {
   content: "💤";
@@ -357,7 +355,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   font-size: 22px;
   filter: none;
 }
-.sleeper:nth-child(2n) { animation-delay: -1.5s; }
 .night-caption { margin: 0; font-size: clamp(22px, 6vmin, 32px); font-weight: 800; }
 
 /* ---------------- grown-up gate ---------------- */
@@ -429,6 +426,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: #fff;
   color: var(--ink);
 }
+.voice-pick { display: grid; grid-template-columns: 64px 1fr auto; gap: 8px; align-items: center; margin: 8px 0; }
+.voice-pick label { font-weight: 700; }
+.voice-pick select { min-width: 0; width: 100%; }
 .seg { display: flex; gap: 8px; flex-wrap: wrap; }
 .seg label {
   display: inline-flex;

@@ -17,6 +17,11 @@ import {
 export const GATE_HOLD_MS = 3000;
 export const SUNSET_WARNING_MS = 60 * 1000;
 export const MAX_NAME_LENGTH = 24;
+export const MAX_VOICE_ID_LENGTH = 200;
+
+/** Narrator speed and pitch: a little slower and brighter than normal speech. */
+export const NARRATOR_RATE = 0.88;
+export const NARRATOR_PITCH = 1.2;
 
 /** Clean up whatever is in storage into safe settings. */
 export function normalizeSettings(raw) {
@@ -26,7 +31,69 @@ export function normalizeSettings(raw) {
     : "";
   const lang = LANGUAGE_MODES.includes(src.lang) ? src.lang : "both";
   const minutes = SESSION_MINUTES.includes(Number(src.minutes)) ? Number(src.minutes) : DEFAULT_MINUTES;
-  return { childName: name, lang, minutes };
+  const voice = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").slice(0, MAX_VOICE_ID_LENGTH) : "");
+  return { childName: name, lang, minutes, voiceHi: voice(src.voiceHi), voiceEn: voice(src.voiceEn) };
+}
+
+/* ---------------- narrator voice ---------------- */
+
+// Gentle, clear voices that ship on common phones and computers.
+const WARM_VOICE = /\b(lekha|swara|kalpana|heera|neerja|veena|aditi|raveena|ananya|kiara|sangeeta|samantha|karen|moira|tessa|zira|susan|hazel|sonia|libby|serena|ava|allison|nicky|female)\b/i;
+// Higher quality engines usually sound far less robotic.
+const QUALITY_VOICE = /(natural|neural|enhanced|premium|online|siri|google)/i;
+// Novelty voices that would scare or confuse a toddler.
+const NOVELTY_VOICE = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox|ralph|fred|junior|grandpa|grandma|rocko)\b/i;
+
+/** Score one speech voice for a language. Higher is better; below zero means "don't use". */
+export function voiceScore(voice, lang) {
+  if (!voice || typeof voice.lang !== "string") return -1;
+  const tag = voice.lang.replace("_", "-");
+  const name = String(voice.name || "");
+  let score;
+  if (lang === "hi") {
+    if (/^hi/i.test(tag)) score = 100;
+    else if (/^en-IN/i.test(tag)) score = 40;
+    else return -1;
+  } else {
+    if (/^en-IN/i.test(tag)) score = 100;
+    else if (/^en-(GB|AU|IE|NZ|ZA)/i.test(tag)) score = 70;
+    else if (/^en/i.test(tag)) score = 60;
+    else return -1;
+  }
+  if (NOVELTY_VOICE.test(name)) return -1;
+  if (QUALITY_VOICE.test(name)) score += 30;
+  if (WARM_VOICE.test(name)) score += 20;
+  if (/eloquence|compact/i.test(name)) score -= 15;
+  return score;
+}
+
+/** Usable voices for a language, best first. */
+export function rankVoices(voices, lang) {
+  return (voices || [])
+    .map((v, i) => ({ v, i, s: voiceScore(v, lang) }))
+    .filter((x) => x.s >= 0)
+    .sort((a, b) => b.s - a.s || a.i - b.i)
+    .map((x) => x.v);
+}
+
+/** The grown-up's chosen voice if the phone still has it, else the best ranked one. */
+export function chooseVoice(voices, lang, preferredId) {
+  if (preferredId) {
+    const chosen = (voices || []).find((v) => v.voiceURI === preferredId || v.name === preferredId);
+    if (chosen) return chosen;
+  }
+  return rankVoices(voices, lang)[0] || null;
+}
+
+/**
+ * Where a shipped narrator clip for a line lives, from meadow/audio/narrator/manifest.json.
+ * Only plain relative file names are allowed, so a manifest can never point off the site.
+ */
+export function narratorClipUrl(manifest, key) {
+  if (!manifest || typeof manifest !== "object" || !key) return null;
+  const file = manifest[key];
+  if (typeof file !== "string" || !/^[a-z0-9][a-z0-9._-]{0,80}\.(mp3|m4a|ogg|wav)$/i.test(file)) return null;
+  return "audio/narrator/" + file;
 }
 
 /** Which languages to speak, in order. */
