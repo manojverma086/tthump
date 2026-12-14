@@ -11,7 +11,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <!-- No analytics, fonts or other third-party requests on this page:
      a child's play should not be tracked. -->
-<link rel="stylesheet" href="meadow.css?v=1">
+<link rel="stylesheet" href="meadow.css?v=2">
+<link rel="stylesheet" href="characters.css?v=1">
 </head>
 <body class="phase-day">
 
@@ -25,6 +26,7 @@
     </button>
     <p class="start-title">Meadow Day</p>
     <p class="start-sub">Tap the sun to play</p>
+    <div id="startFriends" class="start-friends" aria-hidden="true"></div>
     <div class="start-links">
       <button id="startGate" class="gate-btn" type="button" aria-label="Grown-ups: press and hold for 3 seconds">
         <span class="gate-ring" aria-hidden="true"></span>
@@ -108,6 +110,22 @@
         </div>
       </fieldset>
 
+      <fieldset class="field">
+        <legend>Narrator voice</legend>
+        <p class="parent-note">Used for any word nobody has recorded. Pick the sweetest voice this phone has; "Try" plays a sample.</p>
+        <div class="voice-pick">
+          <label for="voiceHi">Hindi</label>
+          <select id="voiceHi"></select>
+          <button id="tryHi" class="v-btn" type="button">▶ Try</button>
+        </div>
+        <div class="voice-pick">
+          <label for="voiceEn">English</label>
+          <select id="voiceEn"></select>
+          <button id="tryEn" class="v-btn" type="button">▶ Try</button>
+        </div>
+        <p id="voiceTip" class="parent-note" hidden>Tip: phones often hide their best voices. On iPhone: Settings › Accessibility › Spoken Content › Voices, download an "Enhanced" Hindi or Indian English voice. On Android: Settings › Text-to-speech, install Google's Hindi voice.</p>
+      </fieldset>
+
       <label class="field">
         <span>Play time</span>
         <select id="minutes"></select>
@@ -127,6 +145,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=1"></script>
+  <script type="module" src="js/app.mjs?v=2"></script>
 </body>
 </html>

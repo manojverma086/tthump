@@ -7,6 +7,7 @@ A second game at `/meadow/` for toddlers aged 2 and up, played together with a g
 - **Peekaboo Meadow:** 5 hiding spots, one animal at a time. Tapping the right spot pops the animal out with its sound and its name. After two empty taps, the hiding spot wiggles as a hint.
 - **Feed the Friends:** a hungry animal shows the food it wants in a bubble. Tap the food, or drag it roughly towards the animal. A wrong food gets a playful head-shake and the animal names what it wants. There is no buzzer, score or timer on screen.
 - **8 everyday animals:** cow, dog, cat, crow, parrot, monkey, elephant, hen, each with a Hindi and an English name and a favourite food.
+- **Animated characters:** each animal is an original cartoon drawn in SVG (`meadow/js/characters.mjs`), built from parts so CSS (`meadow/characters.css`) can move them. They breathe, blink, wag and flap while idle, pop up surprised when found, move their mouths while a voice plays, chomp when eating, shake their heads at the wrong food, bounce with a happy squint, and fall asleep at sunset. No image files, so they stay sharp and work offline. Four of them wave from the start screen when tapped.
 - **Language:** Hindi, English, or both (Hindi first).
 - **Sunset ending:** play lasts 15 minutes by default (5 to 30). The sky turns golden in the last minute, then the animals go to sleep. If the page is reopened within 30 minutes, it opens on the sleeping meadow. A grown-up can hold the button for 3 seconds to play again.
 - **Grown-ups panel:** hold the gear (or "Grown-ups: hold 3 sec") for 3 seconds. Set the child's name, language and play time, and record family voices.
@@ -17,10 +18,11 @@ A second game at `/meadow/` for toddlers aged 2 and up, played together with a g
 Each spoken line is played from the first source that exists:
 
 1. **A family recording** made in the grown-ups panel. Recordings are stored in the browser's IndexedDB on that phone only. Nothing is uploaded, and the microphone is only on while a grown-up is recording.
-2. **A bundled clip:** the dog, cat, monkey and elephant sounds reuse the Pixabay clips in `sounds/`.
-3. **The phone's own narrator** (Web Speech API), using a Hindi voice when the phone has one.
+2. **A shipped narrator clip** listed in `meadow/audio/narrator/manifest.json`. The manifest maps a line key to a file in the same folder, for example `{"animal:cow:hi": "cow-hi.mp3", "phrase:who:en": "who-en.mp3"}`. Keys are the same as the family recording keys (`recordableKeys()` in `data.mjs`). File names must be plain (letters, digits, `.`, `_`, `-`, ending in mp3, m4a, ogg or wav), so a manifest can never point off the site. It ships empty.
+3. **A bundled clip:** the dog, cat, monkey and elephant sounds reuse the Pixabay clips in `sounds/`.
+4. **The phone's own narrator** (Web Speech API). `rankVoices()` in `logic.mjs` picks the best voice the phone has: Hindi voices for Hindi (Indian English as a fallback), Indian English first for English, higher-quality "natural/enhanced" engines and gentle voices preferred, and novelty voices never used. It speaks a little slower and brighter than normal (`NARRATOR_RATE`, `NARRATOR_PITCH`). Grown-ups can pick a different voice in the panel and press "Try" to hear it.
 
-To ship proper narrator clips or the missing animal sounds (cow, crow, parrot, hen) later, add files you recorded or licensed and point `sound` in `meadow/js/data.mjs` at them. Do not use film songs or voice cloning.
+Narrator clips should be a consenting adult's voice, recorded or generated with a service you have rights to use. Never record or upload a child's voice for this, and do not use film songs or clone anyone's voice without permission. To add the missing animal sounds (cow, crow, parrot, hen), add files you recorded or licensed and point `sound` in `meadow/js/data.mjs` at them.
 
 ## Privacy
 
@@ -29,10 +31,12 @@ The meadow page has no analytics, no web fonts and no third-party scripts. The t
 ## Files
 
 - `meadow/index.html`, `meadow/meadow.css`: the page
+- `meadow/js/characters.mjs`, `meadow/characters.css`: the animated animals
+- `meadow/audio/narrator/`: optional shipped narrator clips and their manifest
 - `meadow/js/data.mjs`: animals, foods, hiding spots, phrases
 - `meadow/js/logic.mjs`: game rules (tested under Node)
 - `meadow/js/voice-store.mjs`: on-device recording and storage
 - `meadow/js/app.mjs`: the page logic
 - `meadow/sw.js`, `meadow/manifest.webmanifest`, icons: offline and install
 
-Bump `CACHE` in `meadow/sw.js` and the `?v=` numbers in `meadow/index.html` after changing the game, so phones pick up the new version.
+Bump `CACHE` in `meadow/sw.js` and the `?v=` numbers in `meadow/index.html` and in `app.mjs`'s imports after changing the game, so phones pick up the new version. A test checks that `sw.js` precaches the same versions the page asks for.

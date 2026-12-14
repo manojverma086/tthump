@@ -1,15 +1,19 @@
 /* Meadow Day — offline play.
    Caches the game's own files and the four bundled animal clips it uses.
+   Shipped narrator clips are cached the first time they play.
    Family recordings live in IndexedDB, not here, and are never uploaded. */
-const CACHE = "meadow-day-v1";
+const CACHE = "meadow-day-v2";
 const FILES = [
   "./",
   "./index.html",
-  "./meadow.css?v=1",
-  "./js/app.mjs?v=1",
+  "./meadow.css?v=2",
+  "./characters.css?v=1",
+  "./js/app.mjs?v=2",
   "./js/data.mjs",
-  "./js/logic.mjs",
+  "./js/logic.mjs?v=2",
+  "./js/characters.mjs?v=1",
   "./js/voice-store.mjs",
+  "./audio/narrator/manifest.json",
   "./manifest.webmanifest",
   "./icon.svg",
   "./icon-192.png",
@@ -21,7 +25,7 @@ const FILES = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {

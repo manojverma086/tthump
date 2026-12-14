@@ -26,8 +26,14 @@ import {
   createSession,
   sessionPhase,
   gateProgress,
+  rankVoices,
+  chooseVoice,
+  narratorClipUrl,
+  NARRATOR_RATE,
+  NARRATOR_PITCH,
   GATE_HOLD_MS
-} from "./logic.mjs";
+} from "./logic.mjs?v=2";
+import { characterSVG, setState } from "./characters.mjs?v=1";
 import * as clips from "./voice-store.mjs";
 
 const SETTINGS_KEY = "meadowDay.settings";
@@ -127,22 +133,18 @@ if ("speechSynthesis" in window) {
 }
 
 function pickVoice(lang) {
-  const by = (pred) => voices.find(pred);
-  if (lang === "hi") {
-    return by((v) => /^hi/i.test(v.lang)) || by((v) => /en[-_]IN/i.test(v.lang)) || null;
-  }
-  return by((v) => /en[-_]IN/i.test(v.lang)) || by((v) => /^en/i.test(v.lang)) || null;
+  return chooseVoice(voices, lang, lang === "hi" ? settings.voiceHi : settings.voiceEn);
 }
 
-function speak(text, lang) {
+function speak(text, lang, voiceOverride) {
   return new Promise((resolve) => {
     if (!text || !("speechSynthesis" in window)) return resolve();
     const u = new SpeechSynthesisUtterance(text);
-    const v = pickVoice(lang);
+    const v = voiceOverride || pickVoice(lang);
     if (v) u.voice = v;
     u.lang = v ? v.lang : lang === "hi" ? "hi-IN" : "en-IN";
-    u.rate = 0.85;
-    u.pitch = 1.15;
+    u.rate = NARRATOR_RATE;
+    u.pitch = NARRATOR_PITCH;
     let finished = false;
     const done = () => {
       if (finished) return;
@@ -166,13 +168,30 @@ function stopAllSound() {
   liveSources.clear();
 }
 
-/** One spoken line: family recording if there is one, else a bundled clip, else narrator. */
+/*
+ * Shipped narrator clips: audio/narrator/manifest.json maps a line key
+ * (the same keys as family recordings) to a file next to it. It ships empty;
+ * drop in warm, human-sounding clips and they replace the phone's voice.
+ */
+let narratorClips = {};
+fetch("audio/narrator/manifest.json")
+  .then((r) => (r.ok ? r.json() : {}))
+  .then((m) => (narratorClips = m && typeof m === "object" ? m : {}))
+  .catch(() => {});
+
+/** One spoken line: family recording, else a shipped narrator clip, else a bundled sound, else the phone's voice. */
 async function playLine(line) {
   if (muted) return;
   if (line.rec && clipKeys.has(line.rec)) {
     try {
       return await playBuffer(await bufferFromClip(line.rec), 6);
     } catch { /* fall through to the next source */ }
+  }
+  const narrated = line.rec && narratorClipUrl(narratorClips, line.rec);
+  if (narrated) {
+    try {
+      return await playBuffer(await bufferFromUrl(narrated), 6);
+    } catch { /* fall through */ }
   }
   if (line.url) {
     try {
@@ -182,14 +201,22 @@ async function playLine(line) {
   return speak(line.text, line.lang);
 }
 
-/** Play lines in order. A new call interrupts the old one, so every tap feels instant. */
-async function say(lines) {
+/**
+ * Play lines in order. A new call interrupts the old one, so every tap feels instant.
+ * With `who` (a character holder), that animal moves its mouth while the lines play.
+ */
+let talker = null;
+async function say(lines, who) {
   stopAllSound();
+  if (talker && talker !== who) talker.classList.remove("is-talk");
+  talker = who || null;
   const token = playToken;
+  if (who) setState(who, "is-talk");
   for (const line of lines) {
     if (token !== playToken) return false;
     await playLine(line);
   }
+  if (who && token === playToken) who.classList.remove("is-talk");
   return token === playToken;
 }
 
@@ -295,8 +322,8 @@ function hideNextAnimal(announce) {
   spotEls().forEach((el, i) => {
     el.classList.remove("reveal", "hint");
     const peeker = el.querySelector(".peeker");
-    peeker.textContent = i === peek.spot ? peek.animal.emoji : "";
-    peeker.classList.toggle("dark", i === peek.spot && peek.animal.tint === "dark");
+    setState(peeker, null);
+    peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
   peekCaption.textContent = "";
   if (announce) say(phraseLines("who"));
@@ -321,9 +348,10 @@ async function tapSpot(i) {
     return;
   }
   const a = peek.animal;
+  const peeker = el.querySelector(".peeker");
   if (peek.revealed) {
     replay(el, "wiggle");
-    say([callLine(a)]);
+    say([callLine(a)], peeker);
     return;
   }
   if (peek.busy) return;
@@ -334,10 +362,12 @@ async function tapSpot(i) {
   el.classList.add("reveal");
   sfx("pop");
   peekCaption.textContent = `${a.hi} · ${a.en}`;
+  setState(peeker, "is-surprised", 450);
   const lines = [callLine(a), ...nameLines(a)];
   if (peek.finds % 3 === 0) lines.push(...phraseLines("praise"));
   const started = Date.now();
-  const finished = await say(lines);
+  const finished = await say(lines, peeker);
+  if (finished) setState(peeker, "is-happy", 1400);
   const wait = Math.max(0, 2200 - (Date.now() - started));
   setTimeout(() => {
     peek.busy = false;
@@ -369,17 +399,16 @@ function newDiner() {
   feed.recent.push(feed.animal.id);
   feed.busy = false;
   const a = feed.animal;
-  dinerEl.textContent = a.emoji;
-  dinerEl.classList.toggle("dark", a.tint === "dark");
+  dinerEl.innerHTML = characterSVG(a.id);
   dinerEl.setAttribute("aria-label", `${a.en}, hungry`);
-  dinerEl.className = dinerEl.className.replace(/\b(munch|shake|dance)\b/g, "").trim();
+  dinerEl.className = "diner-animal";
   replay(dinerEl, "arrive");
   wishEl.textContent = foodById[a.food].emoji;
   replay(wishEl, "pop-in");
   feedCaption.textContent = `${a.hi} · ${a.en}`;
   trayEl.innerHTML = "";
   for (const f of foodChoices(a)) trayEl.appendChild(foodButton(f));
-  say([callLine(a), ...phraseLines("hungry")]);
+  say([callLine(a), ...phraseLines("hungry")], dinerEl);
 }
 
 function foodButton(f) {
@@ -453,14 +482,17 @@ async function offer(f, btn) {
     flyTo(btn, dinerEl, 0.3);
     btn.style.opacity = "0";
     setTimeout(() => {
-      replay(dinerEl, "munch");
+      setState(dinerEl, "is-eat", 1100);
       sfx("munch");
     }, 380);
     wishEl.textContent = "💛";
     const lines = [...foodLines(f), ...phraseLines("yum")];
     if (feed.fed % 2 === 0) lines.push(...phraseLines("praise"));
     const started = Date.now();
-    setTimeout(() => replay(dinerEl, "dance"), 900);
+    setTimeout(() => {
+      replay(dinerEl, "dance");
+      setState(dinerEl, "is-happy", 2200);
+    }, 1300);
     await new Promise((r) => setTimeout(r, 420));
     await say(lines);
     const wait = Math.max(0, 2600 - (Date.now() - started));
@@ -474,7 +506,7 @@ async function offer(f, btn) {
     }, wait + 400);
   } else {
     // A playful head-shake, never a buzzer. The animal names what it wants.
-    replay(dinerEl, "shake");
+    setState(dinerEl, "is-no", 900);
     replay(wishEl, "pop-in");
     springBack(btn);
     say(foodLines(foodById[a.food]));
@@ -543,8 +575,8 @@ function goNight(speakIt) {
   sleepers.innerHTML = "";
   for (const a of ANIMALS) {
     const s = document.createElement("span");
-    s.className = "sleeper" + (a.tint === "dark" ? " dark" : "");
-    s.textContent = a.emoji;
+    s.className = "sleeper is-sleep";
+    s.innerHTML = characterSVG(a.id);
     sleepers.appendChild(s);
   }
   $("nightCaption").textContent = settings.childName
@@ -610,6 +642,7 @@ function openParent() {
   $("childName").value = settings.childName;
   document.querySelectorAll('input[name="lang"]').forEach((r) => (r.checked = r.value === settings.lang));
   $("minutes").value = String(settings.minutes);
+  renderVoicePickers();
   renderVoiceList();
   parentEl.hidden = false;
   $("parentDone").focus();
@@ -622,6 +655,8 @@ function closeParent() {
   const newMinutes = Number($("minutes").value);
   const minutesChanged = newMinutes !== settings.minutes;
   settings.minutes = newMinutes;
+  settings.voiceHi = $("voiceHi").value;
+  settings.voiceEn = $("voiceEn").value;
   saveSettings();
   stopRecording();
   parentEl.hidden = true;
@@ -643,6 +678,46 @@ for (const m of SESSION_MINUTES) {
   o.value = String(m);
   o.textContent = `${m} minutes`;
   minutesSel.appendChild(o);
+}
+
+/* Narrator voice pickers: best-sounding voices first, "Automatic" picks the top one. */
+function renderVoicePickers() {
+  refreshVoices();
+  for (const lang of ["hi", "en"]) {
+    const sel = $(lang === "hi" ? "voiceHi" : "voiceEn");
+    const current = lang === "hi" ? settings.voiceHi : settings.voiceEn;
+    const ranked = rankVoices(voices, lang);
+    sel.innerHTML = "";
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = ranked.length ? `Automatic (${ranked[0].name})` : "Automatic";
+    sel.appendChild(auto);
+    for (const v of ranked) {
+      const o = document.createElement("option");
+      o.value = v.voiceURI || v.name;
+      o.textContent = `${v.name} · ${v.lang}`;
+      sel.appendChild(o);
+    }
+    sel.value = ranked.some((v) => (v.voiceURI || v.name) === current) ? current : "";
+  }
+  const hasHindi = voices.some((v) => /^hi/i.test(v.lang));
+  $("voiceTip").hidden = hasHindi && rankVoices(voices, "en").length > 0;
+}
+
+function tryVoice(lang) {
+  ensureAudio();
+  stopAllSound();
+  const id = $(lang === "hi" ? "voiceHi" : "voiceEn").value;
+  const v = chooseVoice(voices, lang, id);
+  const name = $("childName").value.trim();
+  speak(phraseText("praise", lang, name) + " " + phraseText("who", lang, name), lang, v);
+}
+$("tryHi").addEventListener("click", () => tryVoice("hi"));
+$("tryEn").addEventListener("click", () => tryVoice("en"));
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.addEventListener?.("voiceschanged", () => {
+    if (!parentEl.hidden) renderVoicePickers();
+  });
 }
 
 function voiceGroups() {
@@ -789,6 +864,22 @@ function onPlay(e) {
 }
 playBtn.addEventListener("pointerdown", onPlay);
 playBtn.addEventListener("click", onPlay);
+
+// A few friends peek up on the start screen and wave hello when tapped.
+const startFriends = $("startFriends");
+for (const id of ["cow", "monkey", "elephant", "hen"]) {
+  const f = document.createElement("span");
+  f.className = "start-friend";
+  f.innerHTML = characterSVG(id);
+  f.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    ensureAudio();
+    const a = ANIMALS.find((x) => x.id === id);
+    setState(f, "is-happy", 1200);
+    say([callLine(a)]);
+  });
+  startFriends.appendChild(f);
+}
 
 $("muteBtn").addEventListener("click", () => {
   muted = !muted;

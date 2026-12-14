@@ -24,8 +24,13 @@ import {
   createSession,
   sessionPhase,
   gateProgress,
-  shuffle
+  shuffle,
+  voiceScore,
+  rankVoices,
+  chooseVoice,
+  narratorClipUrl
 } from "../meadow/js/logic.mjs";
+import { CHARACTER_IDS, characterSVG } from "../meadow/js/characters.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -85,13 +90,13 @@ describe("meadow content", () => {
 
 describe("settings", () => {
   it("defaults to both languages and 15 minutes", () => {
-    assert.deepEqual(normalizeSettings(null), { childName: "", lang: "both", minutes: 15 });
+    assert.deepEqual(normalizeSettings(null), { childName: "", lang: "both", minutes: 15, voiceHi: "", voiceEn: "" });
   });
 
   it("rejects unknown values and trims the name", () => {
     assert.deepEqual(
       normalizeSettings({ childName: "  Kashvi <b> ", lang: "fr", minutes: 999 }),
-      { childName: "Kashvi b", lang: "both", minutes: 15 }
+      { childName: "Kashvi b", lang: "both", minutes: 15, voiceHi: "", voiceEn: "" }
     );
   });
 
@@ -103,8 +108,115 @@ describe("settings", () => {
     assert.deepEqual(normalizeSettings({ childName: "Kashvi", lang: "hi", minutes: "10" }), {
       childName: "Kashvi",
       lang: "hi",
-      minutes: 10
+      minutes: 10,
+      voiceHi: "",
+      voiceEn: ""
     });
+  });
+
+  it("keeps a chosen narrator voice, capped and cleaned", () => {
+    const s = normalizeSettings({ voiceHi: "com.apple.voice.Lekha", voiceEn: 42 });
+    assert.equal(s.voiceHi, "com.apple.voice.Lekha");
+    assert.equal(s.voiceEn, "");
+    assert.equal(normalizeSettings({ voiceEn: "x".repeat(500) }).voiceEn.length, 200);
+  });
+});
+
+describe("narrator voice", () => {
+  const voices = [
+    { name: "Rishi", lang: "en-IN", voiceURI: "rishi" },
+    { name: "Zarvox", lang: "en-US", voiceURI: "zarvox" },
+    { name: "Lekha", lang: "hi-IN", voiceURI: "lekha" },
+    { name: "Google हिन्दी", lang: "hi-IN", voiceURI: "google-hi" },
+    { name: "Samantha", lang: "en-US", voiceURI: "samantha" },
+    { name: "Thomas", lang: "fr-FR", voiceURI: "thomas" }
+  ];
+
+  it("puts real Hindi voices first, with Indian English as a fallback", () => {
+    const ranked = rankVoices(voices, "hi").map((v) => v.voiceURI);
+    assert.deepEqual(ranked, ["google-hi", "lekha", "rishi"]);
+  });
+
+  it("prefers Indian English and drops novelty or other-language voices", () => {
+    const ranked = rankVoices(voices, "en").map((v) => v.voiceURI);
+    assert.equal(ranked[0], "rishi");
+    assert.ok(ranked.includes("samantha"));
+    assert.ok(!ranked.includes("zarvox"));
+    assert.ok(!ranked.includes("thomas"));
+    assert.equal(voiceScore({ name: "Bubbles", lang: "en-US" }, "en"), -1);
+  });
+
+  it("uses the grown-up's pick when the phone still has it", () => {
+    assert.equal(chooseVoice(voices, "en", "samantha").name, "Samantha");
+    assert.equal(chooseVoice(voices, "en", "gone-voice").name, "Rishi");
+    assert.equal(chooseVoice([], "hi", ""), null);
+  });
+
+  it("only plays shipped narrator clips from its own folder", () => {
+    const manifest = {
+      "animal:cow:hi": "cow-hi.mp3",
+      "animal:cow:en": "../../secret.mp3",
+      "phrase:who:en": "https://example.com/x.mp3",
+      "phrase:who:hi": 5
+    };
+    assert.equal(narratorClipUrl(manifest, "animal:cow:hi"), "audio/narrator/cow-hi.mp3");
+    assert.equal(narratorClipUrl(manifest, "animal:cow:en"), null);
+    assert.equal(narratorClipUrl(manifest, "phrase:who:en"), null);
+    assert.equal(narratorClipUrl(manifest, "phrase:who:hi"), null);
+    assert.equal(narratorClipUrl(null, "animal:cow:hi"), null);
+  });
+
+  it("ships a valid narrator manifest", async () => {
+    const raw = await readFile(path.join(root, "meadow/audio/narrator/manifest.json"), "utf8");
+    const manifest = JSON.parse(raw);
+    for (const [key, file] of Object.entries(manifest)) {
+      const url = narratorClipUrl(manifest, key);
+      assert.ok(url, `bad file name for ${key}`);
+      await access(path.join(root, "meadow", url));
+      assert.ok(file);
+    }
+  });
+});
+
+describe("animated characters", () => {
+  it("draws every animal in the game", () => {
+    for (const a of ANIMALS) assert.ok(CHARACTER_IDS.includes(a.id), a.id);
+    assert.equal(characterSVG("dragon"), "");
+  });
+
+  it("gives each character the parts its moves need", () => {
+    for (const id of CHARACTER_IDS) {
+      const svg = characterSVG(id);
+      for (const part of ["bob", "tail", "body", "head", "eyes", "eyes-happy", "eyes-sleep", "m-closed", "m-open"]) {
+        assert.ok(new RegExp(`class="${part}[ "]`).test(svg), `${id} is missing ${part}`);
+      }
+      assert.ok(svg.startsWith("<svg") && svg.trim().endsWith("</svg>"), id);
+      assert.ok(!/<script|<foreignObject|href=|url\(/i.test(svg), `${id} must be plain shapes`);
+    }
+    assert.ok(/class="trunk /.test(characterSVG("elephant")));
+  });
+});
+
+describe("offline cache", () => {
+  it("lists only files that exist", async () => {
+    const sw = await readFile(path.join(root, "meadow/sw.js"), "utf8");
+    const list = sw.match(/const FILES = \[([\s\S]*?)\];/)[1].match(/"([^"]+)"/g).map((s) => s.slice(1, -1));
+    for (const f of list) {
+      if (f === "./") continue;
+      await access(path.join(root, "meadow", f.replace(/\?.*$/, "")));
+    }
+  });
+
+  it("matches the versions the page asks for", async () => {
+    const sw = await readFile(path.join(root, "meadow/sw.js"), "utf8");
+    const html = await readFile(path.join(root, "meadow/index.html"), "utf8");
+    const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    for (const ref of html.match(/(?:href|src)="([^"]+\?v=\d+)"/g).map((m) => m.split('"')[1])) {
+      assert.ok(sw.includes(`"./${ref}"`), `sw.js should precache ${ref}`);
+    }
+    for (const ref of app.match(/from "\.\/([^"]+\?v=\d+)"/g).map((m) => m.split('"')[1].slice(2))) {
+      assert.ok(sw.includes(`"./js/${ref}"`), `sw.js should precache js/${ref}`);
+    }
   });
 });
 
@@ -216,10 +328,12 @@ describe("privacy and content rules", () => {
   it("never sends recordings over the network", async () => {
     const store = await readFile(path.join(root, "meadow/js/voice-store.mjs"), "utf8");
     assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(store));
+    const characters = await readFile(path.join(root, "meadow/js/characters.mjs"), "utf8");
+    assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(characters));
   });
 
   it("does not use film-song rhymes", async () => {
-    const files = ["data.mjs", "app.mjs"].map((f) => path.join(root, "meadow/js", f));
+    const files = ["data.mjs", "app.mjs", "characters.mjs"].map((f) => path.join(root, "meadow/js", f));
     for (const f of files) {
       const src = await readFile(f, "utf8");
       assert.ok(!/chanda-mama|nani-teri-morni/i.test(src), f);
