@@ -32,6 +32,17 @@ import {
   narratorClipUrl
 } from "../meadow/js/logic.mjs";
 import { CHARACTER_IDS, characterSVG, TAP_MOVES, TAP_MOVE_MS, tapMoveFor } from "../meadow/js/characters.mjs";
+import {
+  ANIMAL_VOICES,
+  MAX_GAIN,
+  MIN_ATTACK,
+  SOFT_WAVES,
+  MIN_FREQ,
+  MAX_FREQ,
+  tapNotes,
+  giggleNotes,
+  notesLength
+} from "../meadow/js/sounds.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -250,6 +261,44 @@ describe("animal moves", () => {
     const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
     assert.match(app, /tapMove\(peeker, \{ first: true \}\)/);
     assert.match(app, /dinerEl\.addEventListener\("pointerdown"[\s\S]{0,200}tapMove\(dinerEl\)/);
+  });
+});
+
+describe("soft animal sounds", () => {
+  const all = () => ANIMALS.flatMap((a) => [...tapNotes(a.id), ...giggleNotes(a.id)].map((n) => ({ id: a.id, ...n })));
+
+  it("gives every animal its own tap sound and giggle", () => {
+    assert.deepEqual(Object.keys(ANIMAL_VOICES).sort(), ANIMALS.map((a) => a.id).sort());
+    const taps = new Set(ANIMALS.map((a) => tapNotes(a.id)[0].freq));
+    assert.equal(taps.size, ANIMALS.length, "each animal sounds a little different");
+    for (const a of ANIMALS) {
+      assert.ok(tapNotes(a.id).length >= 1, a.id);
+      assert.ok(giggleNotes(a.id).length >= 3, a.id);
+    }
+  });
+
+  it("keeps every note quiet, soft-edged and in a friendly pitch range", () => {
+    for (const n of all()) {
+      assert.ok(n.gain > 0 && n.gain <= MAX_GAIN, `${n.id} gain ${n.gain}`);
+      assert.ok(n.attack >= MIN_ATTACK, `${n.id} fades in, no click`);
+      assert.ok(SOFT_WAVES.includes(n.wave), `${n.id} uses a soft wave`);
+      for (const f of [n.freq, n.to]) assert.ok(f >= MIN_FREQ && f <= MAX_FREQ, `${n.id} pitch ${f}`);
+      assert.ok(n.dur > n.attack && n.start >= 0, n.id);
+    }
+  });
+
+  it("keeps sounds short: a tap under a quarter second, a giggle under half a second", () => {
+    for (const a of ANIMALS) {
+      assert.ok(notesLength(tapNotes(a.id)) <= 0.25, a.id);
+      assert.ok(notesLength(giggleNotes(a.id)) <= 0.5, a.id);
+    }
+  });
+
+  it("makes every sound in code, with no files or network", async () => {
+    const src = await readFile(path.join(root, "meadow/js/sounds.mjs"), "utf8");
+    assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|https?:|\.mp3|\.wav/.test(src));
+    const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    assert.match(app, /tapSound\(feed\.animal\.id, tapMove\(dinerEl\)\)/);
   });
 });
 

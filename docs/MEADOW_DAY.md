@@ -66,6 +66,17 @@ git add meadow/audio/narrator && git commit -m "Meadow Day: Bulbul narrator clip
 
 Narrator clips should be a consenting adult's voice, recorded or generated with a service you have rights to use. Never record or upload a child's voice for this, and do not use film songs or clone anyone's voice without permission. To add the missing animal sounds (cow, crow, parrot, hen), add files you recorded or licensed and point `sound` in `meadow/js/data.mjs` at them.
 
+## Sounds
+
+Besides the voices, every animal has two sounds of its own, made in code in `meadow/js/sounds.mjs` and played with the Web Audio API:
+
+- **A soft tap sound:** one short, rounded "boop" that glides up, pitched for the animal (elephant and cow low, birds and cat high). It plays on the first tap of a move.
+- **A giggle:** five quick, soft "hee" notes that step down and fade, like a happy toddler laugh. It plays on the second tap, and the narrator waits for it to finish.
+
+Licence record: these sounds were written for this game as code. No recordings or downloaded files are used, so there is no outside licence to track. The rustle and munch effects in `app.mjs` are made the same way.
+
+Tests keep them gentle: only sine or triangle waves, peak loudness at most 0.16 (quieter than the voices), a fade-in on every note so nothing clicks, pitches between 150 and 1600 Hz, taps under a quarter second and giggles under half a second. Mute silences them like everything else.
+
 ## Privacy
 
 The meadow page has no analytics, no web fonts and no third-party scripts. The test `tests/meadow.test.mjs` checks this.
