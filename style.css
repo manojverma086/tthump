@@ -150,6 +150,65 @@ button { font-family: inherit; border: none; cursor: pointer; }
   margin: 0;
 }
 
+.splash-tagline {
+  font-size: clamp(13px, 3.2vw, 16px);
+  font-weight: 700;
+  color: var(--berry);
+  margin: 0;
+  text-align: center;
+  max-width: min(92vw, 340px);
+  line-height: 1.35;
+}
+
+.splash-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(92vw, 380px);
+  padding: 14px 18px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #fff 0%, #fff8ee 100%);
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 0 rgba(61, 46, 92, 0.12), 0 16px 32px rgba(61, 46, 92, 0.12);
+  z-index: 1;
+  text-align: left;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.splash-tile:active {
+  transform: translateY(4px);
+  box-shadow: 0 4px 0 rgba(61, 46, 92, 0.12), 0 8px 16px rgba(61, 46, 92, 0.1);
+}
+
+.splash-tile-art {
+  font-size: clamp(28px, 7vw, 36px);
+  line-height: 1;
+  flex-shrink: 0;
+  letter-spacing: 0.06em;
+}
+
+.splash-tile-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.splash-tile-body .stories-launch-text {
+  font-size: clamp(16px, 4vw, 20px);
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.splash-tile-hint {
+  font-size: clamp(12px, 3vw, 14px);
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0.6;
+  line-height: 1.25;
+}
+
 /* ---------------------------------------------------------
    Main stage — class toggles visibility; [hidden] is a11y/no-JS fallback
    --------------------------------------------------------- */
@@ -161,11 +220,17 @@ button { font-family: inherit; border: none; cursor: pointer; }
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.35fr);
+  grid-template-rows: minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1.4fr);
   grid-template-areas:
     "sky"
     "show"
     "grass";
+}
+
+.stage.is-active > .sky,
+.stage.is-active > .show,
+.stage.is-active > .grass {
+  min-height: 0;
 }
 
 .parent-bar {
@@ -196,6 +261,41 @@ button { font-family: inherit; border: none; cursor: pointer; }
 .parent-pill:focus-visible { opacity: 1; }
 
 .parent-pill:active { transform: scale(0.92); }
+
+.parent-pill--rhymes {
+  font-size: 16px;
+  opacity: 0.92;
+}
+
+@media (max-width: 720px) {
+  .parent-bar {
+    left: max(10px, env(safe-area-inset-left));
+    right: auto;
+  }
+
+  /* Meadow button overlaps the letter grid on short phones — use top bar 🎵 instead. */
+  .stories-launch--meadow {
+    display: none;
+  }
+
+  .stage.is-active {
+    grid-template-rows: minmax(0, 0.7fr) minmax(0, 0.85fr) minmax(0, 1.45fr);
+  }
+
+  .animal-card {
+    width: clamp(120px, 34vw, 200px);
+  }
+
+  .animal-emoji {
+    font-size: clamp(64px, 18vw, 96px);
+  }
+}
+
+@media (min-width: 721px) {
+  .parent-pill--rhymes {
+    display: none;
+  }
+}
 
 .sky {
   grid-area: sky;
@@ -291,6 +391,8 @@ button { font-family: inherit; border: none; cursor: pointer; }
   align-items: center;
   justify-content: center;
   padding: 0 12px;
+  overflow: hidden;
+  z-index: 1;
   background: linear-gradient(180deg, var(--sky-bottom) 0%, rgba(142, 212, 115, 0.25) 100%);
 }
 
@@ -430,7 +532,7 @@ button { font-family: inherit; border: none; cursor: pointer; }
 }
 
 /* ---------------------------------------------------------
-   Stage Mode — rhyme karaoke overlay on the meadow
+   Rhyme Theater — full-screen playback (Owlie Boo–style, free)
    --------------------------------------------------------- */
 .rhyme-stage[hidden] {
   display: none !important;
@@ -444,15 +546,118 @@ button { font-family: inherit; border: none; cursor: pointer; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(8px, 2vh, 16px);
-  padding: 0 clamp(16px, 5vw, 32px);
+  gap: clamp(10px, 2.5vh, 20px);
+  padding: clamp(12px, 3vh, 24px) clamp(16px, 5vw, 32px);
   pointer-events: none;
 }
 
+.stage-is-live .rhyme-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  pointer-events: auto;
+  padding:
+    max(12px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: linear-gradient(
+    180deg,
+    #87ceeb 0%,
+    #b8e4ff 38%,
+    #fff6dc 72%,
+    #8fd694 100%
+  );
+}
+
+.theater-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.theater-stars {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.95) 0 2px, transparent 3px),
+    radial-gradient(circle at 78% 12%, rgba(255, 255, 255, 0.85) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 44% 8%, rgba(255, 255, 255, 0.75) 0 1px, transparent 2px),
+    radial-gradient(circle at 90% 28%, rgba(255, 255, 255, 0.7) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 22% 32%, rgba(255, 255, 255, 0.6) 0 1px, transparent 2px);
+  opacity: 0.85;
+}
+
+.theater-hills {
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  bottom: -2%;
+  height: 28%;
+  background:
+    radial-gradient(ellipse 55% 100% at 20% 100%, #6bc96f 0%, transparent 70%),
+    radial-gradient(ellipse 50% 90% at 55% 100%, #7ad67e 0%, transparent 68%),
+    radial-gradient(ellipse 45% 85% at 85% 100%, #5fbf63 0%, transparent 65%);
+  opacity: 0.55;
+}
+
+.theater-header {
+  position: relative;
+  z-index: 2;
+  width: min(96vw, 640px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.stage-title {
+  margin: 0;
+  font-size: clamp(18px, 4.5vw, 28px);
+  font-weight: 800;
+  color: var(--ink);
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.65);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-stop-btn {
+  flex-shrink: 0;
+  font-size: clamp(14px, 3.5vw, 17px);
+  font-weight: 800;
+  color: var(--cream);
+  background: linear-gradient(180deg, var(--berry) 0%, var(--berry-dark) 100%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
+  transition: transform 0.12s ease;
+}
+
+.stage-stop-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+}
+
+.theater-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3vh, 24px);
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
 .stage-character {
-  font-size: clamp(72px, 22vw, 140px);
+  font-size: clamp(96px, 26vw, 200px);
   line-height: 1;
-  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.12));
+  filter: drop-shadow(0 14px 12px rgba(0, 0, 0, 0.14));
 }
 
 .stage-character.is-playing {
@@ -461,21 +666,32 @@ button { font-family: inherit; border: none; cursor: pointer; }
 
 @keyframes stageHop {
   0%, 100% { transform: translateY(0) scale(1); }
-  30% { transform: translateY(-10px) scale(1.04); }
+  30% { transform: translateY(-14px) scale(1.05); }
   50% { transform: translateY(0) scale(0.98); }
-  70% { transform: translateY(-5px) scale(1.02); }
+  70% { transform: translateY(-7px) scale(1.02); }
+}
+
+.stage-lyric-card {
+  width: min(94vw, 560px);
+  padding: clamp(16px, 4vw, 28px) clamp(18px, 5vw, 32px);
+  border-radius: clamp(20px, 5vw, 28px);
+  background: rgba(255, 252, 245, 0.92);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 10px 0 rgba(61, 46, 92, 0.08),
+    0 20px 40px rgba(61, 46, 92, 0.12);
+  backdrop-filter: blur(6px);
 }
 
 .stage-lyric {
   margin: 0;
-  max-width: min(92vw, 520px);
-  font-size: clamp(22px, 5.5vw, 36px);
+  font-size: clamp(26px, 6.5vw, 44px);
   font-weight: 800;
   line-height: 1.25;
   text-align: center;
   color: var(--ink);
-  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.65);
   transition: opacity 0.2s ease;
+  min-height: 1.25em;
 }
 
 .stage-lyric.is-changing {
@@ -488,18 +704,21 @@ button { font-family: inherit; border: none; cursor: pointer; }
 }
 
 .stage-progress-wrap {
-  width: min(88vw, 360px);
+  position: relative;
+  z-index: 2;
+  width: min(92vw, 480px);
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .stage-progress {
-  height: 6px;
+  height: 8px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.55);
-  border: 1px solid rgba(61, 46, 92, 0.1);
+  border: 1px solid rgba(61, 46, 92, 0.12);
   overflow: hidden;
 }
 
@@ -512,14 +731,23 @@ button { font-family: inherit; border: none; cursor: pointer; }
 }
 
 .stage-time {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink);
   opacity: 0.55;
   text-align: center;
 }
 
-/* Meadow reacts when rhyme/story is playing on stage */
+/* Meadow dims behind full-screen theater */
+.stage-is-live .stage {
+  overflow: hidden;
+}
+
+.stage-is-live .sky {
+  filter: saturate(0.85) brightness(0.92);
+  transition: filter 0.4s ease;
+}
+
 .stage-is-live .little-sun {
   animation: bob 4s ease-in-out infinite, stageSunPulse 2.4s ease-in-out infinite;
 }
@@ -529,14 +757,25 @@ button { font-family: inherit; border: none; cursor: pointer; }
   50% { box-shadow: 0 0 18px 6px rgba(255, 211, 77, 0.45); transform: scale(1.06); }
 }
 
-.stage-is-live .grass {
-  filter: brightness(1.05) saturate(1.06);
-  transition: filter 0.4s ease;
+.stage-is-live .grass,
+.stage-is-live .stories-launch--meadow {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .stage-is-live .keyboard {
-  opacity: 0.4;
-  transition: opacity 0.35s ease;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.stage-is-live .parent-pill:not(#muteBtn) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.stage-is-live .parent-bar {
+  z-index: 32;
+  pointer-events: auto;
 }
 
 .stage-is-live .show .animal-card,
@@ -548,7 +787,7 @@ button { font-family: inherit; border: none; cursor: pointer; }
 }
 
 .stage-is-live .meadow-flowers {
-  opacity: 0.85;
+  opacity: 0.5;
 }
 
 /* Story list — now playing indicator */
@@ -612,15 +851,17 @@ button { font-family: inherit; border: none; cursor: pointer; }
 .grass {
   grid-area: grass;
   position: relative;
+  z-index: 2;
   background:
     radial-gradient(ellipse at top, var(--grass-light) 0%, var(--grass-dark) 70%);
   border-top: 5px solid var(--grass-edge);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: clamp(10px, 2vh, 18px) clamp(10px, 3vw, 20px) max(12px, env(safe-area-inset-bottom));
-  gap: clamp(10px, 1.8vh, 16px);
+  justify-content: flex-end;
+  padding: clamp(8px, 1.5vh, 14px) clamp(10px, 3vw, 20px) max(12px, env(safe-area-inset-bottom));
+  gap: clamp(8px, 1.4vh, 12px);
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -645,6 +886,8 @@ button { font-family: inherit; border: none; cursor: pointer; }
   flex-wrap: wrap;
   justify-content: center;
   gap: clamp(6px, 1.5vw, 10px);
+  flex-shrink: 1;
+  min-height: 0;
 }
 
 .key {
@@ -1004,6 +1247,13 @@ button { font-family: inherit; border: none; cursor: pointer; }
   padding-right: 2px;
 }
 
+.story-list--tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  gap: 10px;
+  max-height: min(52vh, 440px);
+}
+
 .story-item {
   text-align: left;
   padding: 12px 14px;
@@ -1013,6 +1263,42 @@ button { font-family: inherit; border: none; cursor: pointer; }
   color: var(--ink);
   transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
   width: 100%;
+}
+
+.story-item--tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 14px 10px 12px;
+  border-radius: 20px;
+  min-height: 132px;
+  gap: 6px;
+  box-shadow: 0 4px 0 rgba(61, 46, 92, 0.06);
+}
+
+.story-item-emoji {
+  font-size: clamp(36px, 10vw, 48px);
+  line-height: 1;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.08));
+}
+
+.story-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+}
+
+.story-item--tile .story-item-title {
+  font-size: clamp(13px, 3.4vw, 15px);
+  line-height: 1.2;
+  justify-content: center;
+}
+
+.story-item--tile .story-item-source {
+  font-size: 10px;
 }
 
 .story-item:active { transform: scale(0.98); }
