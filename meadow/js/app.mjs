@@ -36,6 +36,7 @@ import {
 } from "./logic.mjs?v=2";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
+import { tapNotes, giggleNotes } from "./sounds.mjs?v=1";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -183,6 +184,7 @@ fetch("audio/narrator/manifest.json")
 /** One spoken line: family recording, else a shipped narrator clip, else a bundled sound, else the phone's voice. */
 async function playLine(line) {
   if (muted) return;
+  if (line.pause) return new Promise((r) => setTimeout(r, line.pause));
   if (line.rec && clipKeys.has(line.rec)) {
     try {
       return await playBuffer(await bufferFromClip(line.rec), 6);
@@ -280,6 +282,38 @@ function sfx(kind) {
   src.start(t);
 }
 
+/* Each animal's soft tap sound and giggle (notes from sounds.mjs, made in code). */
+function playNotes(notes) {
+  if (!ctx || muted) return;
+  const t0 = ctx.currentTime + 0.005;
+  for (const n of notes) {
+    const t = t0 + n.start;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    const soft = ctx.createBiquadFilter();
+    soft.type = "lowpass";
+    soft.frequency.value = 2400; // rounds off any edge
+    o.type = n.wave;
+    o.frequency.setValueAtTime(n.freq, t);
+    o.frequency.exponentialRampToValueAtTime(n.to, t + n.dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(n.gain, t + n.attack);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + n.dur);
+    o.connect(soft);
+    soft.connect(g);
+    g.connect(master);
+    o.start(t);
+    o.stop(t + n.dur + 0.02);
+  }
+}
+
+const GIGGLE_MS = 470; // the giggle finishes before the narrator starts
+
+/** The sound for a tap move: a soft boop on a first tap, a giggle on a second. */
+function tapSound(id, move) {
+  playNotes(move === "is-tap2" ? giggleNotes(id) : tapNotes(id));
+}
+
 /* ---------------- screens ---------------- */
 
 const screens = { start: $("start"), meadow: $("meadow"), night: $("night") };
@@ -362,8 +396,9 @@ async function tapSpot(i) {
   const peeker = el.querySelector(".peeker");
   if (peek.revealed) {
     replay(el, "wiggle");
-    tapMove(peeker);
-    say(saysLines(a), peeker);
+    const move = tapMove(peeker);
+    tapSound(a.id, move);
+    say([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), ...saysLines(a)], peeker);
     return;
   }
   if (peek.busy) return;
@@ -372,7 +407,7 @@ async function tapSpot(i) {
   peek.finds++;
   el.classList.remove("hint");
   el.classList.add("reveal");
-  sfx("pop");
+  tapSound(a.id, "is-tap1");
   peekCaption.textContent = `${a.hi} · ${a.en}`;
   tapMove(peeker, { first: true });
   const lines = [callLine(a), ...nameLines(a)];
@@ -429,7 +464,7 @@ dinerEl.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   ensureAudio();
   if (!feed.animal) return;
-  tapMove(dinerEl);
+  tapSound(feed.animal.id, tapMove(dinerEl));
 });
 
 function foodButton(f) {
@@ -904,8 +939,9 @@ for (const id of ["cow", "monkey", "elephant", "hen"]) {
     ensureAudio();
     const a = ANIMALS.find((x) => x.id === id);
     setState(f, "is-happy", 1200);
-    tapMove(f);
-    say([callLine(a)]);
+    const move = tapMove(f);
+    tapSound(id, move);
+    say([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), callLine(a)]);
   });
   startFriends.appendChild(f);
 }
