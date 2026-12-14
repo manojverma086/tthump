@@ -2,13 +2,13 @@
    Caches the game's own files and the four bundled animal clips it uses.
    Shipped narrator clips are cached the first time they play.
    Family recordings live in IndexedDB, not here, and are never uploaded. */
-const CACHE = "meadow-day-v3";
+const CACHE = "meadow-day-v4";
 const FILES = [
   "./",
   "./index.html",
   "./meadow.css?v=2",
   "./characters.css?v=1",
-  "./js/app.mjs?v=3",
+  "./js/app.mjs?v=4",
   "./js/data.mjs",
   "./js/logic.mjs?v=2",
   "./js/characters.mjs?v=1",

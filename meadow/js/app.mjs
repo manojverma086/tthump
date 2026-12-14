@@ -7,6 +7,7 @@
 
 import {
   ANIMALS,
+  ANIMAL_SAYS,
   FOODS,
   HIDING_SPOTS,
   PHRASES,
@@ -224,6 +225,8 @@ const langs = () => languageSequence(settings.lang);
 const nameLines = (a) => langs().map((l) => ({ rec: `animal:${a.id}:${l}`, text: a[l], lang: l }));
 const foodLines = (f) => langs().map((l) => ({ rec: `food:${f.id}:${l}`, text: f[l], lang: l }));
 const callLine = (a) => ({ rec: `call:${a.id}`, url: a.sound, text: a.call, lang: "en" });
+// "The cow says moo moo!": the narrator's line for a found animal tapped again.
+const saysLines = (a) => langs().map((l) => ({ rec: `says:${a.id}:${l}`, text: ANIMAL_SAYS[a.id]?.[l] || a.call, lang: l }));
 // A line with the child's name skips the shipped narrator clips (recorded
 // without a name), so the name is still spoken.
 const phraseLines = (key) =>
@@ -358,7 +361,7 @@ async function tapSpot(i) {
   const peeker = el.querySelector(".peeker");
   if (peek.revealed) {
     replay(el, "wiggle");
-    say([callLine(a)], peeker);
+    say(saysLines(a), peeker);
     return;
   }
   if (peek.busy) return;
@@ -740,6 +743,13 @@ function voiceGroups() {
     {
       title: "Animal sounds",
       rows: ANIMALS.map((a) => ({ key: `call:${a.id}`, icon: a.emoji, label: `${a.en}: “${a.call}”`, dark: a.tint === "dark" }))
+    },
+    {
+      title: "What the animals say",
+      rows: ANIMALS.flatMap((a) => [
+        { key: `says:${a.id}:hi`, icon: a.emoji, label: `${ANIMAL_SAYS[a.id].hi} (Hindi)`, dark: a.tint === "dark" },
+        { key: `says:${a.id}:en`, icon: a.emoji, label: `${ANIMAL_SAYS[a.id].en} (English)`, dark: a.tint === "dark" }
+      ])
     },
     {
       title: "Foods",

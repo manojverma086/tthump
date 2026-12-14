@@ -4,7 +4,7 @@ A second game at `/meadow/` for toddlers aged 2 and up, played together with a g
 
 ## What's in it
 
-- **Peekaboo Meadow:** 5 hiding spots, one animal at a time. Tapping the right spot pops the animal out with its sound and its name. After two empty taps, the hiding spot wiggles as a hint.
+- **Peekaboo Meadow:** 5 hiding spots, one animal at a time. Tapping the right spot pops the animal out with its sound and its name. Tapping it again gets its narrator line, like "Gaay kehti hai, moo moo!" / "The cow says moo moo!". After two empty taps, the hiding spot wiggles as a hint.
 - **Feed the Friends:** a hungry animal shows the food it wants in a bubble. Tap the food, or drag it roughly towards the animal. A wrong food gets a playful head-shake and the animal names what it wants. There is no buzzer, score or timer on screen.
 - **8 everyday animals:** cow, dog, cat, crow, parrot, monkey, elephant, hen, each with a Hindi and an English name and a favourite food.
 - **Animated characters:** each animal is an original cartoon drawn in SVG (`meadow/js/characters.mjs`), built from parts so CSS (`meadow/characters.css`) can move them. They breathe, blink, wag and flap while idle, pop up surprised when found, move their mouths while a voice plays, chomp when eating, shake their heads at the wrong food, bounce with a happy squint, and fall asleep at sunset. No image files, so they stay sharp and work offline. Four of them wave from the start screen when tapped.
@@ -22,13 +22,38 @@ Each spoken line is played from the first source that exists:
 3. **A bundled clip:** the dog, cat, monkey and elephant sounds reuse the Pixabay clips in `sounds/`.
 4. **The phone's own narrator** (Web Speech API). `rankVoices()` in `logic.mjs` picks the best voice the phone has: Hindi voices for Hindi (Indian English as a fallback), Indian English first for English, higher-quality "natural/enhanced" engines and gentle voices preferred, and novelty voices never used. It speaks a little slower and brighter than normal (`NARRATOR_RATE`, `NARRATOR_PITCH`). Grown-ups can pick a different voice in the panel and press "Try" to hear it.
 
+### Narrator lines and how they should sound
+
+Each animal has one line of its own (`ANIMAL_SAYS` in `meadow/js/data.mjs`, Devanagari in `scripts/meadow-voice-lines.mjs`):
+
+| Animal | Hindi | English |
+| --- | --- | --- |
+| Cow | गाय कहती है, मू मू! | The cow says moo moo! |
+| Dog | कुत्ता कहता है, भौं भौं! | The dog says woof woof! |
+| Cat | बिल्ली कहती है, म्याऊँ म्याऊँ! | The cat says meow meow! |
+| Crow | कौआ कहता है, काँव काँव! | The crow says caw caw! |
+| Parrot | तोता कहता है, मिट्ठू मिट्ठू! | The parrot says mitthu mitthu! |
+| Monkey | बंदर कहता है, ऊ ऊ आ आ! | The monkey says oo oo aa aa! |
+| Elephant | हाथी कहता है, पाऊँ! | The elephant says paaoo! |
+| Hen | मुर्गी कहती है, कुक कुक कुक! | The hen says cluck cluck! |
+
+They use the "X says Y" pattern on purpose: it is what grown-ups already say to 2-year-olds, every word is one she hears daily, and the sound at the end is an easy place for the child or the grown-up to join in.
+
+Tone and pace for the narrator, whether Bulbul or a family member recording in the grown-ups panel:
+
+- **Warm and smiling,** like Mama reading a picture book on the bed, not a TV presenter. Soft, never loud or excited.
+- **Slow:** about pace 0.8 for Bulbul (the script's default is 0.82). Clear, separate words.
+- **A small pause before the sound** ("Gaay kehti hai, ... moo moo!"), then say the sound playfully, a little higher and longer.
+- **Short:** each line is under 2 seconds. Nothing asks the child a question she has to answer, and nothing needs reading.
+- **Playtest check:** read each line aloud to Kashvi while the animal is on screen. It works if she looks at the animal.
+
 ### Making the narrator clips with Sarvam Bulbul
 
 `scripts/make-meadow-voices.mjs` records every narrator line with Sarvam's Bulbul v3 voices (Hindi: `roopa`, English: `ritu`, pace 0.82) and writes the clips and `manifest.json` into `meadow/audio/narrator/`. It uses `lib/sarvam-tts.mjs`, brought over from the `cursor/stories-locale-family-voices` branch.
 
 ```bash
 cp .env.example .env                    # add SARVAM_API_KEY from dashboard.sarvam.ai
-npm run meadow-voices -- --dry-run      # list the 50 lines, nothing is sent
+npm run meadow-voices -- --dry-run      # list the 66 lines, nothing is sent
 npm run meadow-voices                   # make the clips (skips ones that exist)
 git add meadow/audio/narrator && git commit -m "Meadow Day: Bulbul narrator clips"
 ```

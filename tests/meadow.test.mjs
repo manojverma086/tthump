@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   ANIMALS,
+  ANIMAL_SAYS,
   FOODS,
   HIDING_SPOTS,
   PHRASES,
@@ -79,11 +80,26 @@ describe("meadow content", () => {
     }
   });
 
+  it("gives every animal a short narrator line in Hindi and English", () => {
+    for (const a of ANIMALS) {
+      const line = ANIMAL_SAYS[a.id];
+      assert.ok(line && line.hi && line.en, a.id);
+      assert.ok(line.hi.toLowerCase().includes(a.hi.toLowerCase()), `${a.id} Hindi line names the animal`);
+      assert.ok(line.en.toLowerCase().includes(a.en.toLowerCase()), `${a.id} English line names the animal`);
+      for (const text of [line.hi, line.en]) {
+        assert.ok(text.split(/\s+/).length <= 7, `${a.id}: "${text}" is short enough for a 2-year-old`);
+        assert.ok(!/\{name\}/.test(text), a.id);
+      }
+    }
+    assert.deepEqual(Object.keys(ANIMAL_SAYS).sort(), ANIMALS.map((a) => a.id).sort());
+  });
+
   it("lists unique recordable keys", () => {
     const keys = recordableKeys();
     assert.equal(new Set(keys).size, keys.length);
     assert.ok(keys.includes("animal:cow:hi"));
     assert.ok(keys.includes("call:cow"));
+    assert.ok(keys.includes("says:cow:hi") && keys.includes("says:hen:en"));
     assert.ok(keys.includes("phrase:praise:en"));
   });
 });
