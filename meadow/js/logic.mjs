@@ -8,6 +8,8 @@ import {
   ANIMALS,
   FOODS,
   PHRASES,
+  HINDI_SPEECH,
+  ANIMAL_SAYS,
   LANGUAGE_MODES,
   SESSION_MINUTES,
   DEFAULT_MINUTES,
@@ -19,9 +21,14 @@ export const SUNSET_WARNING_MS = 60 * 1000;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_VOICE_ID_LENGTH = 200;
 
-/** Narrator speed and pitch: a little slower and brighter than normal speech. */
-export const NARRATOR_RATE = 0.88;
-export const NARRATOR_PITCH = 1.2;
+/**
+ * Narrator speed and pitch for the phone's own voice. A touch slower than
+ * normal so a 2-year-old can follow, but at the voice's natural pitch:
+ * pushing the pitch up (it was 1.2) is what made the voice sound thin and
+ * robotic, on iPhone most of all.
+ */
+export const NARRATOR_RATE = 0.9;
+export const NARRATOR_PITCH = 1.0;
 
 /* ---------------- turns that can't get stuck ---------------- */
 
@@ -105,6 +112,9 @@ export function normalizeSettings(raw) {
 const WARM_VOICE = /\b(lekha|swara|kalpana|heera|neerja|veena|aditi|raveena|ananya|kiara|sangeeta|samantha|karen|moira|tessa|zira|susan|hazel|sonia|libby|serena|ava|allison|nicky|female)\b/i;
 // Higher quality engines usually sound far less robotic.
 const QUALITY_VOICE = /(natural|neural|enhanced|premium|online|siri|google)/i;
+// Deeper voices. Fine for grown-ups, but a toddler game wants a warm,
+// gentle voice first; a grown-up can still pick any of these in settings.
+const DEEP_VOICE = /\b(rishi|ravi|hemant|prabhat|daniel|alex|aaron|arthur|gordon|oliver|thomas|lee|reed|eddy|male)\b/i;
 // Novelty voices that would scare or confuse a toddler.
 const NOVELTY_VOICE = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox|ralph|fred|junior|grandpa|grandma|rocko)\b/i;
 
@@ -127,6 +137,7 @@ export function voiceScore(voice, lang) {
   if (NOVELTY_VOICE.test(name)) return -1;
   if (QUALITY_VOICE.test(name)) score += 30;
   if (WARM_VOICE.test(name)) score += 20;
+  if (DEEP_VOICE.test(name) && !/female/i.test(name)) score -= 35;
   if (/eloquence|compact/i.test(name)) score -= 15;
   return score;
 }
@@ -165,6 +176,50 @@ export function languageSequence(mode) {
   if (mode === "hi") return ["hi"];
   if (mode === "en") return ["en"];
   return ["hi", "en"];
+}
+
+/**
+ * Which language(s) the narrator uses for one little moment of play.
+ * With "both", it takes turns (Hindi, then English next time) instead of
+ * saying every word twice, so the narrator talks half as much and the
+ * animals get the stage. `turn` counts the moments so far.
+ */
+export function turnLanguages(mode, turn) {
+  const all = languageSequence(mode);
+  if (all.length < 2) return all;
+  const n = Number.isFinite(turn) ? Math.abs(Math.trunc(turn)) : 0;
+  return [all[n % all.length]];
+}
+
+/**
+ * What the phone's voice should say for a line. Hindi is read from
+ * Devanagari (HINDI_SPEECH), which a Hindi voice pronounces naturally;
+ * the Roman spelling on screen is only the fallback.
+ *   kind: "animal" | "says" | "food" | "phrase"; id: the animal, food or phrase key.
+ */
+export function speechText(kind, id, lang, name) {
+  if (kind === "phrase") {
+    const p = PHRASES[id];
+    if (!p) return "";
+    const text = lang === "hi" ? HINDI_SPEECH.phrase[id] || p.hi : p[lang] || p.en;
+    return fillName(text, name);
+  }
+  if (kind === "animal") {
+    const a = ANIMALS.find((x) => x.id === id);
+    if (!a) return "";
+    return lang === "hi" ? HINDI_SPEECH.animal[id] || a.hi : a.en;
+  }
+  if (kind === "food") {
+    const f = foodById[id];
+    if (!f) return "";
+    return lang === "hi" ? HINDI_SPEECH.food[id] || f.hi : f.en;
+  }
+  if (kind === "says") {
+    const line = ANIMAL_SAYS[id];
+    if (!line) return "";
+    return lang === "hi" ? HINDI_SPEECH.says[id] || line.hi : line.en;
+  }
+  return "";
 }
 
 /** Put the child's name into a line, or drop it neatly when there is none. */

@@ -18,6 +18,8 @@ import {
 import {
   normalizeSettings,
   languageSequence,
+  turnLanguages,
+  speechText,
   phraseText,
   pickSpot,
   pickAnimal,
@@ -38,7 +40,7 @@ import {
   NARRATOR_RATE,
   NARRATOR_PITCH,
   GATE_HOLD_MS
-} from "./logic.mjs?v=3";
+} from "./logic.mjs?v=4";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 import { tapNotes, giggleNotes } from "./sounds.mjs?v=1";
@@ -246,17 +248,24 @@ async function say(lines, who) {
 }
 
 const langs = () => languageSequence(settings.lang);
-const nameLines = (a) => langs().map((l) => ({ rec: `animal:${a.id}:${l}`, text: a[l], lang: l }));
-const foodLines = (f) => langs().map((l) => ({ rec: `food:${f.id}:${l}`, text: f[l], lang: l }));
+// One moment of play = one language when the grown-up picked "Both"
+// (Hindi this time, English next time), so the narrator never says
+// everything twice. Sunset and good night still use both.
+let narratorTurn = 0;
+const turnLangs = () => turnLanguages(settings.lang, narratorTurn++);
+// Hindi is spoken from Devanagari (speechText), which the phone's Hindi
+// voice reads far more naturally than the Roman spelling on screen.
+const nameLines = (a, ls = langs()) => ls.map((l) => ({ rec: `animal:${a.id}:${l}`, text: speechText("animal", a.id, l), lang: l }));
+const foodLines = (f, ls = langs()) => ls.map((l) => ({ rec: `food:${f.id}:${l}`, text: speechText("food", f.id, l), lang: l }));
 const callLine = (a) => ({ rec: `call:${a.id}`, url: a.sound, text: a.call, lang: "en" });
 // "The cow says moo moo!": the narrator's line for a found animal tapped again.
-const saysLines = (a) => langs().map((l) => ({ rec: `says:${a.id}:${l}`, text: ANIMAL_SAYS[a.id]?.[l] || a.call, lang: l }));
+const saysLines = (a, ls = langs()) => ls.map((l) => ({ rec: `says:${a.id}:${l}`, text: speechText("says", a.id, l) || a.call, lang: l }));
 // A line with the child's name skips the shipped narrator clips (recorded
 // without a name), so the name is still spoken.
-const phraseLines = (key) =>
-  langs().map((l) => ({
+const phraseLines = (key, ls = langs()) =>
+  ls.map((l) => ({
     rec: `phrase:${key}:${l}`,
-    text: phraseText(key, l, settings.childName),
+    text: speechText("phrase", key, l, settings.childName),
     lang: l,
     named: Boolean(settings.childName) && /\{name\}/.test(PHRASES[key]?.[l] || "")
   }));
@@ -395,7 +404,7 @@ function hideNextAnimal(announce) {
     peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
   peekCaption.textContent = "";
-  if (announce) say(phraseLines("who"));
+  if (announce) say(phraseLines("who", turnLangs()));
 }
 
 function replay(el, cls) {
@@ -422,7 +431,7 @@ async function tapSpot(i) {
     replay(el, "wiggle");
     const move = tapMove(peeker);
     tapSound(a.id, move);
-    say([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), ...saysLines(a)], peeker);
+    say([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), ...saysLines(a, turnLangs())], peeker);
     return;
   }
   if (isBusy(peek)) return;
@@ -434,8 +443,9 @@ async function tapSpot(i) {
   tapSound(a.id, "is-tap1");
   peekCaption.textContent = `${a.hi} · ${a.en}`;
   tapMove(peeker, { first: true });
-  const lines = [callLine(a), ...nameLines(a)];
-  if (peek.finds % 3 === 0) lines.push(...phraseLines("praise"));
+  const ls = turnLangs();
+  const lines = [callLine(a), ...nameLines(a, ls)];
+  if (peek.finds % 3 === 0) lines.push(...phraseLines("praise", ls));
   const started = Date.now();
   let finished = false;
   const talking = say(lines, peeker).then((ok) => (finished = ok));
@@ -483,7 +493,7 @@ function newDiner() {
   feedCaption.textContent = `${a.hi} · ${a.en}`;
   trayEl.innerHTML = "";
   for (const f of foodChoices(a)) trayEl.appendChild(foodButton(f));
-  say([callLine(a), ...phraseLines("hungry")], dinerEl);
+  say([callLine(a), ...phraseLines("hungry", turnLangs())], dinerEl);
 }
 
 // Tapping the hungry animal itself: its own move, straight away.
@@ -595,11 +605,12 @@ async function offer(f, btn) {
         }, 400)
     });
   } else {
-    // A playful head-shake, never a buzzer. The animal names what it wants.
+    // A playful head-shake, never a buzzer. The animal names what it wants,
+    // once, in one language.
     setState(dinerEl, "is-no", 900);
     replay(wishEl, "pop-in");
     springBack(btn);
-    say(foodLines(foodById[a.food]));
+    say(foodLines(foodById[a.food], turnLangs()));
   }
 }
 
@@ -790,8 +801,11 @@ function renderVoicePickers() {
     }
     sel.value = ranked.some((v) => (v.voiceURI || v.name) === current) ? current : "";
   }
-  const hasHindi = voices.some((v) => /^hi/i.test(v.lang));
-  $("voiceTip").hidden = hasHindi && rankVoices(voices, "en").length > 0;
+  // Keep the tip up until this phone has a better-quality voice: the
+  // basic voices are the flat ones, and the better ones are a free download.
+  const best = (lang) => rankVoices(voices, lang)[0];
+  const good = (v) => Boolean(v) && /(enhanced|premium|natural|neural|google|online)/i.test(v.name || "");
+  $("voiceTip").hidden = good(best("hi")) && good(best("en"));
 }
 
 function tryVoice(lang) {
@@ -800,7 +814,7 @@ function tryVoice(lang) {
   const id = $(lang === "hi" ? "voiceHi" : "voiceEn").value;
   const v = chooseVoice(voices, lang, id);
   const name = $("childName").value.trim();
-  speak(phraseText("praise", lang, name) + " " + phraseText("who", lang, name), lang, v);
+  speak(speechText("phrase", "praise", lang, name) + " " + speechText("phrase", "who", lang, name), lang, v);
 }
 $("tryHi").addEventListener("click", () => tryVoice("hi"));
 $("tryEn").addEventListener("click", () => tryVoice("en"));
