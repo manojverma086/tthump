@@ -846,6 +846,8 @@
     writeStoryBtn.textContent = t("writeStory");
     storyEditBtn.textContent = t("storyEdit");
     document.querySelectorAll(".stories-launch-text").forEach((el) => {
+      // The green Meadow Day button shares this class for its look; keep its own label.
+      if (el.closest(".meadow-day-launch")) return;
       const label = STORIES_ENABLED ? t("storiesLaunch") : t("rhymesLaunch");
       el.textContent =
         label === "storiesLaunch" || label === "rhymesLaunch"

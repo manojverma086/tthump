@@ -2,13 +2,13 @@
    Caches the game's own files and the four bundled animal clips it uses.
    Shipped narrator clips are cached the first time they play.
    Family recordings live in IndexedDB, not here, and are never uploaded. */
-const CACHE = "meadow-day-v8";
+const CACHE = "meadow-day-v9";
 const FILES = [
   "./",
   "./index.html",
   "./meadow.css?v=3",
   "./characters.css?v=2",
-  "./js/app.mjs?v=8",
+  "./js/app.mjs?v=9",
   "./js/data.mjs",
   "./js/logic.mjs?v=4",
   "./js/characters.mjs?v=2",
@@ -37,20 +37,24 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Serve from cache straight away, refresh the cache in the background.
+// Network first, so a phone always gets the newest game when it is online.
+// The cache is only the offline copy: it is refreshed on every good response
+// and used when the network fails. (Serving the cache first left phones on an
+// older version of the page until the next visit.)
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
   event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(req);
-      const fresh = fetch(req)
+    caches.open(CACHE).then((cache) =>
+      fetch(req)
         .then((res) => {
-          if (res && res.ok && res.type === "basic") cache.put(req, res.clone());
+          if (res && res.status === 200 && res.type === "basic") cache.put(req, res.clone()).catch(() => {});
           return res;
         })
-        .catch(() => cached);
-      return cached || fresh;
-    })
+        .catch(async () => {
+          const cached = (await cache.match(req)) || (req.mode === "navigate" ? await cache.match("./") : undefined);
+          return cached || Response.error();
+        })
+    )
   );
 });
