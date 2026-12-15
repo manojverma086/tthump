@@ -56,6 +56,56 @@ export const ANIMAL_SAYS = {
   hen:      { hi: "Murgi kehti hai, kuk kuk kuk!", en: "The hen says cluck cluck!" }
 };
 
+/**
+ * What the narrator *speaks* in Hindi, in Devanagari. A Hindi voice
+ * (Lekha on iPhone, Google's on Android, Bulbul clips) reads Devanagari
+ * naturally but stumbles over Roman spellings like "Seb" or "Gaay", so the
+ * screen shows the Roman words and the voice gets these.
+ * {name} is the child's name and is dropped when none is set.
+ */
+export const HINDI_SPEECH = {
+  animal: {
+    cow: "गाय",
+    dog: "कुत्ता",
+    cat: "बिल्ली",
+    crow: "कौआ",
+    parrot: "तोता",
+    monkey: "बंदर",
+    elephant: "हाथी",
+    hen: "मुर्गी"
+  },
+  // "X says Y": one warm line per animal (see ANIMAL_SAYS above).
+  says: {
+    cow: "गाय कहती है, मू मू!",
+    dog: "कुत्ता कहता है, भौं भौं!",
+    cat: "बिल्ली कहती है, म्याऊँ म्याऊँ!",
+    crow: "कौआ कहता है, काँव काँव!",
+    parrot: "तोता कहता है, मिट्ठू मिट्ठू!",
+    monkey: "बंदर कहता है, ऊ ऊ आ आ!",
+    elephant: "हाथी कहता है, पाऊँ!",
+    hen: "मुर्गी कहती है, कुक कुक कुक!"
+  },
+  food: {
+    grass: "घास",
+    bone: "हड्डी",
+    milk: "दूध",
+    rice: "चावल",
+    apple: "सेब",
+    banana: "केला",
+    watermelon: "तरबूज़",
+    corn: "भुट्टा"
+  },
+  phrase: {
+    who: "कौन छुपा है?",
+    found: "मिल गया!",
+    hungry: "मुझे भूख लगी है!",
+    yum: "यम यम! मज़ा आ गया!",
+    praise: "शाबाश {name}!",
+    sunset: "सूरज सो रहा है। सब जानवर सो रहे हैं।",
+    goodnight: "शुभ रात्रि {name}!"
+  }
+};
+
 /** Places an animal can hide in Peekaboo Meadow. */
 export const HIDING_SPOTS = [
   { id: "tree",      emoji: "🌳", hi: "Ped",     en: "Tree" },

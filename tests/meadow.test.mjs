@@ -9,12 +9,15 @@ import {
   FOODS,
   HIDING_SPOTS,
   PHRASES,
+  HINDI_SPEECH,
   foodById,
   recordableKeys
 } from "../meadow/js/data.mjs";
 import {
   normalizeSettings,
   languageSequence,
+  turnLanguages,
+  speechText,
   fillName,
   phraseText,
   pickSpot,
@@ -36,7 +39,9 @@ import {
   CHEER_MIN_MS,
   CHEER_MAX_MS,
   FED_CHEER_MS,
-  TURN_MAX_MS
+  TURN_MAX_MS,
+  NARRATOR_RATE,
+  NARRATOR_PITCH
 } from "../meadow/js/logic.mjs";
 import { CHARACTER_IDS, characterSVG, TAP_MOVES, TAP_MOVE_MS, tapMoveFor } from "../meadow/js/characters.mjs";
 import {
@@ -171,10 +176,11 @@ describe("narrator voice", () => {
     assert.deepEqual(ranked, ["google-hi", "lekha", "rishi"]);
   });
 
-  it("prefers Indian English and drops novelty or other-language voices", () => {
+  it("prefers a warm English voice and drops novelty or other-language voices", () => {
     const ranked = rankVoices(voices, "en").map((v) => v.voiceURI);
-    assert.equal(ranked[0], "rishi");
-    assert.ok(ranked.includes("samantha"));
+    // Rishi (iPhone's Indian English) is a deep voice: still offered, not the default.
+    assert.equal(ranked[0], "samantha");
+    assert.ok(ranked.includes("rishi"));
     assert.ok(!ranked.includes("zarvox"));
     assert.ok(!ranked.includes("thomas"));
     assert.equal(voiceScore({ name: "Bubbles", lang: "en-US" }, "en"), -1);
@@ -182,8 +188,25 @@ describe("narrator voice", () => {
 
   it("uses the grown-up's pick when the phone still has it", () => {
     assert.equal(chooseVoice(voices, "en", "samantha").name, "Samantha");
-    assert.equal(chooseVoice(voices, "en", "gone-voice").name, "Rishi");
+    assert.equal(chooseVoice(voices, "en", "rishi").name, "Rishi");
+    assert.equal(chooseVoice(voices, "en", "gone-voice").name, "Samantha");
     assert.equal(chooseVoice([], "hi", ""), null);
+  });
+
+  it("picks a warm Indian English voice first when the phone has one", () => {
+    const android = [...voices, { name: "Google English (India)", lang: "en-IN", voiceURI: "google-en-in" }];
+    assert.equal(rankVoices(android, "en")[0].voiceURI, "google-en-in");
+  });
+
+  it("prefers a phone's better-quality download of the same voice", () => {
+    const iphone = [...voices, { name: "Lekha (Enhanced)", lang: "hi-IN", voiceURI: "lekha-enhanced" }];
+    assert.equal(rankVoices(iphone.filter((v) => v.voiceURI !== "google-hi"), "hi")[0].voiceURI, "lekha-enhanced");
+  });
+
+  it("speaks at the voice's own pitch, a little slower than normal", () => {
+    // A raised pitch makes phone voices sound thin and robotic.
+    assert.equal(NARRATOR_PITCH, 1);
+    assert.ok(NARRATOR_RATE >= 0.8 && NARRATOR_RATE < 1);
   });
 
   it("only plays shipped narrator clips from its own folder", () => {
@@ -337,6 +360,52 @@ describe("languages and names", () => {
     assert.deepEqual(languageSequence("both"), ["hi", "en"]);
     assert.deepEqual(languageSequence("hi"), ["hi"]);
     assert.deepEqual(languageSequence("en"), ["en"]);
+  });
+
+  it("takes turns between Hindi and English in both mode, one language a moment", () => {
+    assert.deepEqual([0, 1, 2, 3].map((t) => turnLanguages("both", t)), [["hi"], ["en"], ["hi"], ["en"]]);
+    assert.deepEqual(turnLanguages("hi", 1), ["hi"]);
+    assert.deepEqual(turnLanguages("en", 0), ["en"]);
+    assert.deepEqual(turnLanguages("both", NaN), ["hi"]);
+  });
+
+  it("gives the phone's voice Hindi in Devanagari, never the Roman spelling", () => {
+    const deva = /[\u0900-\u097f]/;
+    for (const a of ANIMALS) {
+      assert.match(speechText("animal", a.id, "hi"), deva, a.id);
+      assert.match(speechText("says", a.id, "hi"), deva, a.id);
+      assert.equal(speechText("animal", a.id, "en"), a.en);
+      assert.equal(speechText("says", a.id, "en"), ANIMAL_SAYS[a.id].en);
+    }
+    for (const f of FOODS) {
+      assert.match(speechText("food", f.id, "hi"), deva, f.id);
+      assert.equal(speechText("food", f.id, "en"), f.en);
+    }
+    for (const k of Object.keys(PHRASES)) assert.match(speechText("phrase", k, "hi", ""), deva, k);
+    assert.equal(speechText("food", "apple", "hi"), "सेब");
+  });
+
+  it("puts the child's name into spoken phrases, or drops it", () => {
+    assert.equal(speechText("phrase", "praise", "hi", "Kashvi"), "शाबाश Kashvi!");
+    assert.equal(speechText("phrase", "praise", "hi", ""), "शाबाश!");
+    assert.equal(speechText("phrase", "goodnight", "en", "Kashvi"), "Good night Kashvi!");
+    assert.equal(speechText("phrase", "nope", "en", ""), "");
+  });
+
+  it("has a Devanagari line for every phrase that may hold a name", () => {
+    for (const [k, p] of Object.entries(PHRASES)) {
+      assert.ok(HINDI_SPEECH.phrase[k], k);
+      assert.equal(/\{name\}/.test(HINDI_SPEECH.phrase[k]), /\{name\}/.test(p.hi), k);
+    }
+  });
+
+  it("never says the same line in two languages back to back", async () => {
+    const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    // Every narrator line is built for one moment's language(s) from turnLanguages.
+    const calls = app.match(/\b(nameLines|foodLines|saysLines|phraseLines)\([^()]*(\([^()]*\)[^()]*)*\)/g) || [];
+    assert.ok(calls.length >= 6, "found the narrator calls");
+    for (const c of calls) assert.match(c, /,\s*(ls|turnLangs\(\))\)$/, c);
+    assert.ok(!/languageSequence\(settings\.lang\)/.test(app), "no line uses both languages at once");
   });
 
   it("fills the child's name or drops it neatly", () => {
