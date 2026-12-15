@@ -105,3 +105,70 @@ describe("Meadow Day offline copy", () => {
     assert.match(app, /updateViaCache: "none"/);
   });
 });
+
+describe("home page opens on Meadow Day", () => {
+  async function splashHtml() {
+    const html = await readFile(path.join(root, "index.html"), "utf8");
+    const start = html.indexOf('<div id="splash"');
+    const end = html.indexOf('<main id="stage"');
+    assert.ok(start > 0 && end > start, "index.html should have the splash before the stage");
+    return { html, splash: html.slice(start, end) };
+  }
+
+  it("puts Meadow Day first, before the sound board and rhymes", async () => {
+    const { splash } = await splashHtml();
+    const meadow = splash.indexOf('id="meadowDayLink"');
+    const sounds = splash.indexOf('id="startBtn"');
+    const rhymes = splash.indexOf('id="storiesSplashBtn"');
+    assert.ok(meadow > 0, "Meadow Day link is on the home screen");
+    assert.ok(sounds > meadow, "A to Z sounds come after Meadow Day");
+    assert.ok(rhymes > meadow, "rhymes come after Meadow Day");
+  });
+
+  it("says what Meadow Day is in one warm line, in English and Hindi", async () => {
+    const { splash } = await splashHtml();
+    const link = splash.match(/<a id="meadowDayLink"[^>]*>([\s\S]*?)<\/a>/)[1];
+    assert.match(link, /plays with you/);
+    assert.match(link, /Hindi and English/);
+    assert.match(link, /family's own voices/);
+    assert.match(link, /lang="hi"/);
+  });
+
+  it("shows the privacy promise on the home screen", async () => {
+    const { splash } = await splashHtml();
+    const promise = splash.match(/<p class="home-promise">([\s\S]*?)<\/p>/);
+    assert.ok(promise, "home screen has the promise line");
+    assert.match(promise[1], /No ads/);
+    assert.match(promise[1], /no sign-up/);
+    assert.match(promise[1], /recordings stay on your phone/);
+  });
+
+  it("keeps the A to Z sound board and rhymes one tap away", async () => {
+    const { html, splash } = await splashHtml();
+    assert.match(splash, /<button id="startBtn"[^>]*>[\s\S]*?A to Z animal sounds/);
+    assert.match(splash, /<button id="storiesSplashBtn"[^>]*>[\s\S]*?Rhymes &amp; songs/);
+    assert.match(html, /<main id="stage"/);
+    assert.match(html, /<div id="keyboard"/);
+    assert.match(html, /<div id="storiesModal"/);
+  });
+
+  it("no longer calls the site a sound board in its title and description", async () => {
+    const { html } = await splashHtml();
+    const title = html.match(/<title>([^<]*)<\/title>/)[1];
+    const desc = html.match(/<meta name="description" content="([^"]*)"/)[1];
+    assert.match(title, /Meadow Day/);
+    assert.match(desc, /^Meadow Day/);
+    assert.ok(!/sound board/i.test(title + desc));
+  });
+
+  it("asks for the new stylesheet", async () => {
+    const { html } = await splashHtml();
+    const v = Number(html.match(/style\.css\?v=(\d+)/)[1]);
+    assert.ok(v >= 11);
+  });
+
+  it("lets grown-ups in Meadow Day get back to the home screen", async () => {
+    const html = await readFile(path.join(root, "meadow/index.html"), "utf8");
+    assert.match(html, /<a class="foot-link" href="\.\.\/">[^<]*rhymes[^<]*<\/a>/);
+  });
+});
