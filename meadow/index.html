@@ -39,7 +39,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <!-- No analytics, fonts or other third-party requests on this page:
      a child's play should not be tracked. -->
-<link rel="stylesheet" href="meadow.css?v=3">
+<link rel="stylesheet" href="meadow.css?v=4">
 <link rel="stylesheet" href="characters.css?v=2">
 </head>
 <body class="phase-day">
@@ -49,11 +49,21 @@
     <div class="sky-deco" aria-hidden="true">
       <span class="cloud c1"></span><span class="cloud c2"></span>
     </div>
-    <button id="playBtn" class="sun-btn" type="button" aria-label="Tap the sun to play">
+    <button id="playBtn" class="sun-btn" type="button" aria-label="Play">
       <span aria-hidden="true">☀️</span>
     </button>
     <h1 class="start-title">Meadow Day</h1>
-    <p class="start-sub">Tap the sun to play</p>
+    <!-- One big Play button a parent spots at once. A tap anywhere on this
+         screen (sun, friends, sky) also starts play; only the grown-ups
+         button does not. -->
+    <div class="play-wrap">
+      <button id="playGo" class="play-go" type="button" aria-label="Play">
+        <span class="play-go-icon" aria-hidden="true">▶</span>
+        <span>Play</span>
+        <span class="play-go-hi" lang="hi">खेलें</span>
+      </button>
+      <span class="tap-hand" aria-hidden="true">👆</span>
+    </div>
     <div id="startFriends" class="start-friends" aria-hidden="true"></div>
     <div class="start-links">
       <button id="startGate" class="gate-btn" type="button" aria-label="Grown-ups: press and hold for 3 seconds">
@@ -173,6 +183,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=9"></script>
+  <script type="module" src="js/app.mjs?v=10"></script>
 </body>
 </html>

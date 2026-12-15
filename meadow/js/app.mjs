@@ -976,8 +976,20 @@ function onPlay(e) {
 }
 playBtn.addEventListener("pointerdown", onPlay);
 playBtn.addEventListener("click", onPlay);
+$("playGo").addEventListener("pointerdown", onPlay);
+$("playGo").addEventListener("click", onPlay);
 
-// A few friends peek up on the start screen and wave hello when tapped.
+// A new family shouldn't have to guess where to tap: a tap anywhere on the
+// start screen starts play. Only the grown-ups button (hold to open) and the
+// friends (who say hello first) are left out.
+$("start").addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".gate-btn, .start-friend, #playBtn, #playGo")) return;
+  onPlay(e);
+});
+
+// A few friends peek up on the start screen; a tap makes one wiggle and
+// giggle, and then play starts.
+const FRIEND_HELLO_MS = 700;
 const startFriends = $("startFriends");
 for (const id of ["cow", "monkey", "elephant", "hen"]) {
   const f = document.createElement("span");
@@ -986,11 +998,13 @@ for (const id of ["cow", "monkey", "elephant", "hen"]) {
   f.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     ensureAudio();
-    const a = ANIMALS.find((x) => x.id === id);
     setState(f, "is-happy", 1200);
     const move = tapMove(f);
     tapSound(id, move);
-    say([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), callLine(a)]);
+    // A friend's happy wiggle and sound, then the meadow opens.
+    setTimeout(() => {
+      if ($("start").classList.contains("is-active") && !starting) onPlay({ preventDefault() {} });
+    }, FRIEND_HELLO_MS);
   });
   startFriends.appendChild(f);
 }

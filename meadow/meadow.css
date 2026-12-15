@@ -75,6 +75,43 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .start-title { margin: 18px 0 0; font-size: clamp(32px, 9vmin, 52px); font-weight: 800; }
 .start-sub { margin: 0; font-size: clamp(16px, 4.5vmin, 22px); opacity: 0.8; }
+
+/* The big Play button: the first thing a new parent should see to tap. */
+.play-wrap { position: relative; margin-top: 4px; }
+.play-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 0 34px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #7ed36b, #4fa845);
+  color: #fff;
+  font-size: clamp(24px, 6.5vmin, 32px);
+  font-weight: 800;
+  box-shadow: 0 6px 0 #3d8a36, 0 12px 24px rgba(61, 46, 92, 0.2);
+  animation: playPulse 1.6s ease-in-out infinite;
+}
+.play-go:active { transform: translateY(4px); box-shadow: 0 2px 0 #3d8a36; animation: none; }
+.play-go-icon { font-size: 0.8em; }
+.play-go-hi { font-size: 0.75em; font-weight: 700; opacity: 0.95; }
+.tap-hand {
+  position: absolute;
+  right: -18px;
+  bottom: -34px;
+  font-size: 40px;
+  font-family: var(--emoji);
+  pointer-events: none;
+  animation: tapHand 1.6s ease-in-out infinite;
+}
+@keyframes playPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes tapHand {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-6px, -10px); }
+}
 .start-links { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); }
 
 /* ---------------- clouds ---------------- */
