@@ -173,3 +173,35 @@ describe("home page opens on Meadow Day", () => {
     assert.match(html, /<a class="foot-link" href="\.\.\/">[^<]*rhymes[^<]*<\/a>/);
   });
 });
+
+describe("Meadow Day start screen shows where to tap", () => {
+  it("has a big Play button under the title, with a tapping-hand hint", async () => {
+    const html = await readFile(path.join(root, "meadow/index.html"), "utf8");
+    const start = html.slice(html.indexOf('<section id="start"'), html.indexOf("</section>"));
+    assert.match(start, /<button id="playGo"[^>]*>[\s\S]*?Play[\s\S]*?खेलें/);
+    assert.match(start, /class="tap-hand"/);
+    assert.ok(start.indexOf('id="playGo"') > start.indexOf("start-title"), "Play comes after the title");
+  });
+
+  it("starts play from the Play button, the sun, the friends or a tap anywhere but the grown-ups button", async () => {
+    const src = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    assert.match(src, /\$\("playGo"\)\.addEventListener\("pointerdown", onPlay\)/);
+    assert.match(src, /playBtn\.addEventListener\("pointerdown", onPlay\)/);
+    const any = src.match(/\$\("start"\)\.addEventListener\("pointerdown", \(e\) => \{([\s\S]*?)\}\);/);
+    assert.ok(any, "the start screen listens for a tap anywhere");
+    assert.match(any[1], /\.gate-btn/);
+    assert.match(any[1], /onPlay\(e\)/);
+    const friend = src.slice(src.indexOf('f.className = "start-friend"'), src.indexOf("startFriends.appendChild(f)"));
+    assert.match(friend, /onPlay\(/);
+  });
+
+  it("asks phones for the new start screen", async () => {
+    const html = await readFile(path.join(root, "meadow/index.html"), "utf8");
+    const sw = await readFile(path.join(root, "meadow/sw.js"), "utf8");
+    const css = html.match(/meadow\.css\?v=(\d+)/)[1];
+    const app = html.match(/js\/app\.mjs\?v=(\d+)/)[1];
+    assert.ok(Number(css) >= 4 && Number(app) >= 10);
+    assert.ok(sw.includes(`./meadow.css?v=${css}`) && sw.includes(`./js/app.mjs?v=${app}`));
+    assert.ok(Number(sw.match(/meadow-day-v(\d+)/)[1]) >= 10);
+  });
+});
