@@ -303,7 +303,7 @@ button { font-family: inherit; border: none; cursor: pointer; }
 }
 
 .home-tile {
-  flex: 1 1 180px;
+  flex: 1 1 140px;
   width: auto;
   padding: 10px 14px;
   gap: 10px;
