@@ -3,20 +3,57 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Tap &amp; Roar — Animal Meadow</title>
-<meta name="description" content="A tap-anywhere animal sound board for toddlers. Press a letter, meet an animal, hear a happy sound.">
+<title>Tap &amp; Roar: free toddler games in Hindi &amp; English</title>
+<meta name="description" content="Free toddler games for ages 2 to 3: tap to hear animal sounds, play peekaboo and feed the animals in Hindi and English, and watch big-screen rhymes. No ads, no sign-up. Made in India.">
+<link rel="canonical" href="https://toddlerclicks.com/">
+<meta name="theme-color" content="#63c4f2">
+<link rel="icon" href="meadow/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="meadow/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tap &amp; Roar">
+<meta property="og:title" content="Tap &amp; Roar: free toddler games in Hindi &amp; English">
+<meta property="og:description" content="Animal sounds, peekaboo, feeding games and rhymes for toddlers aged 2 to 3. No ads, no sign-up.">
+<meta property="og:url" content="https://toddlerclicks.com/">
+<meta property="og:image" content="https://toddlerclicks.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tap &amp; Roar: free toddler games in Hindi and English">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://toddlerclicks.com/#website",
+      "name": "Tap & Roar",
+      "alternateName": "toddlerclicks.com",
+      "url": "https://toddlerclicks.com/",
+      "inLanguage": ["en", "hi"]
+    },
+    {
+      "@type": "WebApplication",
+      "name": "Tap & Roar",
+      "url": "https://toddlerclicks.com/",
+      "description": "Free toddler games in the browser: animal sounds, rhymes, peekaboo and feeding games in Hindi and English for children aged 2 to 3 and their grown-ups.",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Any (web browser)",
+      "inLanguage": ["en", "hi"],
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+      "audience": { "@type": "PeopleAudience", "suggestedMinAge": 2, "suggestedMaxAge": 4 },
+      "image": "https://toddlerclicks.com/og-image.png"
+    }
+  ]
+}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
 <!-- Bump ASSET_VERSION after CSS/JS changes (Cloudflare caches static files). -->
-<link rel="stylesheet" href="style.css?v=9">
-
-<!-- ===================== ANALYTICS (privacy-friendly, no cookies) =====================
-     Sign up free at https://www.cloudflare.com/web-analytics/ then paste your own
-     token below. If you'd rather use GoatCounter instead, swap this tag for:
-     <script data-goatcounter="https://YOURCODE.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
--->
-<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "YOUR_CLOUDFLARE_TOKEN_HERE"}'></script>
+<link rel="stylesheet" href="style.css?v=10">
+<!-- No analytics or trackers: a child's play should not be tracked. -->
 </head>
 <body>
 
@@ -36,7 +73,7 @@
         <span class="sun-face">☀</span>
         <span class="tap-ring" aria-hidden="true"></span>
       </button>
-      <p class="splash-title">Tap &amp; Roar</p>
+      <h1 class="splash-title">Tap &amp; Roar</h1>
       <p class="splash-sub">Tap the sun for animal sounds!</p>
       <p id="splashTagline" class="splash-tagline">Big-screen rhymes &amp; songs — always free</p>
     </div>
@@ -51,6 +88,7 @@
         <span id="splashRhymesHint" class="splash-tile-hint">Full-screen show — tap to pick a rhyme</span>
       </span>
     </button>
+    <a class="splash-about" href="about/">For parents: about Tap &amp; Roar</a>
   </div>
 
   <!-- ===================== MAIN MEADOW STAGE ===================== -->

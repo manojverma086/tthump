@@ -1,0 +1,19 @@
+# Tap & Roar
+
+> Free toddler games in the web browser for children aged 2 to 3 and their grown-ups, in Hindi and English. Animal sounds, peekaboo, feeding games, rhymes and short stories. No ads, no sign-up, no tracking. Made in India for Indian families. Site: https://toddlerclicks.com/
+
+Tap & Roar is meant to be played together by a toddler and a parent or grandparent. There are no scores, timers, failure sounds or reading. It needs no app download: it opens in Chrome or Safari on a phone, tablet or computer.
+
+## Games
+
+- [Meadow Day](https://toddlerclicks.com/meadow/): peekaboo and feeding with eight everyday Indian animals (cow, dog, cat, crow, parrot, monkey, elephant, hen). Each animal has a Hindi and an English name and a line like "गाय कहती है, मू मू!" / "The cow says moo moo!". Play ends gently at sunset after 15 minutes (adjustable from 5 to 30). Works offline and can be added to the home screen.
+- [Animal sound board, rhymes and stories](https://toddlerclicks.com/): tap a big letter to meet an animal and hear its sound; full-screen rhymes; short stories read aloud in Hindi or English.
+
+## For parents
+
+- [About Tap & Roar](https://toddlerclicks.com/about/): what the games are, ages, languages, privacy and common questions, in English and Hindi.
+
+## Privacy
+
+- No ads, no accounts, no analytics or trackers.
+- A grown-up can record lines in family voices; recordings and the child's name stay on the phone and are never uploaded.
