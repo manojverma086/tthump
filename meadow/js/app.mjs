@@ -1018,5 +1018,15 @@ try {
 
 // Offline play and "Add to home screen".
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Offline mode unavailable:", err));
+  // When a newer version takes over while the start screen is still showing,
+  // reload once so the family plays the new game, not the copy from last visit.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadedForUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloadedForUpdate) return;
+    if (!$("start").classList.contains("is-active")) return;
+    reloadedForUpdate = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch((err) => console.warn("Offline mode unavailable:", err));
 }
