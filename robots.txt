@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
+# Developer files, not pages for families.
+Disallow: /tests/
+Disallow: /server/
+Disallow: /scripts/
 
 Sitemap: https://toddlerclicks.com/sitemap.xml

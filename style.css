@@ -160,6 +160,26 @@ button { font-family: inherit; border: none; cursor: pointer; }
   line-height: 1.35;
 }
 
+/* Small grown-ups link pinned to the bottom edge, out of the toddler tap zone
+   and out of the splash's centred column. */
+.splash-about {
+  position: absolute;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+/* Very short screens: the centred column reaches the bottom edge. */
+@media (max-height: 640px) {
+  .splash-about { display: none; }
+}
+
 .splash-tile {
   display: flex;
   align-items: center;
