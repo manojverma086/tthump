@@ -17,7 +17,6 @@ import {
 } from "./data.mjs";
 import {
   normalizeSettings,
-  languageSequence,
   turnLanguages,
   speechText,
   phraseText,
@@ -247,22 +246,21 @@ async function say(lines, who) {
   return token === playToken;
 }
 
-const langs = () => languageSequence(settings.lang);
 // One moment of play = one language when the grown-up picked "Both"
-// (Hindi this time, English next time), so the narrator never says
-// everything twice. Sunset and good night still use both.
+// (Hindi this time, English next time), so the narrator never says a
+// line twice. Every line builder below takes the moment's language(s).
 let narratorTurn = 0;
 const turnLangs = () => turnLanguages(settings.lang, narratorTurn++);
 // Hindi is spoken from Devanagari (speechText), which the phone's Hindi
 // voice reads far more naturally than the Roman spelling on screen.
-const nameLines = (a, ls = langs()) => ls.map((l) => ({ rec: `animal:${a.id}:${l}`, text: speechText("animal", a.id, l), lang: l }));
-const foodLines = (f, ls = langs()) => ls.map((l) => ({ rec: `food:${f.id}:${l}`, text: speechText("food", f.id, l), lang: l }));
+const nameLines = (a, ls) => ls.map((l) => ({ rec: `animal:${a.id}:${l}`, text: speechText("animal", a.id, l), lang: l }));
+const foodLines = (f, ls) => ls.map((l) => ({ rec: `food:${f.id}:${l}`, text: speechText("food", f.id, l), lang: l }));
 const callLine = (a) => ({ rec: `call:${a.id}`, url: a.sound, text: a.call, lang: "en" });
 // "The cow says moo moo!": the narrator's line for a found animal tapped again.
-const saysLines = (a, ls = langs()) => ls.map((l) => ({ rec: `says:${a.id}:${l}`, text: speechText("says", a.id, l) || a.call, lang: l }));
+const saysLines = (a, ls) => ls.map((l) => ({ rec: `says:${a.id}:${l}`, text: speechText("says", a.id, l) || a.call, lang: l }));
 // A line with the child's name skips the shipped narrator clips (recorded
 // without a name), so the name is still spoken.
-const phraseLines = (key, ls = langs()) =>
+const phraseLines = (key, ls) =>
   ls.map((l) => ({
     rec: `phrase:${key}:${l}`,
     text: speechText("phrase", key, l, settings.childName),
@@ -685,7 +683,10 @@ function goNight(speakIt) {
     : "Shubh ratri · Good night";
   show("night");
   try { localStorage.setItem(NIGHT_KEY, String(Date.now())); } catch { /* ignore */ }
-  if (speakIt) say([...phraseLines("sunset"), ...phraseLines("goodnight")]);
+  if (speakIt) {
+    const ls = turnLangs();
+    say([...phraseLines("sunset", ls), ...phraseLines("goodnight", ls)]);
+  }
 }
 
 /* ---------------- grown-up gate (press and hold) ---------------- */

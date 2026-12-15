@@ -399,6 +399,15 @@ describe("languages and names", () => {
     }
   });
 
+  it("never says the same line in two languages back to back", async () => {
+    const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    // Every narrator line is built for one moment's language(s) from turnLanguages.
+    const calls = app.match(/\b(nameLines|foodLines|saysLines|phraseLines)\([^()]*(\([^()]*\)[^()]*)*\)/g) || [];
+    assert.ok(calls.length >= 6, "found the narrator calls");
+    for (const c of calls) assert.match(c, /,\s*(ls|turnLangs\(\))\)$/, c);
+    assert.ok(!/languageSequence\(settings\.lang\)/.test(app), "no line uses both languages at once");
+  });
+
   it("fills the child's name or drops it neatly", () => {
     assert.equal(fillName("Shabaash {name}!", "Kashvi"), "Shabaash Kashvi!");
     assert.equal(fillName("Shabaash {name}!", ""), "Shabaash!");
