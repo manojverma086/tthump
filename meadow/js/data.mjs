@@ -25,8 +25,9 @@ export const FOODS = [
 ];
 
 /** `sound` reuses the main site's bundled clips (Pixabay, royalty-free);
- *  paths are relative to meadow/index.html. Animals without a clip use a
- *  family recording of the call if there is one, else the narrator says it. */
+ *  paths are relative to meadow/index.html. A family recording of the call
+ *  comes first; animals without either use their call made in code
+ *  (ANIMAL_CALLS in sounds.mjs). `call` is the word for the grown-ups panel. */
 export const ANIMALS = [
   { id: "cow",      emoji: "🐄", hi: "Gaay",   en: "Cow",      call: "Moo moo!",       sound: null,                       food: "grass" },
   { id: "dog",      emoji: "🐕", hi: "Kutta",  en: "Dog",      call: "Bhow bhow!",     sound: "../sounds/d-dog.mp3",      food: "bone" },

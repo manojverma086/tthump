@@ -53,7 +53,17 @@ import {
   MAX_FREQ,
   tapNotes,
   giggleNotes,
-  notesLength
+  notesLength,
+  ANIMAL_CALLS,
+  CALL_MOODS,
+  CALL_MIN_FREQ,
+  CALL_MAX_FREQ,
+  MAX_CUTOFF,
+  MAX_CALL_SECONDS,
+  CALL_LEVEL,
+  CLIP_MOODS,
+  callNotes,
+  callLength
 } from "../meadow/js/sounds.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -329,6 +339,105 @@ describe("soft animal sounds", () => {
     assert.ok(!/fetch\(|XMLHttpRequest|sendBeacon|WebSocket|https?:|\.mp3|\.wav/.test(src));
     const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
     assert.match(app, /tapSound\(feed\.animal\.id, tapMove\(dinerEl\)\)/);
+  });
+});
+
+describe("each animal's own voice and moods", () => {
+  const every = () =>
+    ANIMALS.flatMap((a) => CALL_MOODS.flatMap((mood) => callNotes(a.id, mood).map((s) => ({ id: a.id, mood, ...s }))));
+
+  it("gives every animal a call in every mood", () => {
+    assert.deepEqual(Object.keys(ANIMAL_CALLS).sort(), ANIMALS.map((a) => a.id).sort());
+    for (const a of ANIMALS) {
+      for (const mood of CALL_MOODS) assert.ok(callNotes(a.id, mood).length >= 1, `${a.id} ${mood}`);
+    }
+  });
+
+  it("makes each animal sound different from the others", () => {
+    const shapes = new Set(ANIMALS.map((a) => JSON.stringify(callNotes(a.id).map((s) => [s.start, s.dur, s.wave, s.pitch]))));
+    assert.equal(shapes.size, ANIMALS.length);
+  });
+
+  it("keeps calls quiet, click-free, rounded off and in a friendly range", () => {
+    for (const s of every()) {
+      const tag = `${s.id} ${s.mood}`;
+      assert.ok(s.gain > 0 && s.gain <= MAX_GAIN, `${tag} gain ${s.gain}`);
+      assert.ok(s.attack >= MIN_ATTACK && s.attack < s.dur, `${tag} fades in`);
+      assert.ok(s.start >= 0, tag);
+      if (s.noise) {
+        assert.ok(s.cutoff && s.gain <= 0.06, `${tag} breath stays soft and filtered`);
+      } else {
+        assert.ok([...SOFT_WAVES, "sawtooth"].includes(s.wave), `${tag} wave ${s.wave}`);
+        if (!SOFT_WAVES.includes(s.wave)) assert.ok(s.cutoff, `${tag}: a sawtooth must be filtered`);
+        for (const [t, f] of s.pitch) {
+          assert.ok(t >= 0 && t <= 1, tag);
+          assert.ok(f >= CALL_MIN_FREQ && f <= CALL_MAX_FREQ, `${tag} pitch ${f}`);
+        }
+      }
+      for (const [, c] of s.cutoff || []) assert.ok(c <= MAX_CUTOFF, `${tag} cutoff ${c}`);
+      if (s.q) assert.ok(s.q <= 6, `${tag} resonance stays gentle`);
+      if (s.wobble) assert.ok(s.wobble.depth <= 0.05, `${tag} wobble is small`);
+    }
+  });
+
+  it("plays calls about as loud as a voice, never louder", () => {
+    assert.ok(CALL_LEVEL >= 1 && MAX_GAIN * CALL_LEVEL <= 0.36);
+  });
+
+  it("keeps every call short", () => {
+    for (const a of ANIMALS) {
+      for (const mood of CALL_MOODS) assert.ok(callLength(callNotes(a.id, mood)) <= MAX_CALL_SECONDS, `${a.id} ${mood}`);
+    }
+  });
+
+  it("sounds brighter when happy", () => {
+    for (const a of ANIMALS) {
+      const hello = callNotes(a.id, "hello").find((s) => s.pitch);
+      const happy = callNotes(a.id, "happy").find((s) => s.pitch);
+      assert.ok(happy.pitch[0][1] > hello.pitch[0][1], a.id);
+    }
+  });
+
+  it("says 'not this one' softly: shorter, lower, quieter, ending on a little lift, never a falling cry", () => {
+    for (const a of ANIMALS) {
+      const hello = callNotes(a.id, "hello");
+      const no = callNotes(a.id, "notThis");
+      assert.ok(no.length <= hello.length, a.id);
+      assert.ok(Math.max(...no.map((s) => s.gain)) < Math.max(...hello.map((s) => s.gain)), `${a.id} quieter`);
+      for (const s of no.filter((x) => x.pitch)) {
+        const first = s.pitch[0][1];
+        const last = s.pitch[s.pitch.length - 1][1];
+        assert.ok(last > first, `${a.id}: ends on a lift (${first} -> ${last}), not a sad fall`);
+      }
+      const h = hello.find((s) => s.pitch);
+      const n = no.find((s) => s.pitch);
+      assert.ok(n.pitch[0][1] < h.pitch[0][1], `${a.id} a little lower`);
+    }
+  });
+
+  it("plays recorded clips gently in each mood", () => {
+    assert.deepEqual(Object.keys(CLIP_MOODS).sort(), [...CALL_MOODS].sort());
+    assert.ok(CLIP_MOODS.happy.rate > 1 && CLIP_MOODS.notThis.rate < 1);
+    assert.ok(CLIP_MOODS.notThis.gain < 1 && CLIP_MOODS.notThis.maxSec <= 1.2);
+    for (const m of Object.values(CLIP_MOODS)) {
+      assert.ok(m.rate >= 0.85 && m.rate <= 1.15, "never a chipmunk or a growl");
+      assert.ok(m.gain <= 1 && m.maxSec <= 2.5);
+    }
+  });
+
+  it("the fed friend makes its happy sound, and a wrong food gets a soft 'not this one'", async () => {
+    const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    const offer = app.slice(app.indexOf("async function offer("), app.indexOf("/* ---------------- scene switch"));
+    const [right, wrong] = offer.split("} else {");
+    assert.match(right, /playCall\(a, "happy"\)/);
+    assert.match(wrong, /callLine\(a, "notThis"\)/);
+  });
+
+  it("never lets the narrator or the phone's voice say an animal's call", async () => {
+    const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    const fn = app.slice(app.indexOf("async function playCall("), app.indexOf("function playClipInMood("));
+    assert.doesNotMatch(fn, /speak\(|narratorClip/);
+    assert.match(app, /if \(line\.call\) return playCall\(/);
   });
 });
 

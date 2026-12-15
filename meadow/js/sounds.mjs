@@ -68,3 +68,189 @@ export function giggleNotes(id) {
 export function notesLength(notes) {
   return notes.reduce((end, n) => Math.max(end, n.start + n.dur), 0);
 }
+
+/* =========================================================
+   Animal calls, made in code: a moo, a woof, a meow and so on.
+   Each call is a few "syllables". A syllable is one shaped tone:
+     start, dur      seconds
+     wave            sine / triangle, or sawtooth only when a soft
+                     low-pass filter (cutoff) rounds it off
+     gain, attack    loudness and fade-in, as for the notes above
+     pitch           [[t, Hz], ...]  pitch path, t from 0 to 1 over the syllable
+     cutoff          [[t, Hz], ...]  low-pass path: this is what makes the
+                     "m-oo" or "mee-ow" vowel shape (optional)
+     q               filter resonance (optional, small)
+     wobble          { rate, depth } a little vibrato or roughness (optional)
+     noise           true for a breathy burst (a dog's "huff") instead of a tone
+
+   Three moods:
+     hello    when the animal arrives or is found
+     happy    it got the food it likes: brighter and bouncier
+     notThis  it was offered something else: a soft, slow "hmm?" made from
+              the first part of its call, a little lower and quieter, ending
+              on a small lift like a question. Never a cry, never a buzzer.
+   ========================================================= */
+
+export const CALL_MOODS = ["hello", "happy", "notThis"];
+/** Calls are allowed a little more pitch room than taps: a cow is low, a parrot high. */
+export const CALL_MIN_FREQ = 100;
+export const CALL_MAX_FREQ = 1800;
+/** A sawtooth is only allowed behind a soft low-pass filter at or below this. */
+export const MAX_CUTOFF = 2600;
+/**
+ * Calls are the animal's voice, not a background effect, so they play about
+ * as loud as the narrator: each syllable's gain is multiplied by this.
+ * The loudest a call can get is MAX_GAIN * CALL_LEVEL.
+ */
+export const CALL_LEVEL = 2.2;
+/** Longest call, in seconds, so a turn never drags. */
+export const MAX_CALL_SECONDS = 1.4;
+
+const saw = "sawtooth";
+
+/** Each animal's call, with how many syllables its "not this one" keeps. */
+export const ANIMAL_CALLS = {
+  // "Mmm-ooo": one long, low, round moo that opens up and settles.
+  cow: {
+    no: 1,
+    syllables: [
+      { start: 0, dur: 1.0, wave: saw, gain: 0.15, attack: 0.08,
+        pitch: [[0, 118], [0.25, 150], [0.7, 140], [1, 112]],
+        cutoff: [[0, 380], [0.3, 950], [1, 450]], q: 1.2, wobble: { rate: 5, depth: 0.012 } }
+    ]
+  },
+  // "Bhow bhow": two short, soft barks, each with a little breath.
+  dog: {
+    no: 1,
+    syllables: [0, 0.27].flatMap((s) => [
+      { start: s, dur: 0.17, wave: saw, gain: 0.15, attack: 0.012,
+        pitch: [[0, 330], [0.3, 430], [1, 250]], cutoff: [[0, 1700], [1, 520]], q: 1.5 },
+      { start: s, dur: 0.07, noise: true, gain: 0.05, attack: 0.01, cutoff: [[0, 1300], [1, 700]] }
+    ])
+  },
+  // "Mee-ow": pitch rises then falls while the vowel opens and closes.
+  cat: {
+    no: 1,
+    syllables: [
+      { start: 0, dur: 0.72, wave: saw, gain: 0.12, attack: 0.03,
+        pitch: [[0, 560], [0.35, 830], [1, 520]],
+        cutoff: [[0, 900], [0.4, 2400], [1, 800]], q: 2, wobble: { rate: 6, depth: 0.015 } }
+    ]
+  },
+  // "Kaa kaa": two nasal calls with a gentle rasp.
+  crow: {
+    no: 1,
+    syllables: [0, 0.36].map((s) => ({
+      start: s, dur: 0.26, wave: saw, gain: 0.11, attack: 0.015,
+      pitch: [[0, 640], [0.2, 700], [1, 560]], cutoff: [[0, 1450], [1, 1000]], q: 5,
+      wobble: { rate: 38, depth: 0.035 }
+    }))
+  },
+  // "Mit-thu mit-thu": four quick whistles, up then down.
+  parrot: {
+    no: 2,
+    syllables: [0, 0.14, 0.38, 0.52].map((s, i) => ({
+      start: s, dur: 0.11, wave: "sine", gain: 0.1, attack: 0.012,
+      pitch: i % 2 === 0 ? [[0, 1100], [1, 1500]] : [[0, 1400], [1, 1000]]
+    }))
+  },
+  // "Oo oo aa aa": two round hoots, then two open ones.
+  monkey: {
+    no: 1,
+    syllables: [
+      ...[0, 0.2].map((s) => ({
+        start: s, dur: 0.16, wave: "triangle", gain: 0.13, attack: 0.02,
+        pitch: [[0, 380], [1, 560]], cutoff: [[0, 700], [1, 800]]
+      })),
+      ...[0.42, 0.64].map((s) => ({
+        start: s, dur: 0.18, wave: saw, gain: 0.11, attack: 0.02,
+        pitch: [[0, 560], [1, 760]], cutoff: [[0, 1800], [1, 1400]], q: 1.5
+      }))
+    ]
+  },
+  // "Paaoo": a soft, short trumpet with a wobble, and a low hum under it.
+  elephant: {
+    no: 1,
+    syllables: [
+      { start: 0, dur: 0.78, wave: saw, gain: 0.11, attack: 0.05,
+        pitch: [[0, 400], [0.2, 560], [0.8, 520], [1, 430]],
+        cutoff: [[0, 800], [0.25, 2200], [1, 900]], q: 2, wobble: { rate: 7, depth: 0.03 } },
+      { start: 0, dur: 0.78, wave: "sine", gain: 0.06, attack: 0.05,
+        pitch: [[0, 200], [0.2, 280], [1, 215]] }
+    ]
+  },
+  // "Kuk kuk kuk, kuuk": three little clucks and a longer one.
+  hen: {
+    no: 2,
+    syllables: [
+      ...[0, 0.15, 0.3].map((s) => ({
+        start: s, dur: 0.09, wave: "triangle", gain: 0.12, attack: 0.01,
+        pitch: [[0, 720], [1, 520]], cutoff: [[0, 1600], [1, 1200]], q: 3
+      })),
+      { start: 0.48, dur: 0.28, wave: saw, gain: 0.1, attack: 0.02,
+        pitch: [[0, 600], [0.5, 820], [1, 700]], cutoff: [[0, 1800], [1, 1300]], q: 2 }
+    ]
+  }
+};
+
+const scalePath = (path, k) => path.map(([t, v]) => [t, round(v * k)]);
+const lastStartOf = (syls) => syls.reduce((m, s) => Math.max(m, s.start), 0);
+
+/**
+ * An animal's call in a mood, as a list of syllables ready to play.
+ * Pure: the same input always gives the same sound.
+ */
+export function callNotes(id, mood = "hello") {
+  const call = ANIMAL_CALLS[id];
+  if (!call) return [];
+  const base = call.syllables;
+  if (mood === "happy") {
+    // Brighter, a touch quicker, and the last syllable lifts at the end.
+    const last = lastStartOf(base);
+    return base.map((s) => {
+      const out = { ...s, start: round(s.start * 0.9), dur: round(s.dur * 0.9) };
+      if (s.pitch) {
+        out.pitch = scalePath(s.pitch, 1.12);
+        if (s.start === last) {
+          const p = out.pitch;
+          out.pitch = [...p.slice(0, -1), [1, round(p[p.length - 1][1] * 1.15)]];
+        }
+      }
+      if (s.cutoff) out.cutoff = scalePath(s.cutoff, 1.05);
+      return out;
+    });
+  }
+  if (mood === "notThis") {
+    // Only the first part of the call, slower, lower, softer: "hmm?"
+    const starts = [...new Set(base.map((s) => s.start))].sort((a, b) => a - b).slice(0, call.no);
+    return base
+      .filter((s) => starts.includes(s.start))
+      .map((s) => {
+        const out = { ...s, start: round(s.start * 1.3), dur: round(s.dur * 1.3), gain: round(s.gain * 0.6), attack: round(s.attack * 1.5) };
+        if (s.pitch) {
+          // A little lower, then a small lift at the end, like asking a question.
+          const p = scalePath(s.pitch, 0.86);
+          out.pitch = [...p.slice(0, -1), [1, round(Math.max(p[p.length - 1][1], p[0][1]) * 1.06)]];
+        }
+        if (s.cutoff) out.cutoff = scalePath(s.cutoff, 0.8);
+        return out;
+      });
+  }
+  return base.map((s) => ({ ...s }));
+}
+
+/** How long a call lasts, in seconds. */
+export function callLength(syllables) {
+  return notesLength(syllables);
+}
+
+/**
+ * How a recorded clip (a family recording or a bundled sound) is played in
+ * each mood: playback rate (pitch and speed), loudness, and the longest
+ * it may run so the turn moves on.
+ */
+export const CLIP_MOODS = {
+  hello: { rate: 1, gain: 1, maxSec: 2.2 },
+  happy: { rate: 1.1, gain: 1, maxSec: 1.6 },
+  notThis: { rate: 0.88, gain: 0.6, maxSec: 1.1 }
+};
