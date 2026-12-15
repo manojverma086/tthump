@@ -23,6 +23,70 @@ export const MAX_VOICE_ID_LENGTH = 200;
 export const NARRATOR_RATE = 0.88;
 export const NARRATOR_PITCH = 1.2;
 
+/* ---------------- turns that can't get stuck ---------------- */
+
+/** Shortest cheer after a right food or a found animal, so it doesn't feel rushed (ms). */
+export const CHEER_MIN_MS = 2600;
+/** Longest the game waits for the voice before the next friend comes (ms). */
+export const CHEER_MAX_MS = 5000;
+/** How long a fed friend munches, giggles and dances before the next one comes (ms). */
+export const FED_CHEER_MS = 3200;
+/** A busy turn lets go by itself after this, whatever happened to the sound (ms). */
+export const TURN_MAX_MS = 9000;
+
+/**
+ * Wait for `promise`, but never longer than `ms`. Resolves true if it
+ * finished in time, false if time ran out. Never rejects. Phones, iPhones
+ * most of all, sometimes never report that speech or a sound has ended.
+ */
+export function settleWithin(promise, ms, timer = setTimeout) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    timer(() => finish(false), ms);
+    Promise.resolve(promise).then(() => finish(true), () => finish(true));
+  });
+}
+
+/** Is a turn that started at `since` still busy at `now`? A turn never lasts past `maxMs`. */
+export function stillBusy(since, now, maxMs = TURN_MAX_MS) {
+  if (typeof since !== "number" || !Number.isFinite(since)) return false;
+  const held = now - since;
+  return held >= 0 && held < maxMs;
+}
+
+/**
+ * After the right food: cheer, then bring the next hungry friend.
+ * The next friend always comes, between `minMs` and `maxMs` after the
+ * start, even if the voice never finishes or throws.
+ * Steps are passed in so tests can run the flow without a phone.
+ */
+export async function cheerThenNext({
+  cheer,
+  next,
+  minMs = CHEER_MIN_MS,
+  maxMs = CHEER_MAX_MS,
+  now = Date.now,
+  wait = (ms) => new Promise((r) => setTimeout(r, ms))
+}) {
+  const started = now();
+  let cheering;
+  try {
+    cheering = cheer();
+  } catch {
+    cheering = null;
+  }
+  const finished = await settleWithin(cheering, maxMs, (fn, ms) => wait(ms).then(fn));
+  const left = Math.max(0, minMs - (now() - started));
+  if (left > 0) await wait(left);
+  next(finished);
+  return finished;
+}
+
 /** Clean up whatever is in storage into safe settings. */
 export function normalizeSettings(raw) {
   const src = raw && typeof raw === "object" ? raw : {};

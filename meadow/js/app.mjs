@@ -30,10 +30,15 @@ import {
   rankVoices,
   chooseVoice,
   narratorClipUrl,
+  settleWithin,
+  stillBusy,
+  cheerThenNext,
+  CHEER_MAX_MS,
+  FED_CHEER_MS,
   NARRATOR_RATE,
   NARRATOR_PITCH,
   GATE_HOLD_MS
-} from "./logic.mjs?v=2";
+} from "./logic.mjs?v=3";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 import { tapNotes, giggleNotes } from "./sounds.mjs?v=1";
@@ -116,11 +121,23 @@ function playBuffer(buf, maxSec = 4) {
     src.buffer = buf;
     src.connect(master);
     liveSources.add(src);
-    src.onended = () => {
+    const len = Math.min(buf.duration, maxSec);
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
       liveSources.delete(src);
       resolve();
     };
-    src.start(0, 0, Math.min(buf.duration, maxSec));
+    src.onended = done;
+    // A paused or interrupted audio clock (iPhone after a call, the lock
+    // screen or speech) never fires onended; don't let the game wait forever.
+    setTimeout(done, len * 1000 + 600);
+    try {
+      src.start(0, 0, len);
+    } catch {
+      done();
+    }
   });
 }
 
@@ -163,7 +180,12 @@ function speak(text, lang, voiceOverride) {
 
 function stopAllSound() {
   playToken++;
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  // Only cancel when something is talking: on iPhone a cancel straight
+  // before a new line can swallow that line without a word.
+  if ("speechSynthesis" in window) {
+    const synth = window.speechSynthesis;
+    if (synth.speaking || synth.pending) synth.cancel();
+  }
   for (const s of liveSources) {
     try { s.stop(); } catch { /* already stopped */ }
   }
@@ -334,7 +356,9 @@ function setPhase(phase) {
 
 const spotsEl = $("spots");
 const peekCaption = $("peekCaption");
-const peek = { spot: 0, animal: null, revealed: false, misses: 0, finds: 0, recent: [], busy: false };
+const peek = { spot: 0, animal: null, revealed: false, misses: 0, finds: 0, recent: [], busySince: null };
+// A turn (a found animal, a friend eating) holds the game for a moment, never for good.
+const isBusy = (state) => stillBusy(state.busySince, Date.now());
 
 HIDING_SPOTS.forEach((spot, i) => {
   const btn = document.createElement("button");
@@ -401,8 +425,8 @@ async function tapSpot(i) {
     say([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), ...saysLines(a)], peeker);
     return;
   }
-  if (peek.busy) return;
-  peek.busy = true;
+  if (isBusy(peek)) return;
+  peek.busySince = Date.now();
   peek.revealed = true;
   peek.finds++;
   el.classList.remove("hint");
@@ -413,11 +437,14 @@ async function tapSpot(i) {
   const lines = [callLine(a), ...nameLines(a)];
   if (peek.finds % 3 === 0) lines.push(...phraseLines("praise"));
   const started = Date.now();
-  const finished = await say(lines, peeker);
+  let finished = false;
+  const talking = say(lines, peeker).then((ok) => (finished = ok));
+  // Never wait for good: some phones never say that speech has ended.
+  await settleWithin(talking, CHEER_MAX_MS);
   if (finished) setState(peeker, "is-happy", 1400);
   const wait = Math.max(0, 2200 - (Date.now() - started));
   setTimeout(() => {
-    peek.busy = false;
+    peek.busySince = null;
     if (!screens.meadow.classList.contains("is-active") || activeScene !== "peek") return;
     if (endIfNight()) return;
     hideNextAnimal(finished && peek.finds % 2 === 0);
@@ -439,12 +466,12 @@ const dinerEl = $("diner");
 const wishEl = $("wish");
 const trayEl = $("tray");
 const feedCaption = $("feedCaption");
-const feed = { animal: null, recent: [], busy: false, fed: 0 };
+const feed = { animal: null, recent: [], busySince: null, fed: 0 };
 
 function newDiner() {
   feed.animal = pickAnimal(feed.recent);
   feed.recent.push(feed.animal.id);
-  feed.busy = false;
+  feed.busySince = null;
   const a = feed.animal;
   dinerEl.innerHTML = characterSVG(a.id);
   dinerEl.setAttribute("aria-label", `${a.en}, hungry`);
@@ -479,7 +506,7 @@ function foodButton(f) {
   btn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     ensureAudio();
-    if (feed.busy) return;
+    if (isBusy(feed)) return;
     start = { x: e.clientX, y: e.clientY, id: e.pointerId };
     try { btn.setPointerCapture(e.pointerId); } catch { /* old browsers */ }
     btn.classList.add("lifted");
@@ -508,7 +535,7 @@ function foodButton(f) {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       ensureAudio();
-      if (!feed.busy) offer(f, btn);
+      if (!isBusy(feed)) offer(f, btn);
     }
   });
   return btn;
@@ -530,11 +557,15 @@ function flyTo(btn, target, scale) {
 }
 
 async function offer(f, btn) {
-  if (feed.busy) return;
+  if (isBusy(feed)) return;
   const a = feed.animal;
   if (isRightFood(a, f.id)) {
-    feed.busy = true;
+    feed.busySince = Date.now();
     feed.fed++;
+    // No narrator here: the friend munches, giggles and dances, like a pet
+    // that just got its favourite treat. Stop the "I'm hungry" line too.
+    stopAllSound();
+    if (talker) talker.classList.remove("is-talk");
     flyTo(btn, dinerEl, 0.3);
     btn.style.opacity = "0";
     setTimeout(() => {
@@ -542,24 +573,27 @@ async function offer(f, btn) {
       sfx("munch");
     }, 380);
     wishEl.textContent = "💛";
-    const lines = [...foodLines(f), ...phraseLines("yum")];
-    if (feed.fed % 2 === 0) lines.push(...phraseLines("praise"));
-    const started = Date.now();
+    replay(wishEl, "pop-in");
     setTimeout(() => {
       replay(dinerEl, "dance");
-      setState(dinerEl, "is-happy", 2200);
+      setState(dinerEl, "is-happy", FED_CHEER_MS - 1300);
+      playNotes(giggleNotes(a.id));
     }, 1300);
-    await new Promise((r) => setTimeout(r, 420));
-    await say(lines);
-    const wait = Math.max(0, 2600 - (Date.now() - started));
-    setTimeout(() => {
-      if (!screens.meadow.classList.contains("is-active") || activeScene !== "feed") {
-        feed.busy = false;
-        return;
-      }
-      if (endIfNight()) return;
-      newDiner();
-    }, wait + 400);
+    setTimeout(() => playNotes(giggleNotes(a.id)), 2000);
+    const diner = a;
+    // Then the next hungry friend comes by itself, a few seconds later.
+    await cheerThenNext({
+      cheer: () => null,
+      minMs: FED_CHEER_MS,
+      next: () =>
+        setTimeout(() => {
+          if (feed.animal !== diner) return; // the scene changed meanwhile
+          feed.busySince = null;
+          if (!screens.meadow.classList.contains("is-active") || activeScene !== "feed") return;
+          if (endIfNight()) return;
+          newDiner();
+        }, 400)
+    });
   } else {
     // A playful head-shake, never a buzzer. The animal names what it wants.
     setState(dinerEl, "is-no", 900);
@@ -580,8 +614,8 @@ function setScene(name) {
   $("feed").classList.toggle("is-active", name === "feed");
   $("toPeek").classList.toggle("is-on", name === "peek");
   $("toFeed").classList.toggle("is-on", name === "feed");
-  peek.busy = false;
-  feed.busy = false;
+  peek.busySince = null;
+  feed.busySince = null;
   if (name === "peek") hideNextAnimal(true);
   else newDiner();
 }
@@ -617,7 +651,7 @@ function tick() {
 /** Go to the sunset once the current little moment has finished. */
 function endIfNight() {
   if (!session || pausedAt || sessionPhase(session, Date.now()) !== "night") return false;
-  if (peek.busy || feed.busy) return false;
+  if (isBusy(peek) || isBusy(feed)) return false;
   goNight(true);
   return true;
 }

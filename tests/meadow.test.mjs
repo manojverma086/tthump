@@ -29,7 +29,14 @@ import {
   voiceScore,
   rankVoices,
   chooseVoice,
-  narratorClipUrl
+  narratorClipUrl,
+  settleWithin,
+  stillBusy,
+  cheerThenNext,
+  CHEER_MIN_MS,
+  CHEER_MAX_MS,
+  FED_CHEER_MS,
+  TURN_MAX_MS
 } from "../meadow/js/logic.mjs";
 import { CHARACTER_IDS, characterSVG, TAP_MOVES, TAP_MOVE_MS, tapMoveFor } from "../meadow/js/characters.mjs";
 import {
@@ -443,5 +450,86 @@ describe("privacy and content rules", () => {
       const src = await readFile(f, "utf8");
       assert.ok(!/chanda-mama|nani-teri-morni/i.test(src), f);
     }
+  });
+});
+
+describe("Feed the Friends never gets stuck after a right food", () => {
+  const parrot = ANIMALS.find((a) => a.id === "parrot");
+  // Real timers, scaled down: MIN and MAX stand in for the game's seconds.
+  const MIN = 30;
+  const MAX = 80;
+  const timed = async (opts) => {
+    const t0 = Date.now();
+    let at = null;
+    let calls = 0;
+    const finished = await cheerThenNext({ minMs: MIN, maxMs: MAX, ...opts, next: () => { calls++; at = Date.now() - t0; } });
+    return { finished, at, calls };
+  };
+
+  it("the parrot wants the apple, and the apple is on its tray", () => {
+    assert.equal(isRightFood(parrot, "apple"), true);
+    for (let i = 0; i < 20; i++) {
+      assert.ok(foodChoices(parrot).some((f) => f.id === "apple"));
+    }
+  });
+
+  it("after the apple, the next friend comes even if the phone never finishes speaking", async () => {
+    const r = await timed({ cheer: () => new Promise(() => {}) }); // an iPhone that never says speech ended
+    assert.equal(r.finished, false);
+    assert.equal(r.calls, 1);
+    assert.ok(r.at >= MAX - 5 && r.at < MAX + 200, `next came after ${r.at} ms`);
+  });
+
+  it("the next friend still comes if the voice fails outright", async () => {
+    const a = await timed({ cheer: () => { throw new Error("no voice"); } });
+    const b = await timed({ cheer: () => Promise.reject(new Error("no voice")) });
+    assert.equal(a.calls, 1);
+    assert.equal(b.calls, 1);
+  });
+
+  it("a quick cheer still lasts the short minimum before the next friend", async () => {
+    const r = await timed({ cheer: () => Promise.resolve(true) });
+    assert.equal(r.finished, true);
+    assert.ok(r.at >= MIN - 5 && r.at < MAX, `next came after ${r.at} ms`);
+  });
+
+  it("the next friend is a different animal from the one just fed", () => {
+    for (let i = 0; i < 50; i++) {
+      assert.notEqual(pickAnimal(["parrot"]).id, "parrot");
+    }
+  });
+
+  it("a fed friend celebrates for a few seconds, then the next one comes", async () => {
+    assert.ok(FED_CHEER_MS >= 2500 && FED_CHEER_MS <= 4000);
+    const r = await timed({ cheer: () => null });
+    assert.equal(r.calls, 1);
+    assert.ok(r.at >= MIN - 5 && r.at < MAX, `next came after ${r.at} ms`);
+  });
+
+  it("a busy turn lets go by itself, so food taps work again", () => {
+    assert.equal(stillBusy(null, 5000), false);
+    assert.equal(stillBusy(5000, 5000), true);
+    assert.equal(stillBusy(5000, 5000 + TURN_MAX_MS - 1), true);
+    assert.equal(stillBusy(5000, 5000 + TURN_MAX_MS), false);
+    assert.ok(TURN_MAX_MS > Math.max(CHEER_MAX_MS + CHEER_MIN_MS, FED_CHEER_MS + 400), "the safety net never cuts a normal cheer short");
+  });
+
+  it("settleWithin never rejects and gives up after its time", async () => {
+    assert.equal(await settleWithin(Promise.resolve(), 50), true);
+    assert.equal(await settleWithin(Promise.reject(new Error("x")), 50), true);
+    assert.equal(await settleWithin(new Promise(() => {}), 10), false);
+  });
+
+  it("the page uses the stuck-proof turn, not a bare wait for speech", async () => {
+    const app = await readFile(path.join(root, "meadow/js/app.mjs"), "utf8");
+    const offer = app.slice(app.indexOf("async function offer("), app.indexOf("/* ---------------- scene switch"));
+    assert.match(offer, /cheerThenNext\(/);
+    const rightFood = offer.slice(0, offer.indexOf("} else {"));
+    assert.doesNotMatch(rightFood, /\bsay\(/, "no narrator after the right food, so nothing waits on speech");
+    assert.match(rightFood, /giggleNotes\(/, "the fed friend giggles");
+    assert.match(rightFood, /minMs: FED_CHEER_MS/);
+    assert.doesNotMatch(app, /\b(feed|peek)\.busy\b/);
+    const playBuffer = app.slice(app.indexOf("function playBuffer("), app.indexOf("/* Narrator"));
+    assert.match(playBuffer, /setTimeout\(done/, "a sound that never reports its end can't hold the game");
   });
 });
