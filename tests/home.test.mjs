@@ -159,6 +159,7 @@ describe("home page opens on Meadow Day", () => {
     assert.match(title, /Meadow Day/);
     assert.match(desc, /^Meadow Day/);
     assert.ok(!/sound board/i.test(title + desc));
+    assert.ok(desc.length >= 80 && desc.length <= 200, "description fits search results");
   });
 
   it("asks for the new stylesheet", async () => {
