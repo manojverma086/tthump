@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Tap &amp; Roar: free toddler games in Hindi &amp; English</title>
-<meta name="description" content="Free toddler games for ages 2 to 3: tap to hear animal sounds, play peekaboo and feed the animals in Hindi and English, and watch big-screen rhymes. No ads, no sign-up. Made in India.">
+<title>Meadow Day: a toddler game in Hindi &amp; English | Tap &amp; Roar</title>
+<meta name="description" content="Meadow Day: peekaboo and feeding with everyday animals for toddlers aged 2 to 3, in Hindi and English and in your family's own voices. Plus A to Z animal sounds and rhymes. No ads, no sign-up.">
 <link rel="canonical" href="https://toddlerclicks.com/">
 <meta name="theme-color" content="#63c4f2">
 <link rel="icon" href="meadow/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="meadow/icon-192.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Tap &amp; Roar">
-<meta property="og:title" content="Tap &amp; Roar: free toddler games in Hindi &amp; English">
-<meta property="og:description" content="Animal sounds, peekaboo, feeding games and rhymes for toddlers aged 2 to 3. No ads, no sign-up.">
+<meta property="og:title" content="Meadow Day: a toddler game in Hindi &amp; English">
+<meta property="og:description" content="A meadow your toddler plays with you, in Hindi and English, in your family's own voices. Plus A to Z animal sounds and rhymes. No ads, no sign-up.">
 <meta property="og:url" content="https://toddlerclicks.com/">
 <meta property="og:image" content="https://toddlerclicks.com/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -52,42 +52,46 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
 <!-- Bump ASSET_VERSION after CSS/JS changes (Cloudflare caches static files). -->
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <!-- No analytics or trackers: a child's play should not be tracked. -->
 </head>
 <body>
 
-  <!-- ===================== SPLASH / START SCREEN ===================== -->
-  <!-- Browsers block audio until a real user gesture happens, so this   -->
-  <!-- big friendly sun button is both the "app icon" and the gesture    -->
-  <!-- that unlocks sound for the whole visit.                           -->
-  <div id="splash" class="splash">
+  <!-- ===================== HOME / START SCREEN ===================== -->
+  <!-- Meadow Day is the front door. The A to Z sound board and rhymes   -->
+  <!-- are one tap away below it. Tapping a tile here is also the real  -->
+  <!-- user gesture that unlocks sound for the sound board and rhymes.  -->
+  <div id="splash" class="splash splash--home">
     <div class="splash-sky">
       <div class="cloud cloud-a"></div>
       <div class="cloud cloud-b"></div>
       <div class="cloud cloud-c"></div>
     </div>
-    <div class="splash-hero">
-      <button id="startBtn" class="sun-button" aria-label="Tap the sun to start playing">
-        <span class="sun-rays" aria-hidden="true"></span>
-        <span class="sun-face">☀</span>
-        <span class="tap-ring" aria-hidden="true"></span>
-      </button>
-      <h1 class="splash-title">Tap &amp; Roar</h1>
-      <p class="splash-sub">Tap the sun for animal sounds!</p>
-      <p id="splashTagline" class="splash-tagline">Big-screen rhymes &amp; songs — always free</p>
-    </div>
-    <a id="meadowDayLink" class="stories-launch stories-launch--splash meadow-day-launch" href="meadow/">
-      <span class="stories-launch-icon" aria-hidden="true">🐄</span>
-      <span class="stories-launch-text">Meadow Day: peekaboo &amp; feeding</span>
+    <h1 class="splash-title">Tap &amp; Roar</h1>
+    <a id="meadowDayLink" class="meadow-hero meadow-day-launch" href="meadow/">
+      <span class="meadow-hero-friends" aria-hidden="true">🐄 🐕 🦜 🐒</span>
+      <span class="meadow-hero-name">Meadow Day</span>
+      <span class="meadow-hero-line">A meadow your child plays with you, in Hindi and English, in your family's own voices.</span>
+      <span class="meadow-hero-line meadow-hero-line--hi" lang="hi">हिंदी और अंग्रेज़ी में, आपके परिवार की आवाज़ में।</span>
+      <span class="meadow-hero-play">▶ Play Meadow Day</span>
     </a>
-    <button id="storiesSplashBtn" class="splash-tile" type="button">
-      <span class="splash-tile-art" aria-hidden="true">🎵 🐑 ⭐ 🌙</span>
-      <span class="splash-tile-body">
-        <span class="stories-launch-text">Rhymes &amp; songs</span>
-        <span id="splashRhymesHint" class="splash-tile-hint">Full-screen show — tap to pick a rhyme</span>
-      </span>
-    </button>
+    <p class="home-promise">No ads, no sign-up, works offline. Family recordings stay on your phone.</p>
+    <div class="home-more" role="group" aria-label="More to play">
+      <button id="startBtn" class="splash-tile home-tile" type="button" aria-label="A to Z animal sounds">
+        <span class="splash-tile-art" aria-hidden="true">☀️</span>
+        <span class="splash-tile-body">
+          <span class="home-tile-name">A to Z animal sounds</span>
+          <span class="splash-tile-hint">Tap a letter, meet an animal</span>
+        </span>
+      </button>
+      <button id="storiesSplashBtn" class="splash-tile home-tile" type="button">
+        <span class="splash-tile-art" aria-hidden="true">🎵</span>
+        <span class="splash-tile-body">
+          <span class="stories-launch-text">Rhymes &amp; songs</span>
+          <span id="splashRhymesHint" class="splash-tile-hint">Full-screen show — tap to pick a rhyme</span>
+        </span>
+      </button>
+    </div>
     <a class="splash-about" href="about/">For parents: about Tap &amp; Roar</a>
   </div>
 
