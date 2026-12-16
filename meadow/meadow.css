@@ -740,6 +740,96 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 /* ---------------- phone turned sideways ---------------- */
 /* Low and wide: all five hiding places sit in one row on the grass, and
    the two game buttons move to the right edge to leave room. */
+/* ---------- bubbles (js/app.mjs) ---------- */
+
+/* A bubble wand lying in the grass, a toy to tap. */
+.wand {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 72px;
+  height: 72px;
+  z-index: 4;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.1);
+}
+/* The handle. */
+.wand::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 8px;
+  height: 34px;
+  border-radius: 4px;
+  background: #ff7aa8;
+  transform: translateX(-50%) rotate(-20deg);
+  transform-origin: 50% 0;
+}
+/* The ring the bubbles come from. */
+.wand-ring {
+  position: absolute;
+  left: 50%;
+  top: 30%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 6px solid #ff7aa8;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.85), rgba(180, 230, 255, 0.35) 60%, rgba(255, 255, 255, 0.15));
+  transform: translate(-50%, -50%);
+  z-index: 1;
+}
+.wand.is-blowing { animation: wand-blow 0.5s ease; }
+@keyframes wand-blow {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  35%      { transform: rotate(-14deg) scale(1.12); }
+  70%      { transform: rotate(6deg) scale(0.98); }
+}
+
+/* A soft soap bubble with a rainbow sheen. Big and slow, easy to catch. */
+.bubble {
+  position: absolute;
+  z-index: 4;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.95) 0 9%, transparent 10%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.05) 55%, rgba(255, 190, 240, 0.45) 72%, rgba(150, 220, 255, 0.55) 86%, rgba(255, 255, 255, 0.7) 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+  touch-action: none;
+}
+/* A bigger invisible catch area around each bubble for small fingers. */
+.bubble::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+}
+.bubble.is-popped { animation: bubble-pop 0.25s ease-out forwards; pointer-events: none; }
+@keyframes bubble-pop {
+  0%   { scale: 1; opacity: 1; }
+  40%  { scale: 1.25; opacity: 0.8; }
+  100% { scale: 1.5; opacity: 0; }
+}
+
+/* Every third popped bubble becomes a butterfly that flutters off. */
+.bubble-butterfly {
+  position: absolute;
+  z-index: 4;
+  font-size: 38px;
+  font-family: var(--emoji);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: bubble-butterfly 2.2s ease-in forwards;
+}
+@keyframes bubble-butterfly {
+  0%   { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
+  15%  { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+  40%  { transform: translate(-10%, -110%) rotate(-12deg) scale(1); }
+  65%  { transform: translate(-80%, -170%) rotate(10deg); opacity: 1; }
+  100% { transform: translate(40%, -320%) rotate(-8deg); opacity: 0; }
+}
+
 @media (orientation: landscape) and (max-height: 620px) {
   .grass { inset: 50% 0 0 0; }
   .sky { inset: 0 0 45% 0; }
