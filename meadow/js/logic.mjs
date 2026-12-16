@@ -41,6 +41,30 @@ export const FED_CHEER_MS = 3200;
 /** A busy turn lets go by itself after this, whatever happened to the sound (ms). */
 export const TURN_MAX_MS = 9000;
 
+/* ---------------- a found friend stays to play ---------------- */
+
+/** A found friend stays at least this long after the find (ms). */
+export const FRIEND_MIN_STAY_MS = 5000;
+/** Then it waits for this calm pause after the child's last tap before it moves on (ms). */
+export const FRIEND_CALM_MS = 4000;
+/** How long the friend takes to duck back behind its hiding place (ms). */
+export const FRIEND_DUCK_MS = 700;
+
+/**
+ * When a found friend moves on. Every tap on it pushes this later, so a
+ * child who keeps playing keeps their friend; it only moves on after a
+ * calm pause, and never sooner than FRIEND_MIN_STAY_MS after the find.
+ */
+export function friendLeavesAt(foundAt, lastTapAt = foundAt) {
+  const tap = Number.isFinite(lastTapAt) ? Math.max(lastTapAt, foundAt) : foundAt;
+  return Math.max(foundAt + FRIEND_MIN_STAY_MS, tap + FRIEND_CALM_MS);
+}
+
+/* ---------------- mute: for grown-ups, not for stray taps ---------------- */
+
+/** The speaker button mutes or unmutes only after a press and hold this long (ms). */
+export const MUTE_HOLD_MS = 2000;
+
 /**
  * Wait for `promise`, but never longer than `ms`. Resolves true if it
  * finished in time, false if time ran out. Never rejects. Phones, iPhones
