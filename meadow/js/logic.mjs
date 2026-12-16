@@ -10,12 +10,13 @@ import {
   PHRASES,
   HINDI_SPEECH,
   ANIMAL_SAYS,
+  COPY_MOVES,
   LANGUAGE_MODES,
   SESSION_MINUTES,
   DEFAULT_MINUTES,
   foodById,
   animalById
-} from "./data.mjs?v=3";
+} from "./data.mjs?v=4";
 
 export const GATE_HOLD_MS = 3000;
 export const SUNSET_WARNING_MS = 60 * 1000;
@@ -245,6 +246,11 @@ export function speechText(kind, id, lang, name) {
     const line = ANIMAL_SAYS[id];
     if (!line) return "";
     return lang === "hi" ? HINDI_SPEECH.says[id] || line.hi : line.en;
+  }
+  if (kind === "copy") {
+    const line = COPY_MOVES[id];
+    if (!line) return "";
+    return lang === "hi" ? HINDI_SPEECH.copy[id] || line.hi : line.en;
   }
   return "";
 }
@@ -616,4 +622,46 @@ const RAIN_TIP = { hi: 'Saath mein bolo: "Tip tip tip!"', en: 'Make rain sounds:
 /** The grown-up's line while it rains, like coplayPrompt: [{ lang, text }]. */
 export function rainPrompt(mode) {
   return tipLanguages(mode).map((l) => ({ lang: l, text: RAIN_TIP[l] }));
+}
+
+/* ---------------- copy me moves (Dec 16, 2026) ---------------- */
+
+/**
+ * Now and then, after a find, the friend does a big move and invites the
+ * child to copy it: "Stomp like the elephant!". The game waits while the
+ * child and grown-up stomp, jump or flap, then the friend cheers. It never
+ * checks or judges whether the child did it.
+ */
+/** No sooner than this many finds after the last copy-me... */
+export const COPY_MIN_GAP = 4;
+/** ...and no later than this, so every child meets one soon. */
+export const COPY_MAX_GAP = 6;
+/** The earliest find that can bring one (the first finds are for finding). */
+export const COPY_FIRST_FIND = 2;
+/** How long the friend keeps moving while everyone copies, then the cheer. */
+export const COPY_MS = 4500;
+
+/**
+ * Should this find bring a copy-me? `finds` counts finds including this
+ * one, `lastCopyFind` is the find of the last one (0 if none), and
+ * `surprise` is whether this find already has a silly surprise (never both).
+ */
+export function copyDue(finds, lastCopyFind = 0, surprise = false, rng = Math.random) {
+  if (surprise || !(finds >= COPY_FIRST_FIND)) return false;
+  const gap = lastCopyFind ? finds - lastCopyFind : finds + COPY_MIN_GAP - COPY_FIRST_FIND;
+  if (!(gap >= COPY_MIN_GAP)) return false;
+  if (gap >= COPY_MAX_GAP) return true;
+  return rng() < 0.5;
+}
+
+/** The friend's own move for a copy-me (a class name suffix), or null. */
+export function copyMoveFor(animalId) {
+  return COPY_MOVES[animalId]?.move || null;
+}
+
+const COPY_TIP = { hi: "Aap bhi saath mein karo!", en: "Do the move together!" };
+
+/** The grown-up's line during a copy-me, like coplayPrompt: [{ lang, text }]. */
+export function copyPrompt(mode) {
+  return tipLanguages(mode).map((l) => ({ lang: l, text: COPY_TIP[l] }));
 }

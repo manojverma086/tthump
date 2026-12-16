@@ -11,7 +11,7 @@
    name is never sent to any service.
    ========================================================= */
 
-import { ANIMALS, ANIMAL_SAYS, FOODS, PHRASES, HINDI_SPEECH } from "../meadow/js/data.mjs";
+import { ANIMALS, ANIMAL_SAYS, COPY_MOVES, FOODS, PHRASES, HINDI_SPEECH } from "../meadow/js/data.mjs";
 import { fillName } from "../meadow/js/logic.mjs";
 
 /** File name for a line key, e.g. "animal:cow:hi" -> "animal-cow-hi.mp3". */
@@ -34,6 +34,10 @@ export function meadowVoiceLines() {
     add(`animal:${a.id}:en`, "en", a.en);
     add(`says:${a.id}:hi`, "hi", HINDI_SPEECH.says[a.id]);
     add(`says:${a.id}:en`, "en", ANIMAL_SAYS[a.id].en);
+  }
+  for (const a of ANIMALS) {
+    add(`copy:${a.id}:hi`, "hi", HINDI_SPEECH.copy[a.id]);
+    add(`copy:${a.id}:en`, "en", COPY_MOVES[a.id].en);
   }
   for (const f of FOODS) {
     add(`food:${f.id}:hi`, "hi", HINDI_SPEECH.food[f.id] || f.hi);
