@@ -225,8 +225,8 @@ describe("the new version reaches phones", () => {
     assert.ok(at(/meadow\.css\?v=(\d+)/, html) >= 6);
     assert.ok(at(/js\/app\.mjs\?v=(\d+)/, html) >= 13);
     assert.ok(at(/meadow-day-v(\d+)/, sw) >= 13);
-    for (const f of ["./meadow.css?v=", "./js/app.mjs?v=", "./js/logic.mjs?v=", "./js/sounds.mjs?v=4"]) assert.ok(sw.includes(f), f);
+    for (const f of ["./meadow.css?v=", "./js/app.mjs?v=", "./js/logic.mjs?v=", "./js/sounds.mjs?v="]) assert.ok(sw.includes(f), f);
     assert.ok(at(/logic\.mjs\?v=(\d+)/, src) >= 6);
-    assert.match(src, /sounds\.mjs\?v=4/);
+    assert.ok(at(/sounds\.mjs\?v=(\d+)/, src) >= 4);
   });
 });

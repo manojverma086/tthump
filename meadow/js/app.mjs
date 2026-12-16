@@ -51,8 +51,11 @@ import {
   minutesLeft,
   pausedSession,
   endingFor,
-  endingCaption
-} from "./logic.mjs?v=7";
+  endingCaption,
+  surpriseFor,
+  buddyFor,
+  surprisePrompt
+} from "./logic.mjs?v=8";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 import {
@@ -65,8 +68,11 @@ import {
   CALL_LEVEL,
   sunNotes,
   twinkleNotes,
-  snoreNotes
-} from "./sounds.mjs?v=4";
+  snoreNotes,
+  sneezeNotes,
+  hiccupNotes,
+  boingNotes
+} from "./sounds.mjs?v=5";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -520,7 +526,11 @@ function show(name) {
 // One short line per moment for the parent ("Ask: Where's the cow?"), so the
 // game always gives the grown-up something to say. A grown-up can turn it off.
 function setCoplay(moment, animalId, el = $("coplay")) {
-  const lines = settings.tips ? coplayPrompt(moment, animalId, settings.lang) : [];
+  showCoplay(coplayPrompt(moment, animalId, settings.lang), el);
+}
+
+function showCoplay(all, el = $("coplay")) {
+  const lines = settings.tips ? all : [];
   el.innerHTML = "";
   for (const l of lines) {
     const span = document.createElement("span");
@@ -545,7 +555,9 @@ const peek = {
   spot: 0, animal: null, revealed: false, misses: 0, finds: 0, recent: [], busySince: null,
   // A found friend stays to play: when it was found, the child's last tap
   // on it, the timer that sends it on, and whether it is ducking away.
-  foundAt: 0, lastTapAt: 0, leaveTimer: 0, leaving: false, talkId: 0, talking: false
+  foundAt: 0, lastTapAt: 0, leaveTimer: 0, leaving: false, talkId: 0, talking: false,
+  // Silly surprises: the find of the last one and its kind, so they stay rare and varied.
+  lastSurpriseFind: 0, lastSurprise: null
 };
 // A turn (a found animal, a friend eating) holds the game for a moment, never for good.
 const isBusy = (state) => stillBusy(state.busySince, Date.now());
@@ -582,9 +594,10 @@ function hideNextAnimal(announce) {
   peek.misses = 0;
   spotEls().forEach((el, i) => {
     el.classList.remove("reveal", "hint", "leaving");
+    el.querySelectorAll(".buddy").forEach((b) => b.remove());
     const peeker = el.querySelector(".peeker");
     setState(peeker, null);
-    peeker.classList.remove("is-tap1", "is-tap2");
+    peeker.classList.remove("is-tap1", "is-tap2", ...SURPRISE_MOVES);
     peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
   peekCaption.textContent = "";
@@ -681,8 +694,16 @@ async function tapSpot(i) {
   const ls = turnLangs();
   const lines = [callLine(a), ...nameLines(a, ls)];
   if (peek.finds % 3 === 0) lines.push(...phraseLines("praise", ls));
+  // Now and then, a silly surprise once the friend has said hello.
+  const surprise = surpriseFor(peek.finds, peek.lastSurpriseFind, peek.lastSurprise);
+  if (surprise) {
+    peek.lastSurpriseFind = peek.finds;
+    peek.lastSurprise = surprise;
+  }
+  const round = peek.finds;
   friendSays(lines, peeker).then((finished) => {
-    if (finished) setState(peeker, "is-happy", 1400);
+    if (surprise) playSurprise(surprise, round, el, peeker, a);
+    else if (finished) setState(peeker, "is-happy", 1400);
   });
   planLeave();
 }
@@ -694,6 +715,66 @@ function flutter(fromEl) {
   b.setAttribute("aria-hidden", "true");
   fromEl.appendChild(b);
   setTimeout(() => b.remove(), 1400);
+}
+
+/* ---------------- silly surprises ---------------- */
+
+// A found friend sometimes does something silly after its hello: a sneeze,
+// the hiccups, a hat dropping onto its head, or a second friend popping out
+// of the same hiding place. Rare (see surpriseFor), soft and short, and
+// never anything the child did wrong. Everything is drawn and made in code.
+const SURPRISE_MOVES = ["is-sneeze", "is-hiccup"];
+const SURPRISE_MS = { sneeze: 1300, hiccup: 1400, hat: 1400, buddy: 2400 };
+
+function playSurprise(kind, round, el, peeker, a) {
+  const still = () => peek.finds === round && peek.revealed && !peek.leaving && activeScene === "peek";
+  if (!still()) return;
+  const later = (fn, ms) => setTimeout(() => still() && fn(), ms);
+  // The friend stays for the whole surprise, then a calm pause after it.
+  peek.lastTapAt = Date.now() + SURPRISE_MS[kind];
+  peek.busySince = Date.now();
+  planLeave();
+  showCoplay(surprisePrompt(kind, settings.lang));
+  if (kind === "sneeze") {
+    replay(peeker, "is-sneeze");
+    playNotes(sneezeNotes(a.id));
+    later(() => {
+      sfx("puff");
+      flutter(el);
+    }, 760);
+    later(() => playNotes(giggleNotes(a.id)), 1250);
+  } else if (kind === "hiccup") {
+    replay(peeker, "is-hiccup");
+    playNotes(hiccupNotes(a.id));
+    later(() => playNotes(giggleNotes(a.id)), 1350);
+  } else if (kind === "hat") {
+    const hat = document.createElement("span");
+    hat.className = "silly-hat";
+    hat.textContent = "👒";
+    hat.setAttribute("aria-hidden", "true");
+    peeker.appendChild(hat);
+    later(() => {
+      playNotes(boingNotes());
+      setState(peeker, "is-surprised", 900);
+    }, 520);
+    later(() => playNotes(giggleNotes(a.id)), 1300);
+  } else if (kind === "buddy") {
+    const other = buddyFor(a.id);
+    const b = document.createElement("span");
+    b.className = "buddy";
+    b.setAttribute("aria-hidden", "true");
+    b.innerHTML = characterSVG(other);
+    el.appendChild(b);
+    later(() => playNotes(tapNotes(other)), 250);
+    later(() => setState(peeker, "is-surprised", 900), 450);
+    later(() => {
+      setState(b, "is-happy");
+      playNotes(giggleNotes(other));
+    }, 1000);
+    later(() => playNotes(giggleNotes(a.id)), 1600);
+    setTimeout(() => b.remove(), SURPRISE_MS.buddy + 100);
+  }
+  setTimeout(() => peeker.classList.remove(...SURPRISE_MOVES), SURPRISE_MS[kind] + 100);
 }
 
 /* ---------------- feed the friends ---------------- */
