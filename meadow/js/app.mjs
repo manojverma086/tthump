@@ -42,7 +42,7 @@ import {
 } from "./logic.mjs?v=4";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
-import { tapNotes, giggleNotes } from "./sounds.mjs?v=1";
+import { tapNotes, giggleNotes, callNotes, callLength, CLIP_MOODS, CALL_LEVEL } from "./sounds.mjs?v=2";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -208,6 +208,8 @@ fetch("audio/narrator/manifest.json")
 async function playLine(line) {
   if (muted) return;
   if (line.pause) return new Promise((r) => setTimeout(r, line.pause));
+  // An animal's own voice is never the narrator's: see playCall.
+  if (line.call) return playCall(line.call.animal, line.call.mood);
   if (line.rec && clipKeys.has(line.rec)) {
     try {
       return await playBuffer(await bufferFromClip(line.rec), 6);
@@ -255,7 +257,8 @@ const turnLangs = () => turnLanguages(settings.lang, narratorTurn++);
 // voice reads far more naturally than the Roman spelling on screen.
 const nameLines = (a, ls) => ls.map((l) => ({ rec: `animal:${a.id}:${l}`, text: speechText("animal", a.id, l), lang: l }));
 const foodLines = (f, ls) => ls.map((l) => ({ rec: `food:${f.id}:${l}`, text: speechText("food", f.id, l), lang: l }));
-const callLine = (a) => ({ rec: `call:${a.id}`, url: a.sound, text: a.call, lang: "en" });
+// The animal's own voice (moo, woof...) in a mood: hello, happy or notThis.
+const callLine = (a, mood = "hello") => ({ call: { animal: a, mood } });
 // "The cow says moo moo!": the narrator's line for a found animal tapped again.
 const saysLines = (a, ls) => ls.map((l) => ({ rec: `says:${a.id}:${l}`, text: speechText("says", a.id, l) || a.call, lang: l }));
 // A line with the child's name skips the shipped narrator clips (recorded
@@ -333,6 +336,120 @@ function playNotes(notes) {
     g.connect(master);
     o.start(t);
     o.stop(t + n.dur + 0.02);
+  }
+}
+
+/*
+ * An animal's own voice, in a mood (hello, happy or notThis). Its sound comes
+ * from, in order: a family recording of the call, the bundled clip (dog, cat,
+ * monkey, elephant), else the call made in code (sounds.mjs). A recording is
+ * played a little higher for happy and a little lower and softer for "not
+ * this one". Never the narrator or the phone's voice: that is the narrator's job.
+ * Resolves when the sound has finished (or was cut short by a new tap).
+ */
+async function playCall(a, mood = "hello") {
+  if (!ctx || muted || !a) return;
+  const m = CLIP_MOODS[mood] || CLIP_MOODS.hello;
+  const token = playToken;
+  let buf = null;
+  if (clipKeys.has(`call:${a.id}`)) {
+    try { buf = await bufferFromClip(`call:${a.id}`); } catch { /* try the next source */ }
+  }
+  if (!buf && a.sound) {
+    try { buf = await bufferFromUrl(a.sound); } catch { /* fall back to the code-made call */ }
+  }
+  if (token !== playToken || muted) return; // a newer tap took over while loading
+  if (buf) return playClipInMood(buf, m);
+  const notes = callNotes(a.id, mood);
+  playSyllables(notes);
+  return new Promise((r) => setTimeout(r, Math.round(callLength(notes) * 1000) + 60));
+}
+
+/** A recorded clip at the mood's pitch and loudness, faded out if it runs long. */
+function playClipInMood(buf, m) {
+  return new Promise((resolve) => {
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    src.buffer = buf;
+    src.playbackRate.value = m.rate;
+    src.connect(g);
+    g.connect(master);
+    const len = Math.min(buf.duration / m.rate, m.maxSec);
+    const t = ctx.currentTime;
+    g.gain.setValueAtTime(m.gain, t);
+    g.gain.setValueAtTime(m.gain, t + Math.max(0, len - 0.12));
+    g.gain.linearRampToValueAtTime(0.0001, t + len); // no click if it is cut short
+    liveSources.add(src);
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      liveSources.delete(src);
+      resolve();
+    };
+    src.onended = done;
+    setTimeout(done, len * 1000 + 400);
+    try {
+      src.start(t);
+      src.stop(t + len + 0.02);
+    } catch {
+      done();
+    }
+  });
+}
+
+/** Plays code-made call syllables (see sounds.mjs). A new tap stops them. */
+let noiseBuf = null;
+function playSyllables(syllables) {
+  if (!ctx || muted) return;
+  const t0 = ctx.currentTime + 0.005;
+  const path = (param, pts, t, dur) => {
+    param.setValueAtTime(pts[0][1], t);
+    for (const [f, v] of pts.slice(1)) param.linearRampToValueAtTime(v, t + f * dur);
+  };
+  for (const s of syllables) {
+    const t = t0 + s.start;
+    let src;
+    if (s.noise) {
+      if (!noiseBuf) {
+        noiseBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.3), ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+    } else {
+      src = ctx.createOscillator();
+      src.type = s.wave;
+      path(src.frequency, s.pitch, t, s.dur);
+      if (s.wobble) {
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.frequency.value = s.wobble.rate;
+        depth.gain.value = s.pitch[0][1] * s.wobble.depth;
+        lfo.connect(depth);
+        depth.connect(src.frequency);
+        lfo.start(t);
+        lfo.stop(t + s.dur + 0.03);
+      }
+    }
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.Q.value = s.q || 0.7;
+    path(lp.frequency, s.cutoff || [[0, 2400]], t, s.dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    const peak = s.gain * CALL_LEVEL;
+    g.gain.linearRampToValueAtTime(peak, t + s.attack);
+    g.gain.setValueAtTime(peak, t + Math.max(s.attack, s.dur * 0.7));
+    g.gain.exponentialRampToValueAtTime(0.0005, t + s.dur);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(master);
+    liveSources.add(src);
+    src.onended = () => liveSources.delete(src);
+    src.start(t);
+    src.stop(t + s.dur + 0.02);
   }
 }
 
@@ -582,12 +699,16 @@ async function offer(f, btn) {
     }, 380);
     wishEl.textContent = "💛";
     replay(wishEl, "pop-in");
+    // After the munch: a happy dance with its own happy voice ("Moo!"),
+    // then a little giggle.
     setTimeout(() => {
+      if (feed.animal !== a) return;
       replay(dinerEl, "dance");
       setState(dinerEl, "is-happy", FED_CHEER_MS - 1300);
-      playNotes(giggleNotes(a.id));
+      playCall(a, "happy").then(() => {
+        if (feed.animal === a && !muted) playNotes(giggleNotes(a.id));
+      });
     }, 1300);
-    setTimeout(() => playNotes(giggleNotes(a.id)), 2000);
     const diner = a;
     // Then the next hungry friend comes by itself, a few seconds later.
     await cheerThenNext({
@@ -603,12 +724,13 @@ async function offer(f, btn) {
         }, 400)
     });
   } else {
-    // A playful head-shake, never a buzzer. The animal names what it wants,
-    // once, in one language.
+    // A playful head-shake and a soft "hmm, not this one?" in the animal's
+    // own voice, never a buzzer or a cry. Then the narrator names what it
+    // wants, once, in one language.
     setState(dinerEl, "is-no", 900);
     replay(wishEl, "pop-in");
     springBack(btn);
-    say(foodLines(foodById[a.food], turnLangs()));
+    say([callLine(a, "notThis"), ...foodLines(foodById[a.food], turnLangs())]);
   }
 }
 

@@ -15,12 +15,11 @@ A second game at `/meadow/` for toddlers aged 2 and up, played together with a g
 
 ## Voices
 
-Each spoken line is played from the first source that exists:
+Each spoken line is played from the first source that exists. (An animal's own call, its moo or woof, is not a spoken line: see "Animal voices and moods" below.)
 
 1. **A family recording** made in the grown-ups panel. Recordings are stored in the browser's IndexedDB on that phone only. Nothing is uploaded, and the microphone is only on while a grown-up is recording.
 2. **A shipped narrator clip** listed in `meadow/audio/narrator/manifest.json`. The manifest maps a line key to a file in the same folder, for example `{"animal:cow:hi": "cow-hi.mp3", "phrase:who:en": "who-en.mp3"}`. Keys are the same as the family recording keys (`recordableKeys()` in `data.mjs`). File names must be plain (letters, digits, `.`, `_`, `-`, ending in mp3, m4a, ogg or wav), so a manifest can never point off the site. It ships empty.
-3. **A bundled clip:** the dog, cat, monkey and elephant sounds reuse the Pixabay clips in `sounds/`.
-4. **The phone's own narrator** (Web Speech API). `rankVoices()` in `logic.mjs` picks the best voice the phone has: Hindi voices for Hindi (Indian English as a fallback), Indian English first for English, higher-quality "natural/enhanced" engines and gentle voices preferred, and novelty voices never used. It speaks a little slower and brighter than normal (`NARRATOR_RATE`, `NARRATOR_PITCH`). Grown-ups can pick a different voice in the panel and press "Try" to hear it.
+3. **The phone's own narrator** (Web Speech API). `rankVoices()` in `logic.mjs` picks the best voice the phone has: Hindi voices for Hindi (Indian English as a fallback), Indian English first for English, higher-quality "natural/enhanced" engines and gentle voices preferred, and novelty voices never used. It speaks a little slower and brighter than normal (`NARRATOR_RATE`, `NARRATOR_PITCH`). Grown-ups can pick a different voice in the panel and press "Try" to hear it.
 
 ### Narrator lines and how they should sound
 
@@ -61,10 +60,10 @@ git add meadow/audio/narrator && git commit -m "Meadow Day: Bulbul narrator clip
 - Run it on your own computer. The key is read from `.env` (gitignored) or the environment, and never goes into the site.
 - Hindi lines are sent in Devanagari so they sound natural. The lines are in `scripts/meadow-voice-lines.mjs`.
 - Lines with the child's name ("Shabaash {name}!") are recorded without the name, and the game only uses those clips when no name is set, so the name is still spoken by the phone. A child's name is never sent to Sarvam.
-- Animal calls are only recorded for the cow, crow, parrot and hen; the other four keep their real recorded sounds.
+- Animal calls (moo, woof...) are not narrator lines and are never recorded by the narrator: each animal makes its own sound (see below).
 - Change the voice or pace with `SARVAM_SPEAKER_HI`, `SARVAM_SPEAKER_EN` and `SARVAM_PACE` in `.env`, then run again with `--force`.
 
-Narrator clips should be a consenting adult's voice, recorded or generated with a service you have rights to use. Never record or upload a child's voice for this, and do not use film songs or clone anyone's voice without permission. To add the missing animal sounds (cow, crow, parrot, hen), add files you recorded or licensed and point `sound` in `meadow/js/data.mjs` at them.
+Narrator clips should be a consenting adult's voice, recorded or generated with a service you have rights to use. Never record or upload a child's voice for this, and do not use film songs or clone anyone's voice without permission. To give an animal a real recorded call, add a file you recorded or licensed, point `sound` in `meadow/js/data.mjs` at it, add it to `meadow/sw.js`, and write its source and licence in the table below.
 
 ## Sounds
 
@@ -73,7 +72,36 @@ Besides the voices, every animal has two sounds of its own, made in code in `mea
 - **A soft tap sound:** one short, rounded "boop" that glides up, pitched for the animal (elephant and cow low, birds and cat high). It plays on the first tap of a move.
 - **A giggle:** five quick, soft "hee" notes that step down and fade, like a happy toddler laugh. It plays on the second tap, and the narrator waits for it to finish.
 
-Licence record: these sounds were written for this game as code. No recordings or downloaded files are used, so there is no outside licence to track. The rustle and munch effects in `app.mjs` are made the same way.
+## Animal voices and moods
+
+Every animal has its own call: a moo, a bhow bhow, a meow, a kaa kaa, a mitthu whistle, oo oo aa aa, a soft trumpet and a kuk kuk. It is played from the first source that exists:
+
+1. **A family recording** of the call ("Animal sounds" in the grown-ups panel).
+2. **A bundled clip** (`sound` in `data.mjs`): the dog, cat, monkey and elephant use clips in `sounds/`.
+3. **A call made in code** (`ANIMAL_CALLS` in `meadow/js/sounds.mjs`), for every animal. Each call is a few shaped tones: a pitch path, a soft low-pass filter that makes the vowel ("m-oo", "mee-ow"), and sometimes a small wobble or a breath.
+
+The narrator and the phone's voice never say an animal's call.
+
+The call plays in three moods:
+
+| Mood | When | How it sounds |
+| --- | --- | --- |
+| hello | the animal arrives to be fed, or is found in Peekaboo | its plain call |
+| happy | it gets the food it likes, after the munch, with a dance and then a giggle | a little higher and quicker, lifting at the end |
+| notThis | it is offered another food, with a head shake; then the narrator names the food it wants | only the first part, slower, a little lower and quieter, ending on a small lift like "hmm?" |
+
+A recording (family or bundled) is played in the same moods by speed: happy at 1.1x, "not this one" at 0.88x and softer, each faded out if it runs long. Tests keep every call under 1.4 seconds, rounded off (a sawtooth only behind a low-pass filter at or below 2600 Hz), never louder than a voice, and "not this one" always ends on a lift, never on a sad fall.
+
+### Sound sources and licences
+
+| Sound | Source | Licence |
+| --- | --- | --- |
+| Calls made in code (all 8 animals), taps, giggles, rustle, munch | Written for this game in `meadow/js/sounds.mjs` and `meadow/js/app.mjs` | Our own; no outside licence |
+| `sounds/d-dog.mp3`, `c-cat.mp3`, `m-monkey.mp3`, `e-elephant.mp3` | Pixabay, as noted in `script.js`; the exact Pixabay pages were not recorded | Pixabay Content License (as stated; not re-checked) |
+
+`sounds/c-cat.mp3` is the same file as `sounds/k-koala.mp3`. Before a paid release, replace the four bundled clips with recordings whose source page and licence are written here.
+
+Licence record for the taps and giggles: these sounds were written for this game as code. No recordings or downloaded files are used, so there is no outside licence to track. The rustle and munch effects in `app.mjs` are made the same way.
 
 Tests keep them gentle: only sine or triangle waves, peak loudness at most 0.16 (quieter than the voices), a fade-in on every note so nothing clicks, pitches between 150 and 1600 Hz, taps under a quarter second and giggles under half a second. Mute silences them like everything else.
 

@@ -21,8 +21,9 @@ export function clipFileName(key) {
 
 /**
  * Every line to record: { key, lang, text, file }.
- * Animal calls are only included for animals without a real recorded sound,
- * so the bundled dog, cat, monkey and elephant sounds stay.
+ * Animal calls (moo, woof...) are not narrator lines: each animal makes its
+ * own sound (a bundled clip or a call made in code, see meadow/js/sounds.mjs),
+ * so the narrator never says "Moo moo!" for it.
  */
 export function meadowVoiceLines() {
   const lines = [];
@@ -31,7 +32,6 @@ export function meadowVoiceLines() {
   for (const a of ANIMALS) {
     add(`animal:${a.id}:hi`, "hi", HINDI_SPEECH.animal[a.id] || a.hi);
     add(`animal:${a.id}:en`, "en", a.en);
-    if (!a.sound) add(`call:${a.id}`, "en", a.call);
     add(`says:${a.id}:hi`, "hi", HINDI_SPEECH.says[a.id]);
     add(`says:${a.id}:en`, "en", ANIMAL_SAYS[a.id].en);
   }

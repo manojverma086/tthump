@@ -15,9 +15,8 @@ const run = promisify(execFile);
 describe("Meadow Day narrator lines for Sarvam Bulbul", () => {
   const lines = meadowVoiceLines();
 
-  it("covers every game line except calls that already have a real sound", () => {
-    const withSound = new Set(ANIMALS.filter((a) => a.sound).map((a) => `call:${a.id}`));
-    const expected = recordableKeys().filter((k) => !withSound.has(k)).sort();
+  it("covers every game line except the animals' own calls, which are sounds, not narration", () => {
+    const expected = recordableKeys().filter((k) => !k.startsWith("call:")).sort();
     assert.deepEqual(lines.map((l) => l.key).sort(), expected);
   });
 
