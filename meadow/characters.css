@@ -288,3 +288,58 @@
 @media (prefers-reduced-motion: reduce) {
   .is-sneeze .ch .head, .is-hiccup .ch .bob { animation: none !important; }
 }
+
+/* ---------- copy me moves (js/app.mjs playCopyMe) ----------
+   The friend's own big move while everyone copies it, for about 4.5 s.
+   Each move uses parts every animal has (.bob, .head), plus the tail,
+   wings or trunk where the animal has them. */
+.copy-shake .ch .head   { animation: copy-shake 0.6s ease-in-out infinite; }
+.copy-wag .ch .bob      { animation: copy-wag 0.5s ease-in-out infinite; transform-origin: 50% 100%; }
+.copy-wag .ch .tail     { animation: ch-wag 0.2s ease-in-out infinite; }
+.copy-stretch .ch .bob  { animation: copy-stretch 1.5s ease-in-out infinite; }
+.copy-hop .ch .bob      { animation: copy-hop 0.5s ease-out infinite; }
+.copy-flap .ch .bob     { animation: copy-hop 0.8s ease-in-out infinite; }
+.copy-flap .ch .wing    { animation: ch-wing-flap 0.22s ease-in-out infinite; }
+.copy-jump .ch .bob     { animation: copy-jump 0.7s cubic-bezier(.3, .7, .4, 1) infinite; }
+.copy-stomp .ch .bob    { animation: copy-stomp 0.75s ease-in-out infinite; }
+.copy-stomp .ch .trunk  { animation: ch-trunk-up 0.75s ease-in-out infinite; }
+.copy-peck .ch .head    { animation: copy-peck 0.45s ease-in-out infinite; }
+
+@keyframes copy-shake {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(-12deg); }
+  75%      { transform: rotate(12deg); }
+}
+@keyframes copy-wag {
+  0%, 100% { transform: rotate(0deg); }
+  25%      { transform: rotate(-6deg); }
+  75%      { transform: rotate(6deg); }
+}
+@keyframes copy-stretch {
+  0%, 100% { transform: scale(1, 1); }
+  45%, 60% { transform: scale(1.12, 0.9); }
+}
+@keyframes copy-hop {
+  0%, 100% { transform: translateY(0); }
+  40%      { transform: translateY(-10px); }
+}
+@keyframes copy-jump {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  15%      { transform: translateY(0) scale(1.08, 0.9); }
+  45%      { transform: translateY(-26px) scale(0.95, 1.06); }
+  80%      { transform: translateY(0) scale(1.06, 0.94); }
+}
+@keyframes copy-stomp {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1, 1); }
+  25%      { transform: translateY(-6px) rotate(-4deg); }
+  50%      { transform: translateY(0) rotate(0deg) scale(1.06, 0.94); }
+  75%      { transform: translateY(-6px) rotate(4deg); }
+}
+@keyframes copy-peck {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  45%      { transform: rotate(18deg) translateY(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="copy-"] .ch .bob, [class*="copy-"] .ch .head { animation: none !important; }
+}

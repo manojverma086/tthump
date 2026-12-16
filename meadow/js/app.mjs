@@ -8,13 +8,14 @@
 import {
   ANIMALS,
   ANIMAL_SAYS,
+  COPY_MOVES,
   FOODS,
   HIDING_SPOTS,
   PHRASES,
   PHRASE_LABELS,
   SESSION_MINUTES,
   foodById
-} from "./data.mjs?v=3";
+} from "./data.mjs?v=4";
 import {
   normalizeSettings,
   turnLanguages,
@@ -64,8 +65,12 @@ import {
   RAIN_MS,
   RAINBOW_MS,
   RAIN_TAP_WINDOW_MS,
-  MAX_FLOWERS
-} from "./logic.mjs?v=10";
+  MAX_FLOWERS,
+  copyDue,
+  copyMoveFor,
+  copyPrompt,
+  COPY_MS
+} from "./logic.mjs?v=11";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 import {
@@ -306,6 +311,8 @@ const foodLines = (f, ls) => ls.map((l) => ({ rec: `food:${f.id}:${l}`, text: sp
 const callLine = (a, mood = "hello") => ({ call: { animal: a, mood } });
 // "The cow says moo moo!": the narrator's line for a found animal tapped again.
 const saysLines = (a, ls) => ls.map((l) => ({ rec: `says:${a.id}:${l}`, text: speechText("says", a.id, l) || a.call, lang: l }));
+// "Stomp like the elephant!": the friend's invitation in a copy-me.
+const copyLines = (a, ls) => ls.map((l) => ({ rec: `copy:${a.id}:${l}`, text: speechText("copy", a.id, l), lang: l }));
 // A line with the child's name skips the shipped narrator clips (recorded
 // without a name), so the name is still spoken.
 const phraseLines = (key, ls) =>
@@ -571,7 +578,9 @@ const peek = {
   // on it, the timer that sends it on, and whether it is ducking away.
   foundAt: 0, lastTapAt: 0, leaveTimer: 0, leaving: false, talkId: 0, talking: false,
   // Silly surprises: the find of the last one and its kind, so they stay rare and varied.
-  lastSurpriseFind: 0, lastSurprise: null
+  lastSurpriseFind: 0, lastSurprise: null,
+  // Copy me moves: the find of the last one, so they stay a treat.
+  lastCopyFind: 0
 };
 // A turn (a found animal, a friend eating) holds the game for a moment, never for good.
 const isBusy = (state) => stillBusy(state.busySince, Date.now());
@@ -714,9 +723,13 @@ async function tapSpot(i) {
     peek.lastSurpriseFind = peek.finds;
     peek.lastSurprise = surprise;
   }
+  // Or, now and then, the friend asks everyone to copy its big move.
+  const copyMe = copyDue(peek.finds, peek.lastCopyFind, Boolean(surprise));
+  if (copyMe) peek.lastCopyFind = peek.finds;
   const round = peek.finds;
   friendSays(lines, peeker).then((finished) => {
     if (surprise) playSurprise(surprise, round, el, peeker, a);
+    else if (copyMe) playCopyMe(round, peeker, a);
     else if (finished) setState(peeker, "is-happy", 1400);
   });
   planLeave();
@@ -789,6 +802,43 @@ function playSurprise(kind, round, el, peeker, a) {
     setTimeout(() => b.remove(), SURPRISE_MS.buddy + 100);
   }
   setTimeout(() => peeker.classList.remove(...SURPRISE_MOVES), SURPRISE_MS[kind] + 100);
+}
+
+/* ---------------- copy me moves ---------------- */
+
+// Now and then a found friend does its big move and asks everyone to copy
+// it: "Stomp like the elephant!". The game waits while the child and the
+// grown-up stomp, jump or flap along, then the friend cheers. It never
+// checks whether the child did it; whatever happens, the friend is happy.
+const COPY_CLASSES = Object.values(COPY_MOVES).map((m) => `copy-${m.move}`);
+
+function playCopyMe(round, peeker, a) {
+  const still = () => peek.finds === round && peek.revealed && !peek.leaving && activeScene === "peek";
+  if (!still()) return;
+  const move = copyMoveFor(a.id);
+  if (!move) return;
+  // The friend stays for the whole move and the cheer, then a calm pause.
+  peek.lastTapAt = Date.now() + COPY_MS + 1500;
+  peek.busySince = Date.now();
+  planLeave();
+  showCoplay(copyPrompt(settings.lang));
+  setState(peeker, null);
+  friendSays(copyLines(a, turnLangs()), peeker).then(() => {
+    if (!still()) return;
+    peeker.classList.remove(...COPY_CLASSES);
+    void peeker.offsetWidth;
+    peeker.classList.add(`copy-${move}`);
+    playNotes(tapNotes(a.id));
+    setTimeout(() => {
+      peeker.classList.remove(`copy-${move}`);
+      if (!still()) return;
+      // The cheer: whatever the child did, it was perfect.
+      setState(peeker, "is-happy", 1400);
+      friendSays(phraseLines("praise", turnLangs()), peeker).then((finished) => {
+        if (finished && still()) playNotes(giggleNotes(a.id));
+      });
+    }, COPY_MS);
+  });
 }
 
 /* ---------------- feed the friends ---------------- */
@@ -1276,6 +1326,13 @@ function voiceGroups() {
       rows: ANIMALS.flatMap((a) => [
         { key: `says:${a.id}:hi`, icon: a.emoji, label: `${ANIMAL_SAYS[a.id].hi} (Hindi)`, dark: a.tint === "dark" },
         { key: `says:${a.id}:en`, icon: a.emoji, label: `${ANIMAL_SAYS[a.id].en} (English)`, dark: a.tint === "dark" }
+      ])
+    },
+    {
+      title: "Copy me moves",
+      rows: ANIMALS.flatMap((a) => [
+        { key: `copy:${a.id}:hi`, icon: a.emoji, label: `${COPY_MOVES[a.id].hi} (Hindi)`, dark: a.tint === "dark" },
+        { key: `copy:${a.id}:en`, icon: a.emoji, label: `${COPY_MOVES[a.id].en} (English)`, dark: a.tint === "dark" }
       ])
     },
     {

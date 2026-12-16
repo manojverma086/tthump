@@ -59,6 +59,23 @@ export const ANIMAL_SAYS = {
 };
 
 /**
+ * Copy me moves: now and then a found friend does a big move and invites
+ * the child (and the grown-up) to copy it. One whole-body move per animal
+ * that a 2-year-old can do. `move` names the friend's own animation
+ * (characters.css, .copy-<move>). Nothing checks whether the child did it.
+ */
+export const COPY_MOVES = {
+  cow:      { move: "shake",   hi: "Gaay ki tarah sar hilao!",       en: "Shake your head like the cow!" },
+  dog:      { move: "wag",     hi: "Kutte ki tarah poonch hilao!",   en: "Wag your tail like the dog!" },
+  cat:      { move: "stretch", hi: "Billi ki tarah angdaai lo!",     en: "Stretch like the cat!" },
+  crow:     { move: "hop",     hi: "Kauve ki tarah phudko!",         en: "Hop like the crow!" },
+  parrot:   { move: "flap",    hi: "Tote ki tarah pankh phadphadao!", en: "Flap your wings like the parrot!" },
+  monkey:   { move: "jump",    hi: "Bandar ki tarah koodo!",         en: "Jump like the monkey!" },
+  elephant: { move: "stomp",   hi: "Haathi ki tarah dhamm dhamm!",   en: "Stomp like the elephant!" },
+  hen:      { move: "peck",    hi: "Murgi ki tarah daana chugo!",    en: "Peck like the hen!" }
+};
+
+/**
  * What the narrator *speaks* in Hindi, in Devanagari. A Hindi voice
  * (Lekha on iPhone, Google's on Android, Bulbul clips) reads Devanagari
  * naturally but stumbles over Roman spellings like "Seb" or "Gaay", so the
@@ -86,6 +103,17 @@ export const HINDI_SPEECH = {
     monkey: "बंदर कहता है, ऊ ऊ आ आ!",
     elephant: "हाथी कहता है, पाऊँ!",
     hen: "मुर्गी कहती है, कुक कुक कुक!"
+  },
+  // Copy me moves (see COPY_MOVES above).
+  copy: {
+    cow: "गाय की तरह सिर हिलाओ!",
+    dog: "कुत्ते की तरह पूँछ हिलाओ!",
+    cat: "बिल्ली की तरह अंगड़ाई लो!",
+    crow: "कौवे की तरह फुदको!",
+    parrot: "तोते की तरह पंख फड़फड़ाओ!",
+    monkey: "बंदर की तरह कूदो!",
+    elephant: "हाथी की तरह धम्म धम्म!",
+    hen: "मुर्गी की तरह दाना चुगो!"
   },
   food: {
     grass: "घास",
@@ -168,7 +196,7 @@ export const foodById = Object.fromEntries(FOODS.map((f) => [f.id, f]));
 export function recordableKeys() {
   const keys = [];
   for (const a of ANIMALS) {
-    keys.push(`animal:${a.id}:hi`, `animal:${a.id}:en`, `call:${a.id}`, `says:${a.id}:hi`, `says:${a.id}:en`);
+    keys.push(`animal:${a.id}:hi`, `animal:${a.id}:en`, `call:${a.id}`, `says:${a.id}:hi`, `says:${a.id}:en`, `copy:${a.id}:hi`, `copy:${a.id}:en`);
   }
   for (const f of FOODS) {
     keys.push(`food:${f.id}:hi`, `food:${f.id}:en`);
