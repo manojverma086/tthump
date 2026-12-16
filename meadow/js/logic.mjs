@@ -473,3 +473,51 @@ export function endingCaption(kind, name, mode) {
   if (mode === "en") return kind === "night" ? `Good night${n}` : `See you soon${n}`;
   return `${hi} · ${en}`;
 }
+
+/* ---------------- silly surprises (Dec 16, 2026) ---------------- */
+
+/**
+ * Now and then a found friend does something silly: it sneezes, gets the
+ * hiccups, a hat drops onto its head, or a second friend pops out of the
+ * same hiding place. At 2 to 3, things going a little wrong in a safe way
+ * is the funniest thing there is, and it keeps Peekaboo fresh.
+ */
+export const SURPRISES = ["sneeze", "hiccup", "hat", "buddy"];
+/** Finds between surprises: never closer than this, so they stay special. */
+export const SURPRISE_MIN_GAP = 3;
+/** ...and never further apart than this, so every child meets one soon. */
+export const SURPRISE_MAX_GAP = 5;
+
+/**
+ * Should this find bring a surprise, and which one? `finds` counts finds so
+ * far including this one; `lastFind` is the find of the last surprise (0 if
+ * none yet), and `lastKind` its kind. Returns a kind from SURPRISES or null.
+ * Never two surprises close together, never the same one twice in a row.
+ */
+export function surpriseFor(finds, lastFind = 0, lastKind = null, rng = Math.random) {
+  const gap = finds - lastFind;
+  if (!(gap >= SURPRISE_MIN_GAP)) return null;
+  if (gap < SURPRISE_MAX_GAP && rng() >= 0.5) return null;
+  const pool = SURPRISES.filter((k) => k !== lastKind);
+  return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+}
+
+/** The friend who pops out to say hi in a "buddy" surprise: any other animal. */
+export function buddyFor(animalId, rng = Math.random, pool = ANIMALS) {
+  const others = pool.filter((a) => a.id !== animalId);
+  return others[Math.min(others.length - 1, Math.floor(rng() * others.length))].id;
+}
+
+const SURPRISE_TIPS = {
+  sneeze: { hi: 'Saath mein bolo: "Aaa-chhoo!"', en: 'Say "Aaa-choo!" together' },
+  hiccup: { hi: '"Hichki!" Saath mein hanso', en: '"Hic!" Giggle together' },
+  hat:    { hi: 'Poochho: "Topi kiski hai?"', en: 'Ask: "Whose hat is that?"' },
+  buddy:  { hi: 'Poochho: "Yeh kaun aaya?"', en: 'Ask: "Who came to play?"' }
+};
+
+/** The grown-up's line for a surprise, like coplayPrompt: [{ lang, text }]. */
+export function surprisePrompt(kind, mode) {
+  const tip = SURPRISE_TIPS[kind];
+  if (!tip) return [];
+  return tipLanguages(mode).map((l) => ({ lang: l, text: tip[l] }));
+}

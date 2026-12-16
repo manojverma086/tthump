@@ -350,3 +350,46 @@ export function snoreNotes(id) {
     { freq: round(low * 1.2), to: Math.max(MIN_FREQ, round(low * 0.9)), start: 0.7, dur: 0.8, gain: 0.05, wave: "triangle", attack: 0.25 }
   ];
 }
+
+/* =========================================================
+   Silly surprises: a sneeze, the hiccups and a hat landing "boing".
+   Same rules as every other note here: soft, short, never startling.
+   ========================================================= */
+
+const clampFreq = (f) => Math.max(MIN_FREQ, Math.min(MAX_FREQ, round(f)));
+
+/**
+ * "Aa... aa... chhoo!": two soft breaths that climb, then a quick little
+ * "choo" that tumbles down. The "choo" is quieter than a tap, so it makes
+ * a child laugh, not jump.
+ */
+export function sneezeNotes(id) {
+  const { base, wave } = voiceOf(id);
+  return [
+    { freq: clampFreq(base * 1.2), to: clampFreq(base * 1.4), start: 0, dur: 0.24, gain: 0.07, wave: "sine", attack: 0.08 },
+    { freq: clampFreq(base * 1.35), to: clampFreq(base * 1.6), start: 0.36, dur: 0.26, gain: 0.08, wave: "sine", attack: 0.08 },
+    { freq: clampFreq(base * 1.7), to: clampFreq(base * 0.9), start: 0.74, dur: 0.16, gain: 0.1, wave, attack: 0.015 }
+  ];
+}
+
+/** Three tiny "hic!" blips, each with a little lift. */
+export function hiccupNotes(id) {
+  const { base } = voiceOf(id);
+  return [0, 0.45, 0.9].map((start) => ({
+    freq: clampFreq(base * 1.9),
+    to: clampFreq(base * 2.3),
+    start,
+    dur: 0.07,
+    gain: 0.09,
+    wave: "sine",
+    attack: 0.012
+  }));
+}
+
+/** A hat landing on a head: a soft "boing" up and a smaller one back down. */
+export function boingNotes() {
+  return [
+    { freq: 300, to: 520, start: 0, dur: 0.14, gain: 0.1, wave: "sine", attack: 0.012 },
+    { freq: 520, to: 380, start: 0.14, dur: 0.18, gain: 0.07, wave: "sine", attack: 0.012 }
+  ];
+}
