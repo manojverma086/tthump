@@ -521,3 +521,48 @@ export function surprisePrompt(kind, mode) {
   if (!tip) return [];
   return tipLanguages(mode).map((l) => ({ lang: l, text: tip[l] }));
 }
+
+/* ---------------- bubbles (Dec 16, 2026) ---------------- */
+
+/**
+ * A bubble wand sits in the grass. A tap blows a handful of soft bubbles
+ * that drift up across the meadow; a tap on a bubble pops it, and every
+ * third pop turns into a butterfly. Bubbles move slowly and are big, so
+ * small, unsure fingers catch them; a bubble nobody pops just floats away.
+ */
+/** Most bubbles on screen at once, so a cheap phone stays smooth. */
+export const MAX_BUBBLES = 12;
+/** Bubbles per tap on the wand. */
+export const BUBBLES_PER_BLOW = 5;
+/** Smallest bubble, in px: about a toddler's fingertip and then some. */
+export const MIN_BUBBLE_PX = 48;
+export const MAX_BUBBLE_PX = 76;
+/** How long a bubble floats before it drifts off, in ms. */
+export const MIN_BUBBLE_MS = 5000;
+export const MAX_BUBBLE_MS = 8000;
+/** Every Nth pop becomes a butterfly. */
+export const BUTTERFLY_EVERY = 3;
+/** A wand tap within this time of the last one blows nothing new. */
+export const WAND_REST_MS = 600;
+
+/**
+ * The bubbles for one blow of the wand, given how many are already on
+ * screen. Each: { size px, dx px sideways drift, rise (share of the screen
+ * height), ms, delay ms }. Never more than MAX_BUBBLES on screen.
+ */
+export function bubbleBatch(onScreen = 0, rng = Math.random) {
+  const n = Math.max(0, Math.min(BUBBLES_PER_BLOW, MAX_BUBBLES - onScreen));
+  const between = (lo, hi) => Math.round(lo + rng() * (hi - lo));
+  return Array.from({ length: n }, (_, i) => ({
+    size: between(MIN_BUBBLE_PX, MAX_BUBBLE_PX),
+    dx: between(30, 260) * (rng() < 0.25 ? -0.3 : 1),
+    rise: Math.round((0.55 + rng() * 0.3) * 100) / 100,
+    ms: between(MIN_BUBBLE_MS, MAX_BUBBLE_MS),
+    delay: i * 180
+  }));
+}
+
+/** Does this pop (1st, 2nd, 3rd...) turn into a butterfly? */
+export function popMakesButterfly(popCount) {
+  return popCount > 0 && popCount % BUTTERFLY_EVERY === 0;
+}

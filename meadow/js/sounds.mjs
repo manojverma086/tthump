@@ -393,3 +393,33 @@ export function boingNotes() {
     { freq: 520, to: 380, start: 0.14, dur: 0.18, gain: 0.07, wave: "sine", attack: 0.012 }
   ];
 }
+
+/* =========================================================
+   Bubbles: a soft "bloop bloop" as the wand blows, and a tiny "plip"
+   when a bubble pops. Each pop is a little higher or lower, so popping
+   a row of them sounds like a tune.
+   ========================================================= */
+
+/** Three soft rising bloops as the bubbles come out of the wand. */
+export function blowNotes() {
+  return [0, 0.18, 0.36].map((start, i) => ({
+    freq: 330 + i * 70,
+    to: 520 + i * 90,
+    start,
+    dur: 0.12,
+    gain: 0.06,
+    wave: "sine",
+    attack: 0.02
+  }));
+}
+
+const POP_STEPS = [784, 880, 988, 1046, 1174];
+
+/** A tiny "plip" for a popped bubble; `n` picks the step of the little tune. */
+export function popNotes(n = 0) {
+  const f = POP_STEPS[((n % POP_STEPS.length) + POP_STEPS.length) % POP_STEPS.length];
+  return [
+    { freq: f, to: Math.min(MAX_FREQ, round(f * 1.25)), start: 0, dur: 0.07, gain: 0.08, wave: "sine", attack: 0.01 },
+    { freq: round(f * 1.25), to: Math.min(MAX_FREQ, round(f * 1.3)), start: 0.05, dur: 0.06, gain: 0.04, wave: "sine", attack: 0.01 }
+  ];
+}

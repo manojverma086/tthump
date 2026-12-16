@@ -54,8 +54,11 @@ import {
   endingCaption,
   surpriseFor,
   buddyFor,
-  surprisePrompt
-} from "./logic.mjs?v=8";
+  surprisePrompt,
+  bubbleBatch,
+  popMakesButterfly,
+  WAND_REST_MS
+} from "./logic.mjs?v=9";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 import {
@@ -71,8 +74,10 @@ import {
   snoreNotes,
   sneezeNotes,
   hiccupNotes,
-  boingNotes
-} from "./sounds.mjs?v=5";
+  boingNotes,
+  blowNotes,
+  popNotes
+} from "./sounds.mjs?v=6";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -1431,6 +1436,84 @@ meadowEl.addEventListener("pointerdown", (e) => {
     playNotes(twinkleNotes());
   }
 });
+
+/* ---------------- bubbles ---------------- */
+
+// A bubble wand in the grass: a tap blows a few soft bubbles that drift up
+// across the meadow. A tap on a bubble pops it with a "plip" (each pop a
+// step of a little tune), and every third pop becomes a butterfly. Big,
+// slow bubbles, so there is no way to miss; the ones nobody pops float off.
+const wandEl = $("wand");
+let lastBlowAt = 0;
+let pops = 0;
+
+wandEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  ensureAudio();
+  const now = Date.now();
+  if (now - lastBlowAt < WAND_REST_MS) return;
+  lastBlowAt = now;
+  replay(wandEl, "is-blowing");
+  const onScreen = meadowEl.querySelectorAll(".bubble").length;
+  const batch = bubbleBatch(onScreen);
+  if (!batch.length) return;
+  playNotes(blowNotes());
+  const from = wandEl.querySelector(".wand-ring").getBoundingClientRect();
+  batch.forEach((b) => setTimeout(() => blowBubble(b, from), b.delay));
+  // The friend on screen looks up at the bubbles.
+  const friend = activeScene === "feed" ? dinerEl : peek.revealed ? spotEls()[peek.spot]?.querySelector(".peeker") : null;
+  if (friend && !friend.classList.contains("is-eat")) setState(friend, "is-surprised", 900);
+});
+
+function blowBubble(b, from) {
+  if (!screens.meadow.classList.contains("is-active")) return;
+  const el = document.createElement("span");
+  el.className = "bubble";
+  el.setAttribute("aria-hidden", "true");
+  el.style.width = el.style.height = b.size + "px";
+  el.style.left = from.left + from.width / 2 - b.size / 2 + "px";
+  el.style.top = from.top + from.height / 2 - b.size / 2 + "px";
+  meadowEl.appendChild(el);
+  const rise = Math.round(window.innerHeight * b.rise);
+  const wobble = Math.round(b.dx / 3);
+  const fly = typeof el.animate === "function"
+    ? el.animate(
+        [
+          { transform: "translate(0, 0) scale(0.3)", opacity: 0 },
+          { transform: `translate(${wobble}px, ${-rise * 0.2}px) scale(1)`, opacity: 1, offset: 0.12 },
+          { transform: `translate(${wobble * 2}px, ${-rise * 0.55}px) scale(1.04, 0.96)`, opacity: 1, offset: 0.5 },
+          { transform: `translate(${b.dx}px, ${-rise}px) scale(1)`, opacity: 0.9, offset: 0.9 },
+          { transform: `translate(${b.dx}px, ${-rise - 30}px) scale(1.1)`, opacity: 0 }
+        ],
+        { duration: b.ms, easing: "ease-out", fill: "forwards" }
+      )
+    : null;
+  const done = setTimeout(() => el.remove(), b.ms + 50);
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (el.classList.contains("is-popped")) return;
+    clearTimeout(done);
+    const r = el.getBoundingClientRect();
+    if (fly) fly.pause();
+    el.classList.add("is-popped");
+    playNotes(popNotes(pops));
+    pops++;
+    if (popMakesButterfly(pops)) bubbleButterfly(r.left + r.width / 2, r.top + r.height / 2);
+    setTimeout(() => el.remove(), 260);
+  });
+}
+
+function bubbleButterfly(x, y) {
+  const f = document.createElement("span");
+  f.className = "bubble-butterfly";
+  f.textContent = "🦋";
+  f.setAttribute("aria-hidden", "true");
+  f.style.left = x + "px";
+  f.style.top = y + "px";
+  meadowEl.appendChild(f);
+  setTimeout(() => f.remove(), 2200);
+}
 
 /* ---------------- a soft nudge when play goes quiet ---------------- */
 
