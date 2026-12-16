@@ -423,3 +423,34 @@ export function popNotes(n = 0) {
     { freq: round(f * 1.25), to: Math.min(MAX_FREQ, round(f * 1.3)), start: 0.05, dur: 0.06, gain: 0.04, wave: "sine", attack: 0.01 }
   ];
 }
+
+/* =========================================================
+   Rain and rainbow: the rain itself is soft noise in app.mjs; these are
+   the gentle drip notes as it starts and a rising chime for the rainbow.
+   ========================================================= */
+
+/** A few soft drips as the shower begins. */
+export function dripNotes() {
+  return [0, 0.22, 0.38, 0.6, 0.75].map((start, i) => ({
+    freq: [880, 1046, 784, 988, 932][i],
+    to: [700, 820, 640, 790, 760][i],
+    start,
+    dur: 0.09,
+    gain: 0.05,
+    wave: "sine",
+    attack: 0.01
+  }));
+}
+
+/** The rainbow's chime: five notes climbing up the colours. */
+export function rainbowNotes() {
+  return [523, 587, 659, 784, 880].map((f, i) => ({
+    freq: f,
+    to: round(f * 1.02),
+    start: round(i * 0.16),
+    dur: 0.3,
+    gain: 0.06,
+    wave: "sine",
+    attack: 0.03
+  }));
+}

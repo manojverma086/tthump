@@ -105,7 +105,9 @@ export const HINDI_SPEECH = {
     praise: "शाबाश {name}!",
     sunset: "सूरज सो रहा है। सब जानवर सो रहे हैं।",
     goodnight: "शुभ रात्रि {name}!",
-    byebye: "बाय बाय {name}, फिर मिलेंगे!"
+    byebye: "बाय बाय {name}, फिर मिलेंगे!",
+    rain: "बारिश आई!",
+    rainbow: "देखो, इंद्रधनुष!"
   }
 };
 
@@ -132,7 +134,10 @@ export const PHRASES = {
   sunset:    { hi: "Suraj so raha hai. Sab janwar so rahe hain.", en: "The sun is going to sleep. All the animals are sleepy." },
   goodnight: { hi: "Shubh ratri {name}!",  en: "Good night {name}!" },
   // The daytime ending: "good night" at 11 in the morning sounded wrong.
-  byebye:    { hi: "Bye bye {name}, phir milenge!", en: "Bye bye {name}, see you soon!" }
+  byebye:    { hi: "Bye bye {name}, phir milenge!", en: "Bye bye {name}, see you soon!" },
+  // Rain and rainbow: three taps on a cloud bring a shower, then a rainbow.
+  rain:      { hi: "Baarish aayi!",        en: "Here comes the rain!" },
+  rainbow:   { hi: "Dekho, indradhanush!", en: "Look, a rainbow!" }
 };
 
 /** Labels for the grown-ups panel (shown to adults only). */
@@ -144,7 +149,9 @@ export const PHRASE_LABELS = {
   praise: "Well done (with name)",
   sunset: "Sunset",
   goodnight: "Good night (with name)",
-  byebye: "Bye bye, daytime ending (with name)"
+  byebye: "Bye bye, daytime ending (with name)",
+  rain: "Here comes the rain!",
+  rainbow: "Look, a rainbow!"
 };
 
 export const animalById = Object.fromEntries(ANIMALS.map((a) => [a.id, a]));

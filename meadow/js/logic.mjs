@@ -15,7 +15,7 @@ import {
   DEFAULT_MINUTES,
   foodById,
   animalById
-} from "./data.mjs?v=2";
+} from "./data.mjs?v=3";
 
 export const GATE_HOLD_MS = 3000;
 export const SUNSET_WARNING_MS = 60 * 1000;
@@ -565,4 +565,55 @@ export function bubbleBatch(onScreen = 0, rng = Math.random) {
 /** Does this pop (1st, 2nd, 3rd...) turn into a butterfly? */
 export function popMakesButterfly(popCount) {
   return popCount > 0 && popCount % BUTTERFLY_EVERY === 0;
+}
+
+/* ---------------- rain and rainbow (Dec 16, 2026) ---------------- */
+
+/**
+ * Three taps on a cloud within a few seconds bring a gentle shower: the
+ * cloud turns grey, soft drops fall, flowers pop up on the grass where they
+ * land, and when the rain stops a rainbow comes out. A big change in the
+ * world from a small tap, and something a child sees every monsoon.
+ */
+/** Taps on the clouds that count towards a shower, and how close together. */
+export const RAIN_TAPS = 3;
+export const RAIN_TAP_WINDOW_MS = 5000;
+/** How long it rains, how long the rainbow stays, and the rest before the next shower. */
+export const RAIN_MS = 4000;
+export const RAINBOW_MS = 5000;
+export const RAIN_REST_MS = 12000;
+/** Flowers on the grass at most; the oldest fade when new ones come. */
+export const MAX_FLOWERS = 9;
+/** Flowers that pop up per shower. */
+export const FLOWERS_PER_RAIN = 3;
+export const RAIN_FLOWERS = ["🌼", "🌸", "🌷"];
+
+/**
+ * Is it time for a shower? `taps` are the times of recent cloud taps
+ * (this one included), `lastRainAt` the start of the last shower (0 if none).
+ */
+export function rainDue(taps, now, lastRainAt = 0) {
+  if (lastRainAt && now - lastRainAt < RAIN_MS + RAINBOW_MS + RAIN_REST_MS) return false;
+  const recent = (taps || []).filter((t) => now - t <= RAIN_TAP_WINDOW_MS && t <= now);
+  return recent.length >= RAIN_TAPS;
+}
+
+/**
+ * Where this shower's flowers pop up on the grass: { x, y } as shares of the
+ * grass (0 to 1), kept away from the edges and the bottom buttons, and a
+ * flower kind for each.
+ */
+export function rainFlowers(rng = Math.random, count = FLOWERS_PER_RAIN) {
+  return Array.from({ length: count }, (_, i) => ({
+    x: Math.round((0.12 + ((i + rng()) / count) * 0.76) * 100) / 100,
+    y: Math.round((0.08 + rng() * 0.3) * 100) / 100,
+    kind: RAIN_FLOWERS[Math.min(RAIN_FLOWERS.length - 1, Math.floor(rng() * RAIN_FLOWERS.length))]
+  }));
+}
+
+const RAIN_TIP = { hi: 'Saath mein bolo: "Tip tip tip!"', en: 'Make rain sounds: "Pitter patter!"' };
+
+/** The grown-up's line while it rains, like coplayPrompt: [{ lang, text }]. */
+export function rainPrompt(mode) {
+  return tipLanguages(mode).map((l) => ({ lang: l, text: RAIN_TIP[l] }));
 }
