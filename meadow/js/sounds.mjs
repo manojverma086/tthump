@@ -311,3 +311,42 @@ export function clipLevelGain(samples, sampleRate, maxSec) {
   if (peak * gain > CLIP_PEAK_LIMIT) gain = CLIP_PEAK_LIMIT / peak;
   return Math.floor(gain * 1000) / 1000; // rounded down, so the peak limit holds
 }
+
+/* =========================================================
+   The meadow itself answers: the sun giggles, the sky twinkles and a
+   sleeping friend snores softly. Same rules as the notes above.
+   ========================================================= */
+
+/** The sun's warm little laugh: three bright notes stepping up. */
+export function sunNotes() {
+  return [523, 659, 784].map((f, i) => ({
+    freq: f,
+    to: round(f * 1.08),
+    start: round(i * 0.11),
+    dur: 0.14,
+    gain: round(0.1 - i * 0.015),
+    wave: "sine",
+    attack: 0.015
+  }));
+}
+
+/** A tiny twinkle for a tap on the open sky. */
+export function twinkleNotes() {
+  return [
+    { freq: 1046, to: 1318, start: 0, dur: 0.12, gain: 0.06, wave: "sine", attack: 0.012 },
+    { freq: 1318, to: 1568, start: 0.08, dur: 0.16, gain: 0.04, wave: "sine", attack: 0.012 }
+  ];
+}
+
+/**
+ * A sleeping friend's soft snore: a slow low breath in and a longer breath
+ * out, very quiet, so tapping a sleeper is answered without waking anyone.
+ */
+export function snoreNotes(id) {
+  const { base } = voiceOf(id);
+  const low = Math.max(MIN_FREQ, Math.min(260, round(base * 0.8)));
+  return [
+    { freq: low, to: round(low * 1.25), start: 0, dur: 0.55, gain: 0.06, wave: "triangle", attack: 0.2 },
+    { freq: round(low * 1.2), to: Math.max(MIN_FREQ, round(low * 0.9)), start: 0.7, dur: 0.8, gain: 0.05, wave: "triangle", attack: 0.25 }
+  ];
+}

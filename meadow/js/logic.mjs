@@ -336,3 +336,50 @@ export function gateProgress(heldMs, holdMs = GATE_HOLD_MS) {
   if (!(heldMs > 0)) return 0;
   return Math.min(1, heldMs / holdMs);
 }
+
+/* ---------------- help after a wrong food ---------------- */
+
+/**
+ * Which food on the tray gives a little wiggle after wrong picks: the one
+ * the animal wants, from the first wrong pick on. Peekaboo already helps
+ * after two empty spots; feeding helps sooner, since matching pictures is
+ * harder than finding one.
+ */
+export function foodToHint(animal, wrongPicks) {
+  if (!animal || !(wrongPicks >= 1)) return null;
+  return animal.food || null;
+}
+
+/* ---------------- a soft nudge when play goes quiet ---------------- */
+
+/** After this long with no tap, the meadow gives a soft nudge (ms). */
+export const NUDGE_IDLE_MS = 8000;
+/** At most this many nudges in a row: a child who walked away isn't called back for ever. */
+export const MAX_NUDGES = 3;
+
+/**
+ * Is a nudge due? Each nudge waits a full idle stretch after the last tap
+ * or the last nudge, and they stop after MAX_NUDGES until the child taps again.
+ */
+export function nudgeDue(lastActivityAt, now, nudgesSoFar) {
+  if (!Number.isFinite(lastActivityAt) || !Number.isFinite(now)) return false;
+  const n = Number.isFinite(nudgesSoFar) ? Math.max(0, nudgesSoFar) : 0;
+  if (n >= MAX_NUDGES) return false;
+  return now - lastActivityAt >= NUDGE_IDLE_MS * (n + 1);
+}
+
+/* ---------------- the sky answers too ---------------- */
+
+/**
+ * What a tap on the open sky lands on: "sun", "cloud", "sky", or null for
+ * the ground. Small fingers miss, so the sun and clouds count `pad` pixels
+ * around them. rects: { sun, clouds: [rect...], skyBottom } in page pixels.
+ */
+export function skyTapTarget(point, rects, pad = 30) {
+  if (!point || !rects) return null;
+  const near = (r) => Boolean(r) && isNearTarget(point, r, pad);
+  if (near(rects.sun)) return "sun";
+  if ((rects.clouds || []).some(near)) return "cloud";
+  if (Number.isFinite(rects.skyBottom) && point.y < rects.skyBottom) return "sky";
+  return null;
+}
