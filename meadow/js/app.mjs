@@ -14,7 +14,7 @@ import {
   PHRASE_LABELS,
   SESSION_MINUTES,
   foodById
-} from "./data.mjs?v=2";
+} from "./data.mjs?v=3";
 import {
   normalizeSettings,
   turnLanguages,
@@ -57,8 +57,15 @@ import {
   surprisePrompt,
   bubbleBatch,
   popMakesButterfly,
-  WAND_REST_MS
-} from "./logic.mjs?v=9";
+  WAND_REST_MS,
+  rainDue,
+  rainFlowers,
+  rainPrompt,
+  RAIN_MS,
+  RAINBOW_MS,
+  RAIN_TAP_WINDOW_MS,
+  MAX_FLOWERS
+} from "./logic.mjs?v=10";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 import {
@@ -76,8 +83,10 @@ import {
   hiccupNotes,
   boingNotes,
   blowNotes,
-  popNotes
-} from "./sounds.mjs?v=6";
+  popNotes,
+  dripNotes,
+  rainbowNotes
+} from "./sounds.mjs?v=7";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -1431,11 +1440,130 @@ meadowEl.addEventListener("pointerdown", (e) => {
     const cloud = skyClouds.find((c) => isNearTarget(point, c.getBoundingClientRect(), SKY_PAD));
     bounce(cloud, [{ scale: "1" }, { scale: "1.2 0.8" }, { scale: "0.95 1.08" }, { scale: "1" }], 550);
     sfx("puff");
+    cloudTapped(cloud);
   } else {
     sparkle(point.x, point.y);
     playNotes(twinkleNotes());
   }
 });
+
+/* ---------------- rain and rainbow ---------------- */
+
+// Three taps on a cloud within a few seconds: the cloud turns grey, soft
+// drops fall to the grass, flowers pop up where they land, and when the
+// rain stops a rainbow comes out. Then the sky rests a while before the
+// next shower, so it stays a treat. No thunder, nothing loud.
+const skyEl = meadowEl.querySelector(".sky");
+let cloudTaps = [];
+let lastRainAt = 0;
+
+function cloudTapped(cloud) {
+  const now = Date.now();
+  cloudTaps = cloudTaps.filter((t) => now - t <= RAIN_TAP_WINDOW_MS);
+  cloudTaps.push(now);
+  if (!cloud || !rainDue(cloudTaps, now, lastRainAt)) return;
+  cloudTaps = [];
+  lastRainAt = now;
+  startRain(cloud);
+}
+
+function visibleFriend() {
+  if (activeScene === "feed") return dinerEl;
+  return peek.revealed ? spotEls()[peek.spot]?.querySelector(".peeker") : null;
+}
+
+function startRain(cloud) {
+  const c = cloud.getBoundingClientRect();
+  const groundY = grassEl.getBoundingClientRect().top + 30;
+  const rain = document.createElement("div");
+  rain.className = "rain";
+  rain.setAttribute("aria-hidden", "true");
+  const left = Math.max(0, c.left - 20);
+  rain.style.left = left + "px";
+  rain.style.top = c.top + c.height * 0.6 + "px";
+  rain.style.width = c.width + 40 + "px";
+  const fall = Math.max(80, groundY - (c.top + c.height * 0.6));
+  rain.style.height = fall + "px";
+  rain.style.setProperty("--fall", fall + "px");
+  for (let i = 0; i < 14; i++) {
+    const d = document.createElement("span");
+    d.className = "drop";
+    d.style.left = Math.round(4 + Math.random() * 92) + "%";
+    d.style.animationDelay = Math.round(Math.random() * 900) + "ms";
+    rain.appendChild(d);
+  }
+  meadowEl.appendChild(rain);
+  cloud.classList.add("is-raining");
+  meadowEl.classList.add("is-raining");
+  playNotes(dripNotes());
+  rainSound(RAIN_MS / 1000);
+  say(phraseLines("rain", turnLangs()));
+  showCoplay(rainPrompt(settings.lang));
+  const friend = visibleFriend();
+  if (friend && !friend.classList.contains("is-eat")) tapMove(friend);
+
+  // Flowers pop up on the grass where the rain lands, one after another.
+  rainFlowers().forEach((f, i) =>
+    setTimeout(() => {
+      const fl = document.createElement("span");
+      fl.className = "rain-flower";
+      fl.textContent = f.kind;
+      fl.setAttribute("aria-hidden", "true");
+      // Under this cloud's rain, spread across it.
+      const x = left + (c.width + 40) * f.x;
+      fl.style.left = Math.round((x / window.innerWidth) * 1000) / 10 + "%";
+      fl.style.top = Math.round(f.y * 100) + "%";
+      grassEl.appendChild(fl);
+      playNotes(popNotes(i + 2));
+      const all = grassEl.querySelectorAll(".rain-flower");
+      for (let k = 0; k < all.length - MAX_FLOWERS; k++) all[k].remove();
+    }, 1200 + i * 800)
+  );
+
+  setTimeout(() => {
+    rain.classList.add("is-stopping");
+    cloud.classList.remove("is-raining");
+    meadowEl.classList.remove("is-raining");
+    setTimeout(() => rain.remove(), 700);
+    showRainbow();
+  }, RAIN_MS);
+}
+
+function showRainbow() {
+  const r = document.createElement("span");
+  r.className = "rainbow";
+  r.setAttribute("aria-hidden", "true");
+  skyEl.appendChild(r);
+  playNotes(rainbowNotes());
+  setTimeout(() => say(phraseLines("rainbow", turnLangs())), 500);
+  const friend = visibleFriend();
+  if (friend && !friend.classList.contains("is-eat")) setState(friend, "is-happy", 1400);
+  setTimeout(() => r.classList.add("is-fading"), RAINBOW_MS - 1200);
+  setTimeout(() => r.remove(), RAINBOW_MS);
+}
+
+/** Soft rain: filtered noise that swells in and fades out, quieter than any voice. */
+function rainSound(seconds) {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const f = ctx.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.value = 1400;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.05, t + 0.8);
+  g.gain.setValueAtTime(0.05, t + seconds - 1);
+  g.gain.linearRampToValueAtTime(0, t + seconds);
+  src.connect(f);
+  f.connect(g);
+  g.connect(master);
+  src.start(t);
+}
 
 /* ---------------- bubbles ---------------- */
 

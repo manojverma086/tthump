@@ -830,6 +830,84 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   100% { transform: translate(40%, -320%) rotate(-8deg); opacity: 0; }
 }
 
+/* ---------- rain and rainbow (js/app.mjs) ---------- */
+
+/* Three taps on a cloud: it stops, turns grey, and a gentle shower falls. */
+.cloud { transition: background-color 0.6s ease; }
+.cloud.is-raining { background: rgba(160, 172, 190, 0.95); animation-play-state: paused; }
+.meadow.is-raining .sky { filter: brightness(0.92) saturate(0.85); }
+.rain {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.6s ease;
+}
+.rain.is-stopping { opacity: 0; }
+.drop {
+  position: absolute;
+  top: -20px;
+  width: 6px;
+  height: 16px;
+  border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%;
+  background: rgba(120, 190, 255, 0.85);
+  animation: drop-fall 0.9s linear infinite;
+}
+@keyframes drop-fall {
+  0%   { transform: translateY(0); opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { transform: translateY(var(--fall, 300px)); opacity: 0; }
+}
+
+/* Flowers pop up on the grass where the rain lands. */
+.rain-flower {
+  position: absolute;
+  z-index: 1;
+  font-size: clamp(26px, 7vmin, 40px);
+  font-family: var(--emoji);
+  line-height: 1;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: flower-up 0.7s cubic-bezier(.3, 1.8, .5, 1) both;
+}
+@keyframes flower-up {
+  0%   { transform: translate(-50%, 0) scale(0); opacity: 0; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+/* After the rain, a soft rainbow arches over the meadow, then fades. */
+.rainbow {
+  position: absolute;
+  left: 50%;
+  bottom: -8%;
+  width: min(86vw, 640px);
+  aspect-ratio: 2 / 1;
+  transform: translateX(-50%);
+  border-radius: 999px 999px 0 0;
+  background: radial-gradient(circle at 50% 100%,
+    transparent 0 52%,
+    rgba(186, 120, 255, 0.55) 52% 57%,
+    rgba(110, 160, 255, 0.55) 57% 62%,
+    rgba(110, 220, 170, 0.55) 62% 67%,
+    rgba(255, 230, 110, 0.6) 67% 72%,
+    rgba(255, 170, 90, 0.6) 72% 77%,
+    rgba(255, 110, 120, 0.6) 77% 82%,
+    transparent 82%);
+  pointer-events: none;
+  animation: rainbow-in 1.4s ease-out both;
+  transition: opacity 1.2s ease;
+}
+.rainbow.is-fading { opacity: 0; }
+/* With reduced motion the drops hang still instead of falling. */
+@media (prefers-reduced-motion: reduce) {
+  .drop { animation: none !important; top: 30%; opacity: 0.8; }
+}
+@keyframes rainbow-in {
+  0%   { opacity: 0; clip-path: inset(0 100% 0 0); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); }
+}
+
 @media (orientation: landscape) and (max-height: 620px) {
   .grass { inset: 50% 0 0 0; }
   .sky { inset: 0 0 45% 0; }
