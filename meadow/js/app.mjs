@@ -14,7 +14,7 @@ import {
   PHRASE_LABELS,
   SESSION_MINUTES,
   foodById
-} from "./data.mjs";
+} from "./data.mjs?v=2";
 import {
   normalizeSettings,
   turnLanguages,
@@ -44,8 +44,15 @@ import {
   foodToHint,
   nudgeDue,
   NUDGE_IDLE_MS,
-  skyTapTarget
-} from "./logic.mjs?v=6";
+  skyTapTarget,
+  coplayPrompt,
+  starterVoiceKeys,
+  recordLanguage,
+  minutesLeft,
+  pausedSession,
+  endingFor,
+  endingCaption
+} from "./logic.mjs?v=7";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 import {
@@ -63,6 +70,7 @@ import {
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
+const INTRO_KEY = "meadowDay.introSeen";
 const REST_AFTER_SUNSET_MS = 30 * 60 * 1000;
 
 const $ = (id) => document.getElementById(id);
@@ -507,6 +515,23 @@ function show(name) {
   }
 }
 
+/* ---------------- the grown-up's line in the sky ---------------- */
+
+// One short line per moment for the parent ("Ask: Where's the cow?"), so the
+// game always gives the grown-up something to say. A grown-up can turn it off.
+function setCoplay(moment, animalId, el = $("coplay")) {
+  const lines = settings.tips ? coplayPrompt(moment, animalId, settings.lang) : [];
+  el.innerHTML = "";
+  for (const l of lines) {
+    const span = document.createElement("span");
+    span.className = "coplay-line";
+    span.lang = l.lang;
+    span.textContent = l.text;
+    el.appendChild(span);
+  }
+  el.hidden = lines.length === 0;
+}
+
 function setPhase(phase) {
   document.body.classList.remove("phase-day", "phase-evening", "phase-night");
   document.body.classList.add("phase-" + phase);
@@ -563,6 +588,7 @@ function hideNextAnimal(announce) {
     peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
   peekCaption.textContent = "";
+  setCoplay("hiding", peek.animal.id);
   markActivity(); // a new round: the quiet-time clock starts again
   if (announce) say(phraseLines("who", turnLangs()));
 }
@@ -650,6 +676,7 @@ async function tapSpot(i) {
   el.classList.add("reveal");
   tapSound(a.id, "is-tap1");
   peekCaption.textContent = `${a.hi} · ${a.en}`;
+  setCoplay("found", a.id);
   tapMove(peeker, { first: true });
   const ls = turnLangs();
   const lines = [callLine(a), ...nameLines(a, ls)];
@@ -692,6 +719,7 @@ function newDiner() {
   wishEl.textContent = foodById[a.food].emoji;
   replay(wishEl, "pop-in");
   feedCaption.textContent = `${a.hi} · ${a.en}`;
+  setCoplay("hungry", a.id);
   trayEl.innerHTML = "";
   for (const f of foodChoices(a)) trayEl.appendChild(foodButton(f));
   say([callLine(a), ...phraseLines("hungry", turnLangs())], dinerEl);
@@ -857,8 +885,28 @@ let session = null;
 let pausedAt = null;
 let clock = null;
 
+/*
+ * The play clock stops while a grown-up is in settings or recording, and
+ * while the phone is locked or the app is in the background, so locking the
+ * phone for 10 minutes no longer uses up 10 minutes of play.
+ */
+const pauseReasons = new Set();
+function pauseClock(reason) {
+  if (!session) return;
+  if (pauseReasons.size === 0) pausedAt = Date.now();
+  pauseReasons.add(reason);
+}
+function resumeClock(reason) {
+  if (!pauseReasons.delete(reason) || pauseReasons.size > 0) return;
+  if (session && pausedAt) session = pausedSession(session, Date.now() - pausedAt);
+  pausedAt = null;
+}
+
 function startPlay() {
   ensureAudio();
+  markIntroSeen();
+  pauseReasons.clear();
+  pausedAt = null;
   session = createSession(settings.minutes, Date.now());
   try { localStorage.removeItem(NIGHT_KEY); } catch { /* ignore */ }
   setPhase("day");
@@ -872,7 +920,7 @@ function startPlay() {
 }
 
 function tick() {
-  if (!session || pausedAt) return;
+  if (!session || pausedAt || document.hidden) return;
   const phase = sessionPhase(session, Date.now());
   if (phase === "evening") setPhase("evening");
   if (phase === "night") endIfNight();
@@ -880,7 +928,7 @@ function tick() {
 
 /** Go to the sunset once the current little moment has finished. */
 function endIfNight() {
-  if (!session || pausedAt || sessionPhase(session, Date.now()) !== "night") return false;
+  if (!session || pausedAt || document.hidden || sessionPhase(session, Date.now()) !== "night") return false;
   if (isBusy(peek) || isBusy(feed)) return false;
   goNight(true);
   return true;
@@ -903,14 +951,18 @@ function goNight(speakIt) {
     });
     sleepers.appendChild(s);
   }
-  $("nightCaption").textContent = settings.childName
-    ? `Shubh ratri, ${settings.childName} · Good night`
-    : "Shubh ratri · Good night";
+  // "Good night" only in the evening; in the day the friends say bye bye.
+  const ending = endingFor(new Date().getHours());
+  $("nightCaption").textContent = endingCaption(ending, settings.childName, settings.lang);
+  $("night").setAttribute("aria-label", ending === "night" ? "Good night" : "See you soon");
+  setCoplay("night", null, $("nightTip"));
   show("night");
   try { localStorage.setItem(NIGHT_KEY, String(Date.now())); } catch { /* ignore */ }
   if (speakIt) {
     const ls = turnLangs();
-    say([...phraseLines("sunset", ls), ...phraseLines("goodnight", ls)]);
+    say(ending === "night"
+      ? [...phraseLines("sunset", ls), ...phraseLines("goodnight", ls)]
+      : phraseLines("byebye", ls));
   }
 }
 
@@ -985,6 +1037,7 @@ function holdGate(btn, onOpen, holdMs = GATE_HOLD_MS, onShortPress = null) {
 }
 
 holdGate($("startGate"), openParent);
+holdGate($("voiceGate"), () => openGuided());
 holdGate($("meadowGate"), openParent);
 holdGate($("nightGate"), startPlay);
 
@@ -994,15 +1047,38 @@ const parentEl = $("parent");
 
 function openParent() {
   stopAllSound();
-  if (session) pausedAt = Date.now();
+  pauseClock("panel");
   $("childName").value = settings.childName;
   document.querySelectorAll('input[name="lang"]').forEach((r) => (r.checked = r.value === settings.lang));
   $("minutes").value = String(settings.minutes);
+  $("tipsOn").checked = settings.tips;
+  // How much play is left, for the grown-up only (the clock is paused now).
+  const left = session ? minutesLeft(session, pausedAt || Date.now()) : 0;
+  $("timeLeft").hidden = !session;
+  $("timeLeft").textContent = left <= 1
+    ? "About 1 minute of play left. The clock waits while this is open."
+    : `About ${left} minutes of play left. The clock waits while this is open.`;
   renderVoicePickers();
-  renderVoiceList();
+  showPanelVoices(false);
   parentEl.hidden = false;
   $("parentDone").focus();
 }
+
+/** The grown-ups panel shows either its short settings or the family voices screen. */
+function showPanelVoices(on) {
+  $("panelMain").hidden = on;
+  $("panelVoices").hidden = !on;
+  if (on) renderVoiceList();
+  updateVoicesCount();
+}
+
+function updateVoicesCount() {
+  const n = clipKeys.size;
+  $("voicesCount").textContent = n ? `(${n} recorded)` : "(none yet)";
+}
+$("openVoices").addEventListener("click", () => showPanelVoices(true));
+$("voicesBack").addEventListener("click", () => showPanelVoices(false));
+$("startGuided").addEventListener("click", () => openGuided());
 
 function closeParent() {
   settings.childName = $("childName").value;
@@ -1013,16 +1089,22 @@ function closeParent() {
   settings.minutes = newMinutes;
   settings.voiceHi = $("voiceHi").value;
   settings.voiceEn = $("voiceEn").value;
+  settings.tips = $("tipsOn").checked;
   saveSettings();
   stopRecording();
   parentEl.hidden = true;
-  if (session && pausedAt) {
-    // The clock pauses while a grown-up is in settings.
-    session.endsAt += Date.now() - pausedAt;
-    if (minutesChanged) session = createSession(settings.minutes, Date.now());
-    pausedAt = null;
-  }
+  // The clock paused while a grown-up was in settings.
+  resumeClock("panel");
+  if (session && minutesChanged) session = createSession(settings.minutes, Date.now());
+  refreshCoplay();
   markActivity();
+}
+
+/** After a settings change, the line in the sky follows the new language or switch. */
+function refreshCoplay() {
+  if (!screens.meadow.classList.contains("is-active")) return;
+  if (activeScene === "peek" && peek.animal) setCoplay(peek.revealed ? "found" : "hiding", peek.animal.id);
+  else if (activeScene === "feed" && feed.animal) setCoplay("hungry", feed.animal.id);
 }
 
 $("parentClose").addEventListener("click", closeParent);
@@ -1171,6 +1253,7 @@ function voiceRow(r, can) {
     clipKeys.delete(r.key);
     bufferCache.delete("clip:" + r.key);
     renderVoiceList();
+    updateVoicesCount();
   });
   return row;
 }
@@ -1195,7 +1278,8 @@ async function startRecording(key) {
     warn.hidden = false;
   } finally {
     recording = null;
-    if (!parentEl.hidden) {
+    updateVoicesCount();
+    if (!parentEl.hidden && !$("panelVoices").hidden) {
       const openTitles = Array.from(document.querySelectorAll(".voice-group[open] summary")).map((s) => s.textContent.split(" (")[0]);
       renderVoiceList();
       document.querySelectorAll(".voice-group").forEach((d) => {
@@ -1211,7 +1295,7 @@ function stopRecording() {
 
 $("childName").addEventListener("input", () => {
   // Keep the phrase labels showing the name as it's typed.
-  if (!parentEl.hidden) {
+  if (!parentEl.hidden && !$("panelVoices").hidden) {
     const open = Array.from(document.querySelectorAll(".voice-group")).map((d) => d.open);
     renderVoiceList();
     document.querySelectorAll(".voice-group").forEach((d, i) => (d.open = open[i]));
@@ -1282,7 +1366,7 @@ function markActivity() {
 document.addEventListener("pointerdown", markActivity, true);
 
 function nudge() {
-  if (!session || pausedAt || document.hidden || !parentEl.hidden) return;
+  if (!session || pausedAt || document.hidden || !parentEl.hidden || !guidedEl.hidden) return;
   if (!screens.meadow.classList.contains("is-active")) return;
   if (!nudgeDue(lastActivityAt, Date.now(), nudges)) return;
   if (activeScene === "peek") {
@@ -1337,7 +1421,7 @@ $("playGo").addEventListener("click", onPlay);
 // start screen starts play. Only the grown-ups button (hold to open) and the
 // friends (who say hello first) are left out.
 $("start").addEventListener("pointerdown", (e) => {
-  if (e.target.closest(".gate-btn, .start-friend, #playBtn, #playGo")) return;
+  if (e.target.closest(".gate-btn, .start-friend, #playBtn, #playGo, .intro-card, .start-more")) return;
   onPlay(e);
 });
 
@@ -1390,12 +1474,210 @@ holdGate($("muteBtn"), () => {
 }, MUTE_HOLD_MS, showMuteHint);
 
 // Pause sound when the app goes to the background.
+// The play clock waits too: a locked phone doesn't use up play time.
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopAllSound();
-  else markActivity();
+  if (document.hidden) {
+    stopAllSound();
+    pauseClock("hidden");
+  } else {
+    resumeClock("hidden");
+    markActivity();
+  }
 });
 
 clips.listClipKeys().then((keys) => (clipKeys = new Set(keys))).catch(() => {});
+
+/* ---------------- first visit: play together, and the language ---------------- */
+
+function introSeen() {
+  try { return localStorage.getItem(INTRO_KEY) === "1"; } catch { return true; }
+}
+function markIntroSeen() {
+  try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* private mode */ }
+  $("intro").hidden = true;
+}
+function markLangButtons() {
+  document.querySelectorAll(".lang-btn").forEach((b) => {
+    const on = b.dataset.lang === settings.lang;
+    b.classList.toggle("is-on", on);
+    b.setAttribute("aria-checked", String(on));
+  });
+}
+if (!introSeen()) {
+  $("intro").hidden = false;
+  markLangButtons();
+}
+document.querySelectorAll(".lang-btn").forEach((b) => {
+  b.addEventListener("click", () => {
+    settings.lang = b.dataset.lang;
+    saveSettings();
+    markLangButtons();
+  });
+});
+
+/* ---------------- record your voice: six lines, about two minutes ---------------- */
+
+const guidedEl = $("guided");
+const guided = { lang: "hi", index: 0, handle: null, recording: false };
+
+function starterRows(lang) {
+  const icon = (key) => {
+    const id = key.split(":")[1];
+    return ANIMALS.find((a) => a.id === id)?.emoji || "💬";
+  };
+  return starterVoiceKeys(lang).map((key) => {
+    const [kind, id, l] = key.split(":");
+    const text = kind === "phrase" ? phraseText(id, l, settings.childName) : ANIMALS.find((a) => a.id === id)[l];
+    return { key, text, icon: icon(key) };
+  });
+}
+
+function openGuided() {
+  stopAllSound();
+  pauseClock("guided");
+  guided.lang = recordLanguage(settings.lang);
+  document.querySelectorAll('input[name="guidedLang"]').forEach((r) => (r.checked = r.value === guided.lang));
+  const rows = starterRows(guided.lang);
+  // Start at the first line nobody has recorded yet.
+  const first = rows.findIndex((r) => !clipKeys.has(r.key));
+  guided.index = first < 0 ? rows.length : first;
+  $("guidedWarn").hidden = clips.recordingSupported();
+  $("guidedWarn").textContent = "This browser can't record. Try Chrome on Android or Safari on iPhone.";
+  renderGuided();
+  guidedEl.hidden = false;
+  $("guidedDoneBtn").focus();
+}
+
+function renderGuided() {
+  const rows = starterRows(guided.lang);
+  const done = guided.index >= rows.length;
+  $("guidedRun").hidden = done;
+  $("guidedDone").hidden = !done;
+  if (done) return;
+  const r = rows[guided.index];
+  $("guidedStep").textContent = `${guided.index + 1} of ${rows.length}`;
+  $("guidedIcon").textContent = r.icon;
+  $("guidedLine").textContent = `"${r.text}"`;
+  $("guidedLine").lang = guided.lang;
+  const has = clipKeys.has(r.key);
+  const rec = $("guidedRec");
+  rec.textContent = guided.recording ? "■ Stop" : has ? "● Record again" : "● Record";
+  rec.classList.toggle("is-recording", guided.recording);
+  rec.disabled = !clips.recordingSupported();
+  $("guidedHear").hidden = !has || guided.recording;
+  $("guidedSkip").disabled = guided.recording;
+}
+
+async function guidedRecord() {
+  if (guided.recording) {
+    guided.handle?.stop();
+    return;
+  }
+  const rows = starterRows(guided.lang);
+  const r = rows[guided.index];
+  if (!r) return;
+  ensureAudio();
+  stopAllSound();
+  try {
+    guided.handle = await clips.recordClip();
+    guided.recording = true;
+    renderGuided();
+    const blob = await guided.handle.done;
+    if (blob && blob.size > 0) {
+      await clips.saveClip(r.key, blob);
+      clipKeys.add(r.key);
+      bufferCache.delete("clip:" + r.key);
+      guided.index++; // the next line comes by itself
+    }
+  } catch (err) {
+    console.warn("Recording failed:", err);
+    $("guidedWarn").textContent = "The microphone isn't available. Allow microphone access for this site and try again.";
+    $("guidedWarn").hidden = false;
+  } finally {
+    guided.recording = false;
+    guided.handle = null;
+    updateVoicesCount();
+    if (!guidedEl.hidden) renderGuided();
+  }
+}
+
+async function hearClip(key) {
+  ensureAudio();
+  stopAllSound();
+  try { await playBuffer(await bufferFromClip(key), 6); } catch { /* nothing recorded */ }
+}
+
+$("guidedRec").addEventListener("click", guidedRecord);
+$("guidedHear").addEventListener("click", () => {
+  const r = starterRows(guided.lang)[guided.index];
+  if (r) hearClip(r.key);
+});
+$("guidedSkip").addEventListener("click", () => {
+  guided.index++;
+  renderGuided();
+});
+$("guidedPlayAll").addEventListener("click", async () => {
+  const token = ++playToken;
+  for (const r of starterRows(guided.lang)) {
+    if (token !== playToken || guidedEl.hidden) return;
+    if (!clipKeys.has(r.key)) continue;
+    ensureAudio();
+    try { await playBuffer(await bufferFromClip(r.key), 6); } catch { /* skip */ }
+  }
+});
+$("guidedAgain").addEventListener("click", () => {
+  guided.index = 0;
+  renderGuided();
+});
+document.querySelectorAll('input[name="guidedLang"]').forEach((r) =>
+  r.addEventListener("change", () => {
+    if (guided.recording) return;
+    guided.lang = r.value;
+    const first = starterRows(guided.lang).findIndex((x) => !clipKeys.has(x.key));
+    guided.index = first < 0 ? starterRows(guided.lang).length : first;
+    renderGuided();
+  })
+);
+
+function closeGuided() {
+  guided.handle?.stop();
+  stopAllSound();
+  guidedEl.hidden = true;
+  resumeClock("guided");
+  if (!parentEl.hidden && !$("panelVoices").hidden) renderVoiceList();
+  markActivity();
+}
+$("guidedClose").addEventListener("click", closeGuided);
+$("guidedDoneBtn").addEventListener("click", closeGuided);
+guidedEl.addEventListener("keydown", (e) => { if (e.key === "Escape") closeGuided(); });
+// "More lines": the full list of 72 lines in the grown-ups panel.
+$("guidedMore").addEventListener("click", () => {
+  closeGuided();
+  if (parentEl.hidden) openParent();
+  showPanelVoices(true);
+});
+
+/* ---------------- add to home screen (Android) ---------------- */
+
+// Chrome on Android offers its own install prompt; it waits behind the
+// grown-ups hold, in the panel, never on the child's screens.
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  $("installBtn").hidden = false;
+});
+$("installBtn").addEventListener("click", async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  try { await installPrompt.userChoice; } catch { /* dismissed */ }
+  installPrompt = null;
+  $("installBtn").hidden = true;
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  $("installBtn").hidden = true;
+});
 
 // Opened again soon after a sunset? Stay on the sleeping meadow.
 try {

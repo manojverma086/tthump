@@ -139,13 +139,13 @@ describe("meadow content", () => {
 
 describe("settings", () => {
   it("defaults to both languages and 10 minutes", () => {
-    assert.deepEqual(normalizeSettings(null), { childName: "", lang: "both", minutes: 10, voiceHi: "", voiceEn: "" });
+    assert.deepEqual(normalizeSettings(null), { childName: "", lang: "both", minutes: 10, voiceHi: "", voiceEn: "", tips: true });
   });
 
   it("rejects unknown values and trims the name", () => {
     assert.deepEqual(
-      normalizeSettings({ childName: "  Kashvi <b> ", lang: "fr", minutes: 999 }),
-      { childName: "Kashvi b", lang: "both", minutes: 10, voiceHi: "", voiceEn: "" }
+      normalizeSettings({ childName: "  Munna <b> ", lang: "fr", minutes: 999 }),
+      { childName: "Munna b", lang: "both", minutes: 10, voiceHi: "", voiceEn: "", tips: true }
     );
   });
 
@@ -154,12 +154,13 @@ describe("settings", () => {
   });
 
   it("keeps valid choices", () => {
-    assert.deepEqual(normalizeSettings({ childName: "Kashvi", lang: "hi", minutes: "20" }), {
-      childName: "Kashvi",
+    assert.deepEqual(normalizeSettings({ childName: "Munna", lang: "hi", minutes: "20" }), {
+      childName: "Munna",
       lang: "hi",
       minutes: 20,
       voiceHi: "",
-      voiceEn: ""
+      voiceEn: "",
+      tips: true
     });
   });
 
@@ -495,9 +496,9 @@ describe("languages and names", () => {
   });
 
   it("puts the child's name into spoken phrases, or drops it", () => {
-    assert.equal(speechText("phrase", "praise", "hi", "Kashvi"), "शाबाश Kashvi!");
+    assert.equal(speechText("phrase", "praise", "hi", "Munna"), "शाबाश Munna!");
     assert.equal(speechText("phrase", "praise", "hi", ""), "शाबाश!");
-    assert.equal(speechText("phrase", "goodnight", "en", "Kashvi"), "Good night Kashvi!");
+    assert.equal(speechText("phrase", "goodnight", "en", "Munna"), "Good night Munna!");
     assert.equal(speechText("phrase", "nope", "en", ""), "");
   });
 
@@ -518,13 +519,13 @@ describe("languages and names", () => {
   });
 
   it("fills the child's name or drops it neatly", () => {
-    assert.equal(fillName("Shabaash {name}!", "Kashvi"), "Shabaash Kashvi!");
+    assert.equal(fillName("Shabaash {name}!", "Munna"), "Shabaash Munna!");
     assert.equal(fillName("Shabaash {name}!", ""), "Shabaash!");
     assert.equal(fillName("Good night {name}!", "   "), "Good night!");
   });
 
   it("builds phrase text per language", () => {
-    assert.equal(phraseText("praise", "hi", "Kashvi"), "Shabaash Kashvi!");
+    assert.equal(phraseText("praise", "hi", "Munna"), "Shabaash Munna!");
     assert.equal(phraseText("praise", "en", ""), "Well done!");
     assert.equal(phraseText("nope", "en", ""), "");
   });

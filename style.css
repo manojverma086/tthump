@@ -1,7 +1,7 @@
 /* =========================================================
    Tap & Roar — a meadow-stage sound board for toddlers
    Palette: sky blue / grass green / sun yellow / berry pink
-   Type: Baloo 2 (rounded, chunky, friendly — one family, every role)
+   Type: the phone's own rounded font (no outside font downloads)
    ========================================================= */
 
 :root {
@@ -26,7 +26,8 @@
   --key-5: #ffd34d;
   --key-6: #b087f5;
 
-  font-family: "Baloo 2", system-ui, sans-serif;
+  /* The phone's own rounded font: no font is fetched from another site. */
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -160,24 +161,19 @@ button { font-family: inherit; border: none; cursor: pointer; }
   line-height: 1.35;
 }
 
-/* Small grown-ups link pinned to the bottom edge, out of the toddler tap zone
-   and out of the splash's centred column. */
+/* The parents' page, as a button a grown-up can spot at once. */
 .splash-about {
-  position: absolute;
-  left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   z-index: 1;
-  font-size: 13px;
-  font-weight: 600;
+  margin-top: clamp(4px, 1.2vh, 12px);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 2px solid rgba(61, 46, 92, 0.18);
+  font-size: 15px;
+  font-weight: 800;
   color: var(--ink);
-  opacity: 0.7;
+  text-decoration: none;
   white-space: nowrap;
-}
-
-/* Very short screens: the centred column reaches the bottom edge. */
-@media (max-height: 640px) {
-  .splash-about { display: none; }
 }
 
 .splash-tile {
@@ -402,6 +398,32 @@ button { font-family: inherit; border: none; cursor: pointer; }
 .parent-pill:focus-visible { opacity: 1; }
 
 .parent-pill:active { transform: scale(0.92); }
+a.parent-pill { text-decoration: none; color: inherit; }
+
+/* The feedback button fills a ring while a grown-up holds it. */
+.hold-pill { position: relative; touch-action: none; }
+.hold-pill::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 3px solid var(--berry, #ff5f8f);
+  clip-path: inset(0 100% 0 0);
+  pointer-events: none;
+}
+.hold-pill.holding::after { animation: holdFill 3s linear forwards; }
+@keyframes holdFill { to { clip-path: inset(0 0 0 0); } }
+.pill-hint {
+  align-self: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.feedback-note { margin: 8px 0 0; font-size: 12px; line-height: 1.35; opacity: 0.75; }
 
 .parent-pill--rhymes {
   font-size: 16px;

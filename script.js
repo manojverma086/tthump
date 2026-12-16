@@ -339,7 +339,42 @@
     feedbackModal.setAttribute("hidden", "");
   }
 
-  feedbackBtn.addEventListener("click", openFeedbackModal);
+  // Grown-ups only: the feedback form (with its email box) opens after a
+  // 3-second press and hold. A quick tap only shows a small hint.
+  const FEEDBACK_HOLD_MS = 3000;
+  const feedbackHint = document.getElementById("feedbackHint");
+  let feedbackHold = 0;
+  let feedbackHintTimer = 0;
+  function beginFeedbackHold(e) {
+    e.preventDefault();
+    if (feedbackHold) return;
+    feedbackBtn.classList.add("holding");
+    feedbackHold = setTimeout(() => {
+      feedbackHold = 0;
+      feedbackBtn.classList.remove("holding");
+      openFeedbackModal();
+    }, FEEDBACK_HOLD_MS);
+  }
+  function endFeedbackHold(showHint) {
+    if (!feedbackHold) return;
+    clearTimeout(feedbackHold);
+    feedbackHold = 0;
+    feedbackBtn.classList.remove("holding");
+    if (showHint && feedbackHint) {
+      feedbackHint.hidden = false;
+      clearTimeout(feedbackHintTimer);
+      feedbackHintTimer = setTimeout(() => (feedbackHint.hidden = true), 1800);
+    }
+  }
+  feedbackBtn.addEventListener("pointerdown", beginFeedbackHold);
+  feedbackBtn.addEventListener("pointerup", () => endFeedbackHold(true));
+  feedbackBtn.addEventListener("pointerleave", () => endFeedbackHold(false));
+  feedbackBtn.addEventListener("pointercancel", () => endFeedbackHold(false));
+  feedbackBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+  feedbackBtn.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && !e.repeat) beginFeedbackHold(e);
+  });
+  feedbackBtn.addEventListener("keyup", () => endFeedbackHold(true));
 
   feedbackClose.addEventListener("click", closeFeedbackModal);
 

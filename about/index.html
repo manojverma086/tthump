@@ -39,7 +39,9 @@
 }
 </script>
 <!-- Plain page for parents, search engines and AI assistants.
-     No scripts, fonts or other third-party requests. -->
+     No scripts, fonts or other third-party requests; the policy below makes
+     the browser refuse them. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <style>
   :root { --ink: #3a2a5c; --sky: #e8f6ff; --green: #5ca650; --card: #fff; }
   * { box-sizing: border-box; }
@@ -111,9 +113,10 @@
   <h2>Safe for toddlers, and private</h2>
   <ul>
     <li>No ads, no in-app purchases, no sign-up.</li>
-    <li>No analytics or trackers. Meadow Day loads nothing from other companies.</li>
+    <li>No analytics or trackers. The site loads nothing from other companies: no outside fonts, and no lookup of where you are.</li>
     <li>The child's name and family recordings are saved only on your phone.</li>
-    <li>In Meadow Day, grown-up settings open only after holding a button for 3 seconds, so little fingers stay in the game.</li>
+    <li>Grown-up settings, family voice recording and the feedback form open only after holding a button for 3 seconds, so little fingers stay in the game.</li>
+    <li>Recordings live in this browser's storage. Clearing the browser's data deletes them, so record on the phone your child plays on.</li>
     <li>Meadow Day works offline once it has loaded, and you can add it to your home screen like an app.</li>
   </ul>
 
@@ -140,7 +143,7 @@
   </section>
 
   <footer>
-    <p>Tap &amp; Roar is made in India. All animal drawings are original. Found a problem or have an idea? Use the 💬 button in the game.</p>
+    <p>Tap &amp; Roar is made in India. All animal drawings are original. Found a problem or have an idea? On the A to Z animal sounds page, hold the 💬 button for 3 seconds to open the feedback form. Your message goes by email through Formspree, an outside service.</p>
   </footer>
 </main>
 </body>

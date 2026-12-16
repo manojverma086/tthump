@@ -117,7 +117,76 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   0%, 100% { transform: translate(0, 0); }
   50% { transform: translate(-6px, -10px); }
 }
-.start-links { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); }
+.start-links {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+/* For grown-ups: what the game promises, and the way to the other games. */
+.start-trust {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+.start-more { color: var(--ink); font-weight: 800; padding: 6px 4px; }
+
+/* First visit only: how to play together, and the language (for the grown-up). */
+.intro-card {
+  width: min(92vw, 420px);
+  margin: 4px 0 0;
+  padding: 10px 14px 12px;
+  border-radius: 18px;
+  background: rgba(255, 250, 240, 0.9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  font-size: 14px;
+  line-height: 1.35;
+  z-index: 2;
+}
+.intro-title { margin: 0 0 4px; font-weight: 800; font-size: 15px; }
+.intro-steps { margin: 0 0 8px; padding-left: 20px; }
+.lang-pick { display: flex; gap: 6px; justify-content: center; }
+.lang-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid rgba(61, 46, 92, 0.2);
+  font-size: 16px;
+  font-weight: 800;
+}
+.lang-btn.is-on { background: var(--sun); border-color: var(--sun-edge); }
+
+/* The grown-up's line in the empty sky: small, calm, never in the way of a tap. */
+.coplay {
+  position: absolute;
+  top: calc(max(10px, env(safe-area-inset-top)) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(88vw, 460px);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: rgba(255, 250, 240, 0.82);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+  z-index: 4;
+}
+.coplay-line { display: block; }
+.coplay-line + .coplay-line { font-size: 13px; opacity: 0.8; }
+.coplay--night { position: static; transform: none; margin-top: 10px; background: rgba(255, 255, 255, 0.15); color: var(--cream); }
 
 /* ---------------- clouds ---------------- */
 
@@ -562,6 +631,47 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   border-top: 1px solid rgba(61, 46, 92, 0.15);
 }
 .foot-link { color: var(--ink); font-weight: 700; }
+.link-btn { background: none; padding: 8px 0; font-size: 16px; text-decoration: underline; }
+.parent-time { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: #fff3c4; font-weight: 700; font-size: 15px; }
+.parent-warn-soft { margin: 8px 0; font-size: 14px; line-height: 1.4; font-weight: 700; }
+.field.check { display: flex; align-items: center; gap: 10px; }
+.field.check input { width: 24px; height: 24px; flex: none; }
+.field.check span { margin: 0; font-weight: 700; }
+.big-btn {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin: 14px 0;
+  padding: 8px 14px;
+  border-radius: 16px;
+  background: #fff;
+  border: 2px solid rgba(61, 46, 92, 0.25);
+  font-size: 17px;
+  font-weight: 800;
+  text-align: left;
+}
+.big-btn-note { font-weight: 600; font-size: 14px; opacity: 0.75; }
+.narrator summary { font-weight: 800; font-size: 16px; cursor: pointer; padding: 6px 0; }
+.back-btn { margin: 4px 0 6px; }
+.voices h3 { margin: 6px 0; font-size: 20px; }
+.more-lines { margin: 18px 0 4px; font-size: 16px; }
+.guided-run, .guided-done { text-align: center; margin: 12px 0; }
+.guided-step { margin: 0; font-weight: 700; opacity: 0.7; }
+.guided-icon { margin: 6px 0 0; font-size: 56px; font-family: var(--emoji); line-height: 1.1; }
+.guided-line { margin: 6px 0 12px; font-size: 24px; font-weight: 800; line-height: 1.25; }
+.guided-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.guided-rec {
+  min-height: 56px;
+  padding: 0 26px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid var(--berry);
+  color: var(--berry-dark);
+  font-size: 19px;
+  font-weight: 800;
+}
+.guided-rec.is-recording { background: var(--berry); color: #fff; animation: breathe 1s ease-in-out infinite; }
+.guided-rec:disabled { opacity: 0.35; }
 .done-btn {
   height: 46px;
   padding: 0 26px;
@@ -653,6 +763,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   }
   .scene-btn { width: 68px; height: 68px; font-size: 36px; }
   .caption { margin-top: 2px; }
+  .coplay { top: max(8px, env(safe-area-inset-top)); max-width: 46vw; }
+  .start-trust { display: none; }
+  .intro-card { position: absolute; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); width: min(34vw, 260px); margin: 0; padding: 8px 10px; font-size: 12px; }
+  .intro-title { font-size: 13px; }
+  .intro-steps { padding-left: 16px; margin-bottom: 6px; }
+  .lang-pick { gap: 4px; }
+  .lang-btn { padding: 4px 6px; font-size: 12px; min-height: 32px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

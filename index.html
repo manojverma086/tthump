@@ -48,12 +48,15 @@
   ]
 }
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<!-- No analytics, trackers or outside fonts: a child's play should not be
+     tracked, and the page uses the phone's own rounded font. The policy below
+     makes the browser refuse requests to other sites. The one exception is the
+     grown-ups' feedback form, which sends a message a parent chooses to send
+     through Formspree. (127.0.0.1 is only the optional voice helpers on a
+     developer's own computer.) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://formspree.io http://127.0.0.1:8787 http://127.0.0.1:8788; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io">
 <!-- Bump ASSET_VERSION after CSS/JS changes (Cloudflare caches static files). -->
-<link rel="stylesheet" href="style.css?v=11">
-<!-- No analytics or trackers: a child's play should not be tracked. -->
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -75,7 +78,7 @@
       <span class="meadow-hero-line meadow-hero-line--hi" lang="hi">हिंदी और अंग्रेज़ी में, आपके परिवार की आवाज़ में।</span>
       <span class="meadow-hero-play">▶ Play Meadow Day</span>
     </a>
-    <p class="home-promise">No ads, no sign-up, works offline. Family recordings stay on your phone.</p>
+    <p class="home-promise">For ages 2 to 3, played together with a grown-up.<br>No ads, no sign-up. Meadow Day works offline. Family recordings stay on your phone.</p>
     <div class="home-more" role="group" aria-label="More to play">
       <button id="startBtn" class="splash-tile home-tile" type="button" aria-label="A to Z animal sounds">
         <span class="splash-tile-art" aria-hidden="true">☀️</span>
@@ -88,11 +91,11 @@
         <span class="splash-tile-art" aria-hidden="true">🎵</span>
         <span class="splash-tile-body">
           <span class="stories-launch-text">Rhymes &amp; songs</span>
-          <span id="splashRhymesHint" class="splash-tile-hint">Full-screen show — tap to pick a rhyme</span>
+          <span id="splashRhymesHint" class="splash-tile-hint">Pick a rhyme, then it plays full screen</span>
         </span>
       </button>
     </div>
-    <a class="splash-about" href="about/">For parents: about Tap &amp; Roar</a>
+    <a class="splash-about" href="about/">For parents: how it works</a>
   </div>
 
   <!-- ===================== MAIN MEADOW STAGE ===================== -->
@@ -102,8 +105,12 @@
 
     <!-- Parent controls — top edge, away from toddler tap zone -->
     <nav class="parent-bar" aria-label="Parent controls">
+      <a id="homeBtn" class="parent-pill" href="./" aria-label="Home">🏠</a>
       <button id="storiesBarBtn" class="parent-pill parent-pill--rhymes" type="button" aria-haspopup="dialog" aria-controls="storiesModal" aria-label="Rhymes &amp; songs">🎵</button>
-      <button id="feedbackBtn" class="parent-pill" aria-label="Send feedback" aria-haspopup="dialog" aria-controls="feedbackModal">💬</button>
+      <!-- Feedback is for grown-ups: it opens only after a 3-second hold, so a
+           child's tap can't reach a form with an email box. -->
+      <button id="feedbackBtn" class="parent-pill hold-pill" type="button" aria-label="Grown-ups: press and hold for 3 seconds to send feedback" aria-haspopup="dialog" aria-controls="feedbackModal">💬</button>
+      <span id="feedbackHint" class="pill-hint" role="status" hidden>Grown-ups: hold 3 sec</span>
       <button id="muteBtn" class="parent-pill" aria-label="Mute sounds" aria-pressed="false">🔊</button>
     </nav>
 
@@ -164,9 +171,9 @@
   </main>
 
   <!-- ===================== FEEDBACK MODAL =====================
-       Submits to Formspree — sign up free at https://formspree.io,
-       create a form, and paste your own endpoint ID below in place
-       of YOUR_FORM_ID. Submissions land straight in your inbox. -->
+       Grown-ups only (behind a hold). Submits to Formspree, which emails
+       the message to the site's owner. The form says so, and nothing is
+       sent unless a grown-up presses Send. -->
   <div id="feedbackModal" class="feedback-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
     <div class="feedback-card">
       <button id="feedbackClose" class="feedback-close" aria-label="Close feedback form">✕</button>
@@ -185,6 +192,7 @@
         <textarea name="message" id="feedbackMessage" placeholder="Tell us what your little one loved, or what to add..." rows="3" required></textarea>
         <input type="email" name="email" placeholder="Your email (optional)">
         <button type="submit" class="feedback-submit">Send feedback</button>
+        <p class="feedback-note">Your message goes by email through Formspree, an outside service. Leave the email box empty if you don't need a reply.</p>
       </form>
       <p id="feedbackThanks" class="feedback-thanks" hidden>Thanks so much! 🌻</p>
     </div>
@@ -310,12 +318,12 @@
   <script src="js/voice-api-client.js?v=9"></script>
   <script src="js/voice-clone-audio.js?v=9"></script>
   <script src="js/mic.js?v=9"></script>
-  <script src="js/locale.js?v=9"></script>
+  <script src="js/locale.js?v=10"></script>
   <script src="js/voices.js?v=9"></script>
   <script src="js/custom-stories.js?v=9"></script>
   <script src="js/story-audio.js?v=9"></script>
   <script src="js/sarvam-tts.js?v=9"></script>
   <script src="js/stories.js?v=9"></script>
-  <script src="script.js?v=10"></script>
+  <script src="script.js?v=11"></script>
 </body>
 </html>
