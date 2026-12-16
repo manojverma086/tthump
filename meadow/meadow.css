@@ -34,6 +34,8 @@ html, body {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: manipulation;
+  /* No pull-to-refresh or bounce: a downward swipe must not reload the game. */
+  overscroll-behavior: none;
 }
 
 button { font-family: inherit; border: none; cursor: pointer; color: inherit; }
@@ -46,6 +48,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   position: fixed;
   inset: 0;
   height: 100dvh;
+  /* Play screens: no pinch zoom, double-tap zoom or scrolling from small
+     fingers. Taps still work; the grown-ups panel scrolls as usual. */
+  touch-action: none;
 }
 
 /* ---------------- start ---------------- */
@@ -283,6 +288,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   transition: transform 0.7s ease-in, opacity 0.5s ease-in 0.2s;
 }
 
+/* A tap on the open sky leaves a little twinkle. */
+.sparkle {
+  position: absolute;
+  z-index: 4;
+  font-size: 34px;
+  font-family: var(--emoji);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: sparkle 0.9s ease-out forwards;
+}
+
 .flutter {
   position: absolute;
   left: 50%;
@@ -362,6 +378,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   z-index: 3;
 }
 .food.lifted { box-shadow: 0 14px 20px rgba(0, 0, 0, 0.2); z-index: 6; }
+/* Help after a wrong pick: the wanted food wiggles and keeps a warm glow.
+   rotate and scale (not transform) so a drag still moves it. */
+.food.hint {
+  animation: foodHint 0.7s ease 2;
+  box-shadow: 0 0 0 6px var(--sun), 0 0 24px 8px rgba(255, 211, 77, 0.7), 0 6px 0 rgba(0, 0, 0, 0.14);
+}
 
 /* ---------------- night ---------------- */
 
@@ -397,6 +419,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   top: -12px;
   font-size: 22px;
   filter: none;
+}
+/* A tapped sleeper breathes a little deeper and a 💤 floats up. It stays asleep. */
+.sleeper { cursor: pointer; }
+.sleeper.snore { animation: snooze 0.8s ease-in-out 2; }
+.zzz {
+  position: absolute;
+  left: 60%;
+  top: -10px;
+  font-size: 26px;
+  font-family: var(--emoji);
+  pointer-events: none;
+  animation: zzz 1.6s ease-out forwards;
 }
 .night-caption { margin: 0; font-size: clamp(22px, 6vmin, 32px); font-weight: 800; }
 
@@ -575,6 +609,51 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   75% { transform: translateY(-18px) rotate(6deg); }
 }
 @keyframes snooze { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px) scale(0.98); } }
+
+@keyframes foodHint {
+  0%, 100% { rotate: 0deg; scale: 1; }
+  25% { rotate: -10deg; scale: 1.12; }
+  50% { rotate: 8deg; scale: 1.12; }
+  75% { rotate: -5deg; scale: 1.06; }
+}
+@keyframes sparkle {
+  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(-50%, -110%) scale(1.2) rotate(20deg); opacity: 0; }
+}
+@keyframes zzz {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(18px, -46px) scale(1.1); opacity: 0; }
+}
+
+/* ---------------- phone turned sideways ---------------- */
+/* Low and wide: all five hiding places sit in one row on the grass, and
+   the two game buttons move to the right edge to leave room. */
+@media (orientation: landscape) and (max-height: 620px) {
+  .grass { inset: 50% 0 0 0; }
+  .sky { inset: 0 0 45% 0; }
+  .scene { padding-bottom: calc(18px + env(safe-area-inset-bottom)); padding-right: 96px; }
+  .spots {
+    flex-wrap: nowrap;
+    width: 100%;
+    max-width: 900px;
+    gap: clamp(4px, 2vw, 20px);
+  }
+  .spot { width: clamp(80px, 15vw, 140px); height: clamp(80px, 15vw, 140px); }
+  .cover { font-size: clamp(66px, 13vw, 120px); }
+  .peeker { width: clamp(76px, 14vw, 132px); height: clamp(76px, 14vw, 132px); }
+  .scene-switch {
+    left: auto;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: 50%;
+    transform: translateY(50%);
+    flex-direction: column;
+    gap: 14px;
+  }
+  .scene-btn { width: 68px; height: 68px; font-size: 36px; }
+  .caption { margin-top: 2px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

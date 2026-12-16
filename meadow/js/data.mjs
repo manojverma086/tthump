@@ -10,7 +10,8 @@ export const LANGUAGE_MODES = ["hi", "en", "both"];
 
 /** Play-time choices in minutes. The timer is always on. */
 export const SESSION_MINUTES = [5, 10, 15, 20, 30];
-export const DEFAULT_MINUTES = 15;
+/** 10 minutes: most 2-year-olds stay with one game for 5 to 10, so the sunset comes before they tire. */
+export const DEFAULT_MINUTES = 10;
 
 /** Each animal's favourite food, for Feed the Friends. */
 export const FOODS = [

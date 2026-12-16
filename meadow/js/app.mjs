@@ -40,11 +40,26 @@ import {
   MUTE_HOLD_MS,
   TURN_MAX_MS,
   friendLeavesAt,
-  FRIEND_DUCK_MS
-} from "./logic.mjs?v=5";
+  FRIEND_DUCK_MS,
+  foodToHint,
+  nudgeDue,
+  NUDGE_IDLE_MS,
+  skyTapTarget
+} from "./logic.mjs?v=6";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
-import { tapNotes, giggleNotes, callNotes, callLength, clipLevelGain, CLIP_MOODS, CALL_LEVEL } from "./sounds.mjs?v=3";
+import {
+  tapNotes,
+  giggleNotes,
+  callNotes,
+  callLength,
+  clipLevelGain,
+  CLIP_MOODS,
+  CALL_LEVEL,
+  sunNotes,
+  twinkleNotes,
+  snoreNotes
+} from "./sounds.mjs?v=4";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -291,16 +306,16 @@ function sfx(kind) {
     o.stop(t + 0.2);
     return;
   }
-  // Noise-based: rustle (soft, long) or munch (three short bites)
-  const len = kind === "munch" ? 0.5 : 0.35;
+  // Noise-based: rustle (soft, long), munch (three short bites) or puff (a cloud's soft "fff")
+  const len = kind === "munch" ? 0.5 : kind === "puff" ? 0.4 : 0.35;
   const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * len), ctx.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const f = ctx.createBiquadFilter();
-  f.type = kind === "munch" ? "lowpass" : "bandpass";
-  f.frequency.value = kind === "munch" ? 900 : 2500;
+  f.type = kind === "rustle" ? "bandpass" : "lowpass";
+  f.frequency.value = kind === "munch" ? 900 : kind === "puff" ? 700 : 2500;
   src.connect(f);
   f.connect(g);
   g.gain.setValueAtTime(0, t);
@@ -309,6 +324,9 @@ function sfx(kind) {
       g.gain.linearRampToValueAtTime(0.35, t + d + 0.02);
       g.gain.linearRampToValueAtTime(0, t + d + 0.1);
     });
+  } else if (kind === "puff") {
+    g.gain.linearRampToValueAtTime(0.14, t + 0.06);
+    g.gain.linearRampToValueAtTime(0, t + len);
   } else {
     g.gain.linearRampToValueAtTime(0.12, t + 0.05);
     g.gain.linearRampToValueAtTime(0, t + len);
@@ -545,6 +563,7 @@ function hideNextAnimal(announce) {
     peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
   peekCaption.textContent = "";
+  markActivity(); // a new round: the quiet-time clock starts again
   if (announce) say(phraseLines("who", turnLangs()));
 }
 
@@ -591,7 +610,7 @@ function friendLeaves() {
     peek.leaveTimer = 0;
     if (!screens.meadow.classList.contains("is-active") || activeScene !== "peek") return;
     if (endIfNight()) return;
-    hideNextAnimal(peek.finds % 2 === 0);
+    hideNextAnimal(true); // "Who is hiding?" starts every round
   }, FRIEND_DUCK_MS);
 }
 
@@ -656,12 +675,14 @@ const dinerEl = $("diner");
 const wishEl = $("wish");
 const trayEl = $("tray");
 const feedCaption = $("feedCaption");
-const feed = { animal: null, recent: [], busySince: null, fed: 0 };
+const feed = { animal: null, recent: [], busySince: null, fed: 0, wrong: 0 };
 
 function newDiner() {
   feed.animal = pickAnimal(feed.recent);
   feed.recent.push(feed.animal.id);
   feed.busySince = null;
+  feed.wrong = 0;
+  markActivity();
   const a = feed.animal;
   dinerEl.innerHTML = characterSVG(a.id);
   dinerEl.setAttribute("aria-label", `${a.en}, hungry`);
@@ -796,7 +817,19 @@ async function offer(f, btn) {
     replay(wishEl, "pop-in");
     springBack(btn);
     say([callLine(a, "notThis"), ...foodLines(foodById[a.food], turnLangs())]);
+    // Then the food it wants gives a little wiggle and a glow, the same
+    // help peekaboo gives after empty spots.
+    feed.wrong++;
+    setTimeout(() => hintFood(a), 600);
   }
+}
+
+/** The wanted food on the tray wiggles and glows, so a child who can't match pictures yet still finds it. */
+function hintFood(a) {
+  if (feed.animal !== a || isBusy(feed)) return;
+  const id = foodToHint(a, feed.wrong);
+  const btn = id && trayEl.querySelector(`.food[data-food="${id}"]`);
+  if (btn) replay(btn, "hint");
 }
 
 /* ---------------- scene switch ---------------- */
@@ -864,6 +897,10 @@ function goNight(speakIt) {
     const s = document.createElement("span");
     s.className = "sleeper is-sleep";
     s.innerHTML = characterSVG(a.id);
+    s.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      snore(s, a.id);
+    });
     sleepers.appendChild(s);
   }
   $("nightCaption").textContent = settings.childName
@@ -875,6 +912,29 @@ function goNight(speakIt) {
     const ls = turnLangs();
     say([...phraseLines("sunset", ls), ...phraseLines("goodnight", ls)]);
   }
+}
+
+/**
+ * A tap on a sleeping friend: it breathes a little deeper, a 💤 floats up
+ * and it snores softly. It never wakes up; the night stays calm.
+ */
+const SNORE_MS = 1600;
+function snore(el, id) {
+  ensureAudio();
+  if (el.dataset.snoring === "1") return;
+  el.dataset.snoring = "1";
+  replay(el, "snore");
+  const z = document.createElement("span");
+  z.className = "zzz";
+  z.textContent = "💤";
+  z.setAttribute("aria-hidden", "true");
+  el.appendChild(z);
+  playNotes(snoreNotes(id));
+  setTimeout(() => {
+    z.remove();
+    el.classList.remove("snore");
+    el.dataset.snoring = "";
+  }, SNORE_MS);
 }
 
 /* ---------------- grown-up gate (press and hold) ---------------- */
@@ -962,6 +1022,7 @@ function closeParent() {
     if (minutesChanged) session = createSession(settings.minutes, Date.now());
     pausedAt = null;
   }
+  markActivity();
 }
 
 $("parentClose").addEventListener("click", closeParent);
@@ -1157,6 +1218,105 @@ $("childName").addEventListener("input", () => {
   }
 });
 
+/* ---------------- the sky answers too ---------------- */
+
+// The sky fills the top half of the phone, where toddlers tap first, so it
+// answers: the sun giggles, a cloud puffs, and the open sky twinkles.
+const meadowEl = screens.meadow;
+const sunEl = meadowEl.querySelector(".sun-disc");
+const skyClouds = Array.from(meadowEl.querySelectorAll(".sky .cloud"));
+const grassEl = meadowEl.querySelector(".grass");
+const SKY_PAD = 30;
+
+function bounce(el, frames, ms) {
+  if (el && typeof el.animate === "function") el.animate(frames, { duration: ms, easing: "ease-out" });
+}
+
+function sparkle(x, y) {
+  const s = document.createElement("span");
+  s.className = "sparkle";
+  s.textContent = "✨";
+  s.setAttribute("aria-hidden", "true");
+  s.style.left = x + "px";
+  s.style.top = y + "px";
+  meadowEl.appendChild(s);
+  setTimeout(() => s.remove(), 900);
+}
+
+meadowEl.addEventListener("pointerdown", (e) => {
+  // Only the open sky: animals, hiding spots, foods and buttons have their own answers.
+  if (e.target.closest("button, .spot, .food, .diner, .tray, .parent-bar, .scene-switch")) return;
+  const point = { x: e.clientX, y: e.clientY };
+  const where = skyTapTarget(point, {
+    sun: sunEl.getBoundingClientRect(),
+    clouds: skyClouds.map((c) => c.getBoundingClientRect()),
+    skyBottom: grassEl.getBoundingClientRect().top + 20
+  }, SKY_PAD);
+  if (!where) return;
+  ensureAudio();
+  if (where === "sun") {
+    bounce(sunEl, [{ scale: "1" }, { scale: "1.25" }, { scale: "0.95" }, { scale: "1" }], 600);
+    playNotes(sunNotes());
+  } else if (where === "cloud") {
+    const cloud = skyClouds.find((c) => isNearTarget(point, c.getBoundingClientRect(), SKY_PAD));
+    bounce(cloud, [{ scale: "1" }, { scale: "1.2 0.8" }, { scale: "0.95 1.08" }, { scale: "1" }], 550);
+    sfx("puff");
+  } else {
+    sparkle(point.x, point.y);
+    playNotes(twinkleNotes());
+  }
+});
+
+/* ---------------- a soft nudge when play goes quiet ---------------- */
+
+// After about 8 seconds with no tap, the meadow helps a little: the hiding
+// place rustles (then the friend peeks out) and the narrator asks again, or
+// the hungry friend asks again and its food wiggles. Three nudges at most
+// until the child taps again.
+let lastActivityAt = Date.now();
+let nudges = 0;
+function markActivity() {
+  lastActivityAt = Date.now();
+  nudges = 0;
+}
+document.addEventListener("pointerdown", markActivity, true);
+
+function nudge() {
+  if (!session || pausedAt || document.hidden || !parentEl.hidden) return;
+  if (!screens.meadow.classList.contains("is-active")) return;
+  if (!nudgeDue(lastActivityAt, Date.now(), nudges)) return;
+  if (activeScene === "peek") {
+    if (peek.revealed || peek.leaving || isBusy(peek)) return;
+    const el = spotEls()[peek.spot];
+    replay(el, nudges === 0 ? "rustle" : "hint");
+    say(phraseLines("who", turnLangs()));
+  } else {
+    const a = feed.animal;
+    if (!a || isBusy(feed)) return;
+    replay(wishEl, "pop-in");
+    tapMove(dinerEl);
+    say([callLine(a), ...phraseLines("hungry", turnLangs())], dinerEl);
+    if (nudges >= 1) {
+      const btn = trayEl.querySelector(`.food[data-food="${a.food}"]`);
+      if (btn) replay(btn, "hint");
+    }
+  }
+  nudges++;
+}
+setInterval(nudge, Math.round(NUDGE_IDLE_MS / 8));
+
+/* ---------------- no accidental zoom or reload ---------------- */
+
+// Two or three small fingers mashing the screen must not zoom the game
+// half off screen: iPhone Safari ignores the page's no-zoom setting, so
+// stop its pinch gesture here. The screens also set touch-action: none and
+// the page overscroll-behavior: none (meadow.css), which stops Android's
+// pull-to-refresh. The grown-ups panel keeps normal scrolling.
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+document.addEventListener("touchmove", (e) => {
+  if (e.touches && e.touches.length > 1 && !(e.target.closest && e.target.closest(".parent-overlay"))) e.preventDefault();
+}, { passive: false });
+
 /* ---------------- start ---------------- */
 
 const playBtn = $("playBtn");
@@ -1232,6 +1392,7 @@ holdGate($("muteBtn"), () => {
 // Pause sound when the app goes to the background.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopAllSound();
+  else markActivity();
 });
 
 clips.listClipKeys().then((keys) => (clipKeys = new Set(keys))).catch(() => {});

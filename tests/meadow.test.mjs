@@ -138,14 +138,14 @@ describe("meadow content", () => {
 });
 
 describe("settings", () => {
-  it("defaults to both languages and 15 minutes", () => {
-    assert.deepEqual(normalizeSettings(null), { childName: "", lang: "both", minutes: 15, voiceHi: "", voiceEn: "" });
+  it("defaults to both languages and 10 minutes", () => {
+    assert.deepEqual(normalizeSettings(null), { childName: "", lang: "both", minutes: 10, voiceHi: "", voiceEn: "" });
   });
 
   it("rejects unknown values and trims the name", () => {
     assert.deepEqual(
       normalizeSettings({ childName: "  Kashvi <b> ", lang: "fr", minutes: 999 }),
-      { childName: "Kashvi b", lang: "both", minutes: 15, voiceHi: "", voiceEn: "" }
+      { childName: "Kashvi b", lang: "both", minutes: 10, voiceHi: "", voiceEn: "" }
     );
   });
 
@@ -154,10 +154,10 @@ describe("settings", () => {
   });
 
   it("keeps valid choices", () => {
-    assert.deepEqual(normalizeSettings({ childName: "Kashvi", lang: "hi", minutes: "10" }), {
+    assert.deepEqual(normalizeSettings({ childName: "Kashvi", lang: "hi", minutes: "20" }), {
       childName: "Kashvi",
       lang: "hi",
-      minutes: 10,
+      minutes: 20,
       voiceHi: "",
       voiceEn: ""
     });
@@ -595,8 +595,8 @@ describe("session and sunset", () => {
     assert.equal(sessionPhase(s, 15 * 60 * 1000), "night");
   });
 
-  it("falls back to 15 minutes for an unknown length", () => {
-    assert.equal(createSession(7, 0).endsAt, 15 * 60 * 1000);
+  it("falls back to 10 minutes for an unknown length", () => {
+    assert.equal(createSession(7, 0).endsAt, 10 * 60 * 1000);
   });
 
   it("needs a full 3-second hold to open the grown-up gate", () => {
