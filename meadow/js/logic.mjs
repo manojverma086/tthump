@@ -13,8 +13,9 @@ import {
   LANGUAGE_MODES,
   SESSION_MINUTES,
   DEFAULT_MINUTES,
-  foodById
-} from "./data.mjs";
+  foodById,
+  animalById
+} from "./data.mjs?v=2";
 
 export const GATE_HOLD_MS = 3000;
 export const SUNSET_WARNING_MS = 60 * 1000;
@@ -127,7 +128,9 @@ export function normalizeSettings(raw) {
   const lang = LANGUAGE_MODES.includes(src.lang) ? src.lang : "both";
   const minutes = SESSION_MINUTES.includes(Number(src.minutes)) ? Number(src.minutes) : DEFAULT_MINUTES;
   const voice = (v) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, "").slice(0, MAX_VOICE_ID_LENGTH) : "");
-  return { childName: name, lang, minutes, voiceHi: voice(src.voiceHi), voiceEn: voice(src.voiceEn) };
+  // The grown-up's line in the sky is on unless a grown-up turned it off.
+  const tips = src.tips !== false;
+  return { childName: name, lang, minutes, voiceHi: voice(src.voiceHi), voiceEn: voice(src.voiceEn), tips };
 }
 
 /* ---------------- narrator voice ---------------- */
@@ -382,4 +385,91 @@ export function skyTapTarget(point, rects, pad = 30) {
   if ((rects.clouds || []).some(near)) return "cloud";
   if (Number.isFinite(rects.skyBottom) && point.y < rects.skyBottom) return "sky";
   return null;
+}
+
+/* ---------------- the grown-up's part (parent review, Dec 16, 2026) ---------------- */
+
+/** Languages to show the grown-up's line in: one, or Hindi then English. */
+export function tipLanguages(mode) {
+  return mode === "hi" ? ["hi"] : mode === "en" ? ["en"] : ["hi", "en"];
+}
+
+// "Gaay kehti hai" is feminine, "Kutta kehta hai" masculine: the same
+// ending fits "kahan chhupi / chhupa hai?".
+const isFeminine = (a) => /kehti/.test(ANIMAL_SAYS[a.id]?.hi || "");
+
+/**
+ * One short line for the grown-up, shown in the sky during play, so the
+ * parent always has something to say or do with the child. Toddlers don't
+ * read; this is for the adult. moment: "hiding" (an animal is hiding),
+ * "found" (it just popped out), "hungry" (a friend waits for food) or
+ * "night" (the sunset). Returns [{ lang, text }], or [] when there is nothing.
+ */
+export function coplayPrompt(moment, animalId, mode) {
+  const a = animalById[animalId];
+  const langs = tipLanguages(mode);
+  const line = (l) => {
+    if (moment === "night") return l === "hi" ? "Har dost ko bye bye bolo" : "Wave bye bye to each friend";
+    if (!a) return "";
+    if (moment === "hiding") {
+      return l === "hi"
+        ? `Poochho: "${a.hi} kahan ${isFeminine(a) ? "chhupi" : "chhupa"} hai?"`
+        : `Ask: "Where's the ${a.en.toLowerCase()}?"`;
+    }
+    if (moment === "found") {
+      return l === "hi" ? `Saath mein bolo: "${a.call}"` : `Say "${a.call}" together`;
+    }
+    if (moment === "hungry") {
+      const f = foodById[a.food];
+      return l === "hi" ? `${f.hi} ki taraf ishaara karo` : `Point to the ${f.en.toLowerCase()} together`;
+    }
+    return "";
+  };
+  return langs.map((l) => ({ lang: l, text: line(l) })).filter((x) => x.text);
+}
+
+/**
+ * The six lines a child hears most, for the 2-minute "Record your voice"
+ * run: "Who is hiding?", "I'm hungry!" and four animal names. They are
+ * ordinary recording keys, so the full list in the grown-ups panel shows them too.
+ */
+export const STARTER_ANIMALS = ["cow", "dog", "cat", "monkey"];
+export function starterVoiceKeys(lang) {
+  const l = lang === "en" ? "en" : "hi";
+  return [`phrase:who:${l}`, `phrase:hungry:${l}`, ...STARTER_ANIMALS.map((id) => `animal:${id}:${l}`)];
+}
+
+/** The language the starter recordings begin in: English only when play is English only. */
+export function recordLanguage(mode) {
+  return mode === "en" ? "en" : "hi";
+}
+
+/** Whole minutes of play left (rounded up), counted at `now`. 0 when there is no session. */
+export function minutesLeft(session, now) {
+  if (!session) return 0;
+  return Math.max(0, Math.ceil((session.endsAt - now) / 60000));
+}
+
+/** The session moved on by a pause (settings open, phone locked): play time is not used up. */
+export function pausedSession(session, pausedMs) {
+  if (!session || !(pausedMs > 0)) return session;
+  return { ...session, endsAt: session.endsAt + pausedMs };
+}
+
+/**
+ * Which ending fits the time of day: "night" from 6 PM to 5 AM, else "bye".
+ * The sunset scene is the same; only the words change.
+ */
+export function endingFor(hour) {
+  return hour >= 18 || hour < 5 ? "night" : "bye";
+}
+
+/** What the ending screen says, in the grown-up's language mode. */
+export function endingCaption(kind, name, mode) {
+  const n = name ? `, ${name}` : "";
+  const hi = kind === "night" ? `Shubh ratri${n}` : `Phir milenge${n}`;
+  const en = kind === "night" ? "Good night" : "See you soon";
+  if (mode === "hi") return hi;
+  if (mode === "en") return kind === "night" ? `Good night${n}` : `See you soon${n}`;
+  return `${hi} · ${en}`;
 }

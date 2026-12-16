@@ -1,4 +1,4 @@
-/* Locale detection: browser language + optional geo + saved preference */
+/* Locale detection: saved preference, then the phone's own languages. No network lookups. */
 (function (global) {
   "use strict";
 
@@ -15,23 +15,14 @@
     return catalog;
   }
 
-  function languageFromNavigator() {
-    const lang = (navigator.language || "en").toLowerCase();
-    const base = lang.split("-")[0];
-    return { full: lang, base };
+  /** The phone's languages, most preferred first, as base codes ("hi", "en", "ta"). */
+  function phoneLanguages() {
+    const list = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"]);
+    return list.map((l) => String(l || "").toLowerCase().split("-")[0]).filter(Boolean);
   }
 
-  async function guessCountryCode() {
-    try {
-      const res = await fetch("https://ipapi.co/country_code/", { signal: AbortSignal.timeout(2500) });
-      if (!res.ok) return null;
-      const code = (await res.text()).trim().toUpperCase();
-      return code.length === 2 ? code : null;
-    } catch {
-      return null;
-    }
-  }
-
+  // No lookup of the visitor's country: everything is decided on the phone,
+  // from the phone's own language settings (Indian languages map to Hindi).
   async function resolveLocale(preferred) {
     await loadCatalog();
     if (preferred && catalog.locales[preferred]) return preferred;
@@ -39,11 +30,10 @@
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved && catalog.locales[saved]) return saved;
 
-    const { base } = languageFromNavigator();
-    if (catalog.languageToLocale[base]) return catalog.languageToLocale[base];
-
-    const country = await guessCountryCode();
-    if (country && catalog.regionToLocale[country]) return catalog.regionToLocale[country];
+    for (const base of phoneLanguages()) {
+      const code = catalog.languageToLocale[base];
+      if (code && catalog.locales[code]) return code;
+    }
 
     return catalog.defaultLocale || "en";
   }

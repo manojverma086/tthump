@@ -38,8 +38,10 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <!-- No analytics, fonts or other third-party requests on this page:
-     a child's play should not be tracked. -->
-<link rel="stylesheet" href="meadow.css?v=6">
+     a child's play should not be tracked. The policy below makes the
+     browser refuse any request to another site, so nothing leaves the phone. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="stylesheet" href="meadow.css?v=7">
 <link rel="stylesheet" href="characters.css?v=2">
 </head>
 <body class="phase-day">
@@ -64,12 +66,32 @@
       </button>
       <span class="tap-hand" aria-hidden="true">👆</span>
     </div>
+    <!-- First visit only: how a grown-up plays along, and the language.
+         Toddlers don't read; this card is for the parent. -->
+    <div id="intro" class="intro-card" hidden>
+      <p class="intro-title">Grown-ups: play together</p>
+      <ol class="intro-steps">
+        <li>Ask "Where's the cow?" and point together.</li>
+        <li>Copy the animal sounds: "Moo moo!"</li>
+        <li>Play ends by itself with a gentle sunset.</li>
+      </ol>
+      <div class="lang-pick" role="radiogroup" aria-label="Language for play">
+        <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="hi" lang="hi">हिंदी</button>
+        <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="en">English</button>
+        <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="both">Both · दोनों</button>
+      </div>
+    </div>
     <div id="startFriends" class="start-friends" aria-hidden="true"></div>
     <div class="start-links">
       <button id="startGate" class="gate-btn" type="button" aria-label="Grown-ups: press and hold for 3 seconds">
         <span class="gate-ring" aria-hidden="true"></span>
         <span class="gate-label">Grown-ups: hold 3 sec</span>
       </button>
+      <button id="voiceGate" class="gate-btn" type="button" aria-label="Record your voice: press and hold for 3 seconds">
+        <span class="gate-ring" aria-hidden="true"></span>
+        <span class="gate-label">🎙 Record your voice: hold 3 sec</span>
+      </button>
+      <p class="start-trust">No ads, no sign-up. Recordings stay on this phone. <a id="moreGames" class="start-more" href="../">More games</a></p>
     </div>
   </section>
 
@@ -80,6 +102,9 @@
       <span class="cloud c1"></span><span class="cloud c2"></span>
     </div>
     <div class="grass" aria-hidden="true"></div>
+
+    <!-- The grown-up's part, in the empty sky: one short line per moment. -->
+    <p id="coplay" class="coplay" aria-live="polite" hidden></p>
 
     <nav class="parent-bar" aria-label="Grown-up controls">
       <button id="muteBtn" class="gate-btn gate-btn--small mute-btn" type="button" aria-label="Grown-ups: press and hold to mute" aria-pressed="false">
@@ -123,6 +148,7 @@
     <span class="stars" aria-hidden="true">✨ ⭐ ✨</span>
     <div id="sleepers" class="sleepers" aria-hidden="true"></div>
     <p id="nightCaption" class="night-caption">Shubh ratri · Good night</p>
+    <p id="nightTip" class="coplay coplay--night" hidden></p>
     <button id="nightGate" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: press and hold for 3 seconds to play again">
       <span class="gate-ring" aria-hidden="true"></span>
       <span class="gate-label">Grown-ups: hold 3 sec</span>
@@ -137,57 +163,115 @@
         <button id="parentClose" class="pill" type="button" aria-label="Close">✕</button>
       </header>
 
-      <p class="parent-note">Play together: name the animals, copy their sounds, ask "Where's the cow?". Play ends with a sunset when the timer runs out.</p>
+      <div id="panelMain">
+        <p id="timeLeft" class="parent-time" hidden></p>
+        <p class="parent-note">Play together: name the animals, copy their sounds, ask "Where's the cow?". Play ends with a sunset when the timer runs out.</p>
 
-      <label class="field">
-        <span>Child's name</span>
-        <input id="childName" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Kashvi">
-      </label>
+        <fieldset class="field">
+          <legend>Language</legend>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="lang" value="hi"> हिंदी</label>
+            <label><input type="radio" name="lang" value="en"> English</label>
+            <label><input type="radio" name="lang" value="both"> Both</label>
+          </div>
+        </fieldset>
 
-      <fieldset class="field">
-        <legend>Language</legend>
-        <div class="seg" role="radiogroup">
-          <label><input type="radio" name="lang" value="hi"> हिंदी</label>
-          <label><input type="radio" name="lang" value="en"> English</label>
-          <label><input type="radio" name="lang" value="both"> Both</label>
-        </div>
-      </fieldset>
+        <label class="field">
+          <span>Play time</span>
+          <select id="minutes"></select>
+        </label>
 
-      <fieldset class="field">
-        <legend>Narrator voice</legend>
-        <p class="parent-note">Used for any word nobody has recorded. Pick the sweetest voice this phone has; "Try" plays a sample.</p>
-        <div class="voice-pick">
-          <label for="voiceHi">Hindi</label>
-          <select id="voiceHi"></select>
-          <button id="tryHi" class="v-btn" type="button">▶ Try</button>
-        </div>
-        <div class="voice-pick">
-          <label for="voiceEn">English</label>
-          <select id="voiceEn"></select>
-          <button id="tryEn" class="v-btn" type="button">▶ Try</button>
-        </div>
-        <p id="voiceTip" class="parent-note" hidden>Tip: phones often hide their best voices. On iPhone: Settings › Accessibility › Spoken Content › Voices, download an "Enhanced" Hindi or Indian English voice. On Android: Settings › Text-to-speech, install Google's Hindi voice.</p>
-      </fieldset>
+        <label class="field">
+          <span>Child's name (optional)</span>
+          <input id="childName" type="text" maxlength="24" autocomplete="off" placeholder="Your child's first name">
+        </label>
 
-      <label class="field">
-        <span>Play time</span>
-        <select id="minutes"></select>
-      </label>
+        <label class="field check">
+          <input id="tipsOn" type="checkbox">
+          <span>Show a line for grown-ups during play</span>
+        </label>
 
-      <section class="field voices">
+        <button id="openVoices" class="big-btn" type="button">🎙 Family voices <span id="voicesCount" class="big-btn-note"></span></button>
+
+        <details class="field narrator">
+          <summary>Narrator voice</summary>
+          <p class="parent-note">Used for any word nobody has recorded. Pick the sweetest voice this phone has; "Try" plays a sample.</p>
+          <div class="voice-pick">
+            <label for="voiceHi">Hindi</label>
+            <select id="voiceHi"></select>
+            <button id="tryHi" class="v-btn" type="button">▶ Try</button>
+          </div>
+          <div class="voice-pick">
+            <label for="voiceEn">English</label>
+            <select id="voiceEn"></select>
+            <button id="tryEn" class="v-btn" type="button">▶ Try</button>
+          </div>
+          <p id="voiceTip" class="parent-note" hidden>Tip: phones often hide their best voices. On iPhone: Settings › Accessibility › Spoken Content › Voices, download an "Enhanced" Hindi or Indian English voice. On Android: Settings › Text-to-speech, install Google's Hindi voice.</p>
+        </details>
+
+        <section class="field install">
+          <p class="parent-note">Keep Meadow Day like an app: on Android, open Chrome's ⋮ menu and choose "Add to Home screen". On iPhone, tap Share in Safari, then "Add to Home Screen".</p>
+          <button id="installBtn" class="v-btn" type="button" hidden>Add to home screen</button>
+        </section>
+      </div>
+
+      <!-- Family voices: its own screen, so the settings above stay short. -->
+      <section id="panelVoices" class="voices" hidden>
+        <button id="voicesBack" class="v-btn back-btn" type="button">‹ Back</button>
         <h3>Family voices</h3>
         <p class="parent-note">Record Mama, Papa, Dadi or Nani saying a word, and your child hears them in the game. Recordings stay on this phone and are never uploaded. Anything not recorded uses the phone's own narrator voice.</p>
+        <p class="parent-warn-soft">Clearing this browser's data deletes the recordings, so record on the phone your child plays on.</p>
+        <button id="startGuided" class="big-btn" type="button">● Record the first 6 lines (about 2 minutes)</button>
         <p id="recordUnsupported" class="parent-warn" hidden>This browser can't record. Try Chrome on Android or Safari on iPhone.</p>
+        <h4 class="more-lines">More lines</h4>
         <div id="voiceList" class="voice-list"></div>
       </section>
 
       <footer class="parent-foot">
-        <a class="foot-link" href="../">Home: rhymes &amp; A to Z sounds</a>
+        <a class="foot-link" href="../">More games</a>
         <button id="parentDone" class="done-btn" type="button">Done</button>
       </footer>
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=13"></script>
+  <!-- ============ RECORD YOUR VOICE: six lines, about two minutes ============ -->
+  <div id="guided" class="parent-overlay" hidden>
+    <div class="parent-card guided-card" role="dialog" aria-modal="true" aria-labelledby="guidedTitle">
+      <header class="parent-head">
+        <h2 id="guidedTitle">Record your voice</h2>
+        <button id="guidedClose" class="pill" type="button" aria-label="Close">✕</button>
+      </header>
+      <p class="parent-note">Six short lines your child hears most. Tap Record, say the line, tap Stop. The next line comes by itself.</p>
+      <div class="seg" role="radiogroup" aria-label="Recording language">
+        <label><input type="radio" name="guidedLang" value="hi"> हिंदी</label>
+        <label><input type="radio" name="guidedLang" value="en"> English</label>
+      </div>
+      <div id="guidedRun" class="guided-run">
+        <p id="guidedStep" class="guided-step"></p>
+        <p id="guidedIcon" class="guided-icon" aria-hidden="true"></p>
+        <p id="guidedLine" class="guided-line"></p>
+        <div class="guided-actions">
+          <button id="guidedRec" class="guided-rec" type="button">● Record</button>
+          <button id="guidedHear" class="v-btn" type="button" hidden>▶ Hear</button>
+          <button id="guidedSkip" class="v-btn" type="button">Skip</button>
+        </div>
+      </div>
+      <div id="guidedDone" class="guided-done" hidden>
+        <p class="guided-line">All done! Your child will hear you in the game.</p>
+        <div class="guided-actions">
+          <button id="guidedPlayAll" class="v-btn" type="button">▶ Hear them all</button>
+          <button id="guidedAgain" class="v-btn" type="button">Start again</button>
+        </div>
+      </div>
+      <p id="guidedWarn" class="parent-warn" hidden></p>
+      <p class="parent-warn-soft">Recordings stay on this phone and are never uploaded. Clearing this browser's data deletes them.</p>
+      <footer class="parent-foot">
+        <button id="guidedMore" class="foot-link link-btn" type="button">More lines</button>
+        <button id="guidedDoneBtn" class="done-btn" type="button">Done</button>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.mjs?v=14"></script>
 </body>
 </html>

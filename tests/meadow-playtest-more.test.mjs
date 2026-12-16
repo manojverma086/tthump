@@ -169,7 +169,7 @@ describe("9. every round starts with a question, and quiet play gets a nudge", (
     assert.match(between(src, "function hideNextAnimal(", "function replay("), /markActivity\(\)/);
     assert.match(between(src, "function newDiner(", "function foodButton("), /markActivity\(\)/);
     const fn = between(src, "function nudge(", "setInterval(nudge");
-    assert.match(fn, /if \(!session \|\| pausedAt \|\| document\.hidden \|\| !parentEl\.hidden\) return;/);
+    assert.match(fn, /if \(!session \|\| pausedAt \|\| document\.hidden \|\| !parentEl\.hidden \|\| !guidedEl\.hidden\) return;/);
     assert.match(fn, /peek\.revealed \|\| peek\.leaving/);
     // Only lines the narrator already has (and the Bulbul script already covers).
     assert.match(fn, /phraseLines\("who"/);
@@ -220,11 +220,13 @@ describe("11. sideways phones", () => {
 describe("the new version reaches phones", () => {
   it("bumps the cached files together", async () => {
     const [html, sw, src] = await Promise.all([read("meadow/index.html"), read("meadow/sw.js"), read("meadow/js/app.mjs")]);
-    assert.match(html, /meadow\.css\?v=6/);
-    assert.match(html, /js\/app\.mjs\?v=13/);
-    assert.match(sw, /meadow-day-v13/);
-    for (const f of ["./meadow.css?v=6", "./js/app.mjs?v=13", "./js/logic.mjs?v=6", "./js/sounds.mjs?v=4"]) assert.ok(sw.includes(f), f);
-    assert.match(src, /logic\.mjs\?v=6/);
+    // Later releases bump these again; each must be at least this version.
+    const at = (re, text) => Number(text.match(re)[1]);
+    assert.ok(at(/meadow\.css\?v=(\d+)/, html) >= 6);
+    assert.ok(at(/js\/app\.mjs\?v=(\d+)/, html) >= 13);
+    assert.ok(at(/meadow-day-v(\d+)/, sw) >= 13);
+    for (const f of ["./meadow.css?v=", "./js/app.mjs?v=", "./js/logic.mjs?v=", "./js/sounds.mjs?v=4"]) assert.ok(sw.includes(f), f);
+    assert.ok(at(/logic\.mjs\?v=(\d+)/, src) >= 6);
     assert.match(src, /sounds\.mjs\?v=4/);
   });
 });

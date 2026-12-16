@@ -104,7 +104,8 @@ export const HINDI_SPEECH = {
     yum: "यम यम! मज़ा आ गया!",
     praise: "शाबाश {name}!",
     sunset: "सूरज सो रहा है। सब जानवर सो रहे हैं।",
-    goodnight: "शुभ रात्रि {name}!"
+    goodnight: "शुभ रात्रि {name}!",
+    byebye: "बाय बाय {name}, फिर मिलेंगे!"
   }
 };
 
@@ -129,7 +130,9 @@ export const PHRASES = {
   yum:       { hi: "Yum yum! Mazaa aa gaya!", en: "Yum yum! So tasty!" },
   praise:    { hi: "Shabaash {name}!",     en: "Well done {name}!" },
   sunset:    { hi: "Suraj so raha hai. Sab janwar so rahe hain.", en: "The sun is going to sleep. All the animals are sleepy." },
-  goodnight: { hi: "Shubh ratri {name}!",  en: "Good night {name}!" }
+  goodnight: { hi: "Shubh ratri {name}!",  en: "Good night {name}!" },
+  // The daytime ending: "good night" at 11 in the morning sounded wrong.
+  byebye:    { hi: "Bye bye {name}, phir milenge!", en: "Bye bye {name}, see you soon!" }
 };
 
 /** Labels for the grown-ups panel (shown to adults only). */
@@ -140,7 +143,8 @@ export const PHRASE_LABELS = {
   yum: "Yum yum!",
   praise: "Well done (with name)",
   sunset: "Sunset",
-  goodnight: "Good night (with name)"
+  goodnight: "Good night (with name)",
+  byebye: "Bye bye, daytime ending (with name)"
 };
 
 export const animalById = Object.fromEntries(ANIMALS.map((a) => [a.id, a]));
