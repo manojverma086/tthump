@@ -254,3 +254,60 @@ export const CLIP_MOODS = {
   happy: { rate: 1.1, gain: 1, maxSec: 1.6 },
   notThis: { rate: 0.88, gain: 0.6, maxSec: 1.1 }
 };
+
+/* =========================================================
+   Even loudness for recorded calls
+   The bundled clips (and any family recording of a call) come at very
+   different loudness: the elephant clip was about 14 dB louder than the
+   monkey's, enough to make a small child jump. Each clip is measured once
+   when it first plays and turned up or down to the same level, about as
+   loud as the calls made in code. The files themselves are not changed.
+   ========================================================= */
+
+/** How loud the sounding part of a recorded call should be (RMS, 0 to 1). */
+export const CLIP_TARGET_LEVEL = 0.14;
+/** A quiet clip is turned up at most this much (2 = +6 dB), so hiss stays quiet. */
+export const CLIP_MAX_BOOST = 2;
+/** A clip is never turned up past full scale (the master volume adds headroom). */
+export const CLIP_PEAK_LIMIT = 1;
+/** Measuring window, and how far below the loudest window still counts as sounding. */
+const LEVEL_WINDOW_SEC = 0.05;
+const LEVEL_RANGE_DB = 20;
+
+/**
+ * How loud a clip is while it actually sounds: the RMS of its 50 ms windows
+ * that are within 20 dB of the loudest one, so silence before and after the
+ * call doesn't make a short call look quiet. Only the first `maxSec` seconds
+ * count, since a call is cut there. Also returns the peak.
+ */
+export function soundingLevel(samples, sampleRate, maxSec = CLIP_MOODS.hello.maxSec) {
+  const n = Math.min(samples.length, Math.floor(sampleRate * maxSec));
+  const w = Math.max(1, Math.round(sampleRate * LEVEL_WINDOW_SEC));
+  const windows = [];
+  let peak = 0;
+  for (let i = 0; i < n; i += w) {
+    const end = Math.min(n, i + w);
+    let sum = 0;
+    for (let j = i; j < end; j++) {
+      const x = samples[j];
+      sum += x * x;
+      const a = Math.abs(x);
+      if (a > peak) peak = a;
+    }
+    windows.push(sum / (end - i));
+  }
+  const top = windows.length ? Math.max(...windows) : 0;
+  if (!(top > 0)) return { level: 0, peak: 0 };
+  const floor = top * Math.pow(10, -LEVEL_RANGE_DB / 10); // windows hold power, so /10
+  const on = windows.filter((p) => p >= floor);
+  return { level: Math.sqrt(on.reduce((a, p) => a + p, 0) / on.length), peak };
+}
+
+/** The gain that brings a clip to CLIP_TARGET_LEVEL, never past CLIP_MAX_BOOST or full scale. */
+export function clipLevelGain(samples, sampleRate, maxSec) {
+  const { level, peak } = soundingLevel(samples, sampleRate, maxSec);
+  if (!(level > 0)) return 1;
+  let gain = Math.min(CLIP_TARGET_LEVEL / level, CLIP_MAX_BOOST);
+  if (peak * gain > CLIP_PEAK_LIMIT) gain = CLIP_PEAK_LIMIT / peak;
+  return Math.floor(gain * 1000) / 1000; // rounded down, so the peak limit holds
+}

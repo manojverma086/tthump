@@ -39,7 +39,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <!-- No analytics, fonts or other third-party requests on this page:
      a child's play should not be tracked. -->
-<link rel="stylesheet" href="meadow.css?v=4">
+<link rel="stylesheet" href="meadow.css?v=5">
 <link rel="stylesheet" href="characters.css?v=2">
 </head>
 <body class="phase-day">
@@ -82,11 +82,15 @@
     <div class="grass" aria-hidden="true"></div>
 
     <nav class="parent-bar" aria-label="Grown-up controls">
-      <button id="muteBtn" class="pill" type="button" aria-label="Mute" aria-pressed="false">🔊</button>
+      <button id="muteBtn" class="gate-btn gate-btn--small mute-btn" type="button" aria-label="Grown-ups: press and hold to mute" aria-pressed="false">
+        <span class="gate-ring" aria-hidden="true"></span>
+        <span id="muteIcon" class="gate-label" aria-hidden="true">🔊</span>
+      </button>
       <button id="meadowGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds">
         <span class="gate-ring" aria-hidden="true"></span>
         <span class="gate-label">⚙︎</span>
       </button>
+      <span id="muteHint" class="hold-hint" role="status" hidden>Hold to mute</span>
     </nav>
 
     <!-- Peekaboo Meadow -->
@@ -183,6 +187,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=11"></script>
+  <script type="module" src="js/app.mjs?v=12"></script>
 </body>
 </html>

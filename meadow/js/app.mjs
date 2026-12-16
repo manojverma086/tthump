@@ -31,18 +31,20 @@ import {
   rankVoices,
   chooseVoice,
   narratorClipUrl,
-  settleWithin,
   stillBusy,
   cheerThenNext,
-  CHEER_MAX_MS,
   FED_CHEER_MS,
   NARRATOR_RATE,
   NARRATOR_PITCH,
-  GATE_HOLD_MS
-} from "./logic.mjs?v=4";
+  GATE_HOLD_MS,
+  MUTE_HOLD_MS,
+  TURN_MAX_MS,
+  friendLeavesAt,
+  FRIEND_DUCK_MS
+} from "./logic.mjs?v=5";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
-import { tapNotes, giggleNotes, callNotes, callLength, CLIP_MOODS, CALL_LEVEL } from "./sounds.mjs?v=2";
+import { tapNotes, giggleNotes, callNotes, callLength, clipLevelGain, CLIP_MOODS, CALL_LEVEL } from "./sounds.mjs?v=3";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -365,6 +367,21 @@ async function playCall(a, mood = "hello") {
   return new Promise((r) => setTimeout(r, Math.round(callLength(notes) * 1000) + 60));
 }
 
+/*
+ * Each recorded call is measured once and played at the same loudness as
+ * the others (see clipLevelGain in sounds.mjs), so no animal is startlingly
+ * louder than the rest. The clip files themselves are not changed.
+ */
+const clipLevels = new WeakMap(); // AudioBuffer -> gain
+function levelOf(buf) {
+  if (!clipLevels.has(buf)) {
+    let gain = 1;
+    try { gain = clipLevelGain(buf.getChannelData(0), buf.sampleRate); } catch { /* play as is */ }
+    clipLevels.set(buf, gain);
+  }
+  return clipLevels.get(buf);
+}
+
 /** A recorded clip at the mood's pitch and loudness, faded out if it runs long. */
 function playClipInMood(buf, m) {
   return new Promise((resolve) => {
@@ -376,8 +393,9 @@ function playClipInMood(buf, m) {
     g.connect(master);
     const len = Math.min(buf.duration / m.rate, m.maxSec);
     const t = ctx.currentTime;
-    g.gain.setValueAtTime(m.gain, t);
-    g.gain.setValueAtTime(m.gain, t + Math.max(0, len - 0.12));
+    const level = m.gain * levelOf(buf);
+    g.gain.setValueAtTime(level, t);
+    g.gain.setValueAtTime(level, t + Math.max(0, len - 0.12));
     g.gain.linearRampToValueAtTime(0.0001, t + len); // no click if it is cut short
     liveSources.add(src);
     let finished = false;
@@ -480,7 +498,12 @@ function setPhase(phase) {
 
 const spotsEl = $("spots");
 const peekCaption = $("peekCaption");
-const peek = { spot: 0, animal: null, revealed: false, misses: 0, finds: 0, recent: [], busySince: null };
+const peek = {
+  spot: 0, animal: null, revealed: false, misses: 0, finds: 0, recent: [], busySince: null,
+  // A found friend stays to play: when it was found, the child's last tap
+  // on it, the timer that sends it on, and whether it is ducking away.
+  foundAt: 0, lastTapAt: 0, leaveTimer: 0, leaving: false, talkId: 0, talking: false
+};
 // A turn (a found animal, a friend eating) holds the game for a moment, never for good.
 const isBusy = (state) => stillBusy(state.busySince, Date.now());
 
@@ -506,13 +529,16 @@ HIDING_SPOTS.forEach((spot, i) => {
 const spotEls = () => Array.from(spotsEl.children);
 
 function hideNextAnimal(announce) {
+  clearTimeout(peek.leaveTimer);
+  peek.leaveTimer = 0;
+  peek.leaving = false;
   peek.animal = pickAnimal(peek.recent);
   peek.recent.push(peek.animal.id);
   peek.spot = pickSpot(HIDING_SPOTS.length, peek.spot);
   peek.revealed = false;
   peek.misses = 0;
   spotEls().forEach((el, i) => {
-    el.classList.remove("reveal", "hint");
+    el.classList.remove("reveal", "hint", "leaving");
     const peeker = el.querySelector(".peeker");
     setState(peeker, null);
     peeker.classList.remove("is-tap1", "is-tap2");
@@ -528,9 +554,51 @@ function replay(el, cls) {
   el.classList.add(cls);
 }
 
+/** The found friend talks; peek.talking stays true until its words finish. */
+function friendSays(lines, peeker) {
+  const id = ++peek.talkId;
+  peek.talking = true;
+  return say(lines, peeker).then((ok) => {
+    if (id === peek.talkId) peek.talking = false;
+    return ok;
+  });
+}
+
+/** (Re)plan when the found friend moves on: after a calm pause from the last tap. */
+function planLeave() {
+  clearTimeout(peek.leaveTimer);
+  const wait = Math.max(0, friendLeavesAt(peek.foundAt, peek.lastTapAt) - Date.now());
+  peek.leaveTimer = setTimeout(friendLeaves, wait);
+}
+
+/** The calm pause is over: the friend ducks back down, then the next one hides. */
+function friendLeaves() {
+  peek.leaveTimer = 0;
+  if (!peek.revealed || peek.leaving) return;
+  if (!screens.meadow.classList.contains("is-active") || activeScene !== "peek") return;
+  // Still saying its line or giggling: let it finish first (never for good).
+  if (peek.talking && Date.now() - peek.lastTapAt < TURN_MAX_MS) {
+    peek.leaveTimer = setTimeout(friendLeaves, 600);
+    return;
+  }
+  peek.busySince = null;
+  if (endIfNight()) return;
+  peek.leaving = true;
+  const el = spotEls()[peek.spot];
+  el.classList.add("leaving");
+  el.classList.remove("reveal", "wiggle");
+  peek.leaveTimer = setTimeout(() => {
+    peek.leaveTimer = 0;
+    if (!screens.meadow.classList.contains("is-active") || activeScene !== "peek") return;
+    if (endIfNight()) return;
+    hideNextAnimal(peek.finds % 2 === 0);
+  }, FRIEND_DUCK_MS);
+}
+
 async function tapSpot(i) {
   ensureAudio();
   const el = spotEls()[i];
+  if (peek.leaving) return; // the friend is ducking away; the next one hides in a moment
   if (i !== peek.spot) {
     replay(el, "rustle");
     sfx("rustle");
@@ -543,14 +611,20 @@ async function tapSpot(i) {
   const a = peek.animal;
   const peeker = el.querySelector(".peeker");
   if (peek.revealed) {
+    // The child keeps playing with the friend: it stays, and every tap
+    // gives it a little longer before it moves on.
+    peek.lastTapAt = Date.now();
+    peek.busySince = peek.lastTapAt;
     replay(el, "wiggle");
     const move = tapMove(peeker);
     tapSound(a.id, move);
-    say([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), ...saysLines(a, turnLangs())], peeker);
+    friendSays([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), ...saysLines(a, turnLangs())], peeker);
+    planLeave();
     return;
   }
   if (isBusy(peek)) return;
   peek.busySince = Date.now();
+  peek.foundAt = peek.lastTapAt = peek.busySince;
   peek.revealed = true;
   peek.finds++;
   el.classList.remove("hint");
@@ -561,19 +635,10 @@ async function tapSpot(i) {
   const ls = turnLangs();
   const lines = [callLine(a), ...nameLines(a, ls)];
   if (peek.finds % 3 === 0) lines.push(...phraseLines("praise", ls));
-  const started = Date.now();
-  let finished = false;
-  const talking = say(lines, peeker).then((ok) => (finished = ok));
-  // Never wait for good: some phones never say that speech has ended.
-  await settleWithin(talking, CHEER_MAX_MS);
-  if (finished) setState(peeker, "is-happy", 1400);
-  const wait = Math.max(0, 2200 - (Date.now() - started));
-  setTimeout(() => {
-    peek.busySince = null;
-    if (!screens.meadow.classList.contains("is-active") || activeScene !== "peek") return;
-    if (endIfNight()) return;
-    hideNextAnimal(finished && peek.finds % 2 === 0);
-  }, wait + 600);
+  friendSays(lines, peeker).then((finished) => {
+    if (finished) setState(peeker, "is-happy", 1400);
+  });
+  planLeave();
 }
 
 function flutter(fromEl) {
@@ -766,7 +831,8 @@ function startPlay() {
   setPhase("day");
   show("meadow");
   // Warm up the bundled animal clips so the first tap is instant.
-  ANIMALS.filter((a) => a.sound).forEach((a) => bufferFromUrl(a.sound).catch(() => {}));
+  // Measuring each clip's loudness here too keeps that work off the first tap.
+  ANIMALS.filter((a) => a.sound).forEach((a) => bufferFromUrl(a.sound).then(levelOf).catch(() => {}));
   setScene(activeScene);
   clearInterval(clock);
   clock = setInterval(tick, 1000);
@@ -813,13 +879,13 @@ function goNight(speakIt) {
 
 /* ---------------- grown-up gate (press and hold) ---------------- */
 
-function holdGate(btn, onOpen) {
+function holdGate(btn, onOpen, holdMs = GATE_HOLD_MS, onShortPress = null) {
   let startAt = 0;
   let raf = 0;
   const ring = btn.querySelector(".gate-ring");
   const set = (p) => ring && ring.style.setProperty("--p", String(p));
   const step = () => {
-    const p = gateProgress(Date.now() - startAt, GATE_HOLD_MS);
+    const p = gateProgress(Date.now() - startAt, holdMs);
     set(p);
     if (p >= 1) {
       cancel();
@@ -841,15 +907,21 @@ function holdGate(btn, onOpen) {
     btn.classList.remove("holding");
     set(0);
   };
+  // Let go before the ring is full: nothing happens, except an optional hint.
+  const release = () => {
+    const wasHolding = raf !== 0;
+    cancel();
+    if (wasHolding && onShortPress) onShortPress();
+  };
   btn.addEventListener("pointerdown", begin);
-  btn.addEventListener("pointerup", cancel);
+  btn.addEventListener("pointerup", release);
   btn.addEventListener("pointerleave", cancel);
   btn.addEventListener("pointercancel", cancel);
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
   btn.addEventListener("keydown", (e) => {
     if ((e.key === "Enter" || e.key === " ") && !e.repeat) begin(e);
   });
-  btn.addEventListener("keyup", cancel);
+  btn.addEventListener("keyup", release);
 }
 
 holdGate($("startGate"), openParent);
@@ -1131,13 +1203,31 @@ for (const id of ["cow", "monkey", "elephant", "hen"]) {
   startFriends.appendChild(f);
 }
 
-$("muteBtn").addEventListener("click", () => {
+/*
+ * Mute is for grown-ups: one stray tap from a toddler must not silence the
+ * game, so it takes a press and hold (MUTE_HOLD_MS) with a filling ring.
+ * A quick tap only shows a small "Hold to mute" hint.
+ */
+const muteHint = $("muteHint");
+let muteHintTimer = 0;
+function toggleMute() {
   muted = !muted;
-  $("muteBtn").textContent = muted ? "🔇" : "🔊";
+  $("muteIcon").textContent = muted ? "🔇" : "🔊";
   $("muteBtn").setAttribute("aria-pressed", String(muted));
+  $("muteBtn").setAttribute("aria-label", muted ? "Grown-ups: press and hold to turn sound on" : "Grown-ups: press and hold to mute");
+  muteHint.textContent = muted ? "Hold to unmute" : "Hold to mute";
   if (master) master.gain.value = muted ? 0 : 0.8;
   if (muted) stopAllSound();
-});
+}
+function showMuteHint() {
+  muteHint.hidden = false;
+  clearTimeout(muteHintTimer);
+  muteHintTimer = setTimeout(() => (muteHint.hidden = true), 1600);
+}
+holdGate($("muteBtn"), () => {
+  muteHint.hidden = true;
+  toggleMute();
+}, MUTE_HOLD_MS, showMuteHint);
 
 // Pause sound when the app goes to the background.
 document.addEventListener("visibilitychange", () => {
