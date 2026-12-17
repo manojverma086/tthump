@@ -69,9 +69,14 @@ import {
   copyDue,
   copyMoveFor,
   copyPrompt,
-  COPY_MS
-} from "./logic.mjs?v=12";
+  COPY_MS,
+  friendLift,
+  cloudHintDue,
+  cloudHintPrompt,
+  CLOUD_HINT_MS
+} from "./logic.mjs?v=13";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
+import { sceneryArt, skyArt } from "./scenery.mjs?v=1";
 import * as clips from "./voice-store.mjs";
 import {
   tapNotes,
@@ -90,12 +95,12 @@ import {
   blowNotes,
   popNotes,
   dripNotes,
-  rainbowNotes
-} from "./sounds.mjs?v=7";
+  rainbowNotes,
+  kiteNotes
+} from "./sounds.mjs?v=8";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
-const INTRO_KEY = "meadowDay.introSeen";
 const REST_AFTER_SUNSET_MS = 30 * 60 * 1000;
 
 const $ = (id) => document.getElementById(id);
@@ -554,13 +559,23 @@ function showCoplay(all, el = $("coplay")) {
   const lines = settings.tips ? all : [];
   el.innerHTML = "";
   for (const l of lines) {
-    const span = document.createElement("span");
-    span.className = "coplay-line";
-    span.lang = l.lang;
-    span.textContent = l.text;
-    el.appendChild(span);
+    // A Hindi line shows in Devanagari, with the Roman spelling small under it.
+    if (l.deva) {
+      el.appendChild(coplaySpan("coplay-line coplay-deva", l.lang, l.deva));
+      el.appendChild(coplaySpan("coplay-roman", l.lang, l.text));
+    } else {
+      el.appendChild(coplaySpan("coplay-line", l.lang, l.text));
+    }
   }
   el.hidden = lines.length === 0;
+}
+
+function coplaySpan(className, lang, text) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.lang = lang;
+  span.textContent = text;
+  return span;
 }
 
 function setPhase(phase) {
@@ -591,7 +606,8 @@ HIDING_SPOTS.forEach((spot, i) => {
   btn.className = "spot";
   btn.dataset.index = String(i);
   btn.setAttribute("aria-label", spot.en);
-  btn.innerHTML = `<span class="peeker" aria-hidden="true"></span><span class="cover" aria-hidden="true">${spot.emoji}</span>`;
+  // Drawn hiding places, in the same style as the animals (emoji only if a drawing is missing).
+  btn.innerHTML = `<span class="peeker" aria-hidden="true"></span><span class="cover" aria-hidden="true">${sceneryArt(spot.id) || spot.emoji}</span>`;
   btn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     tapSpot(i);
@@ -620,7 +636,7 @@ function hideNextAnimal(announce) {
     el.querySelectorAll(".buddy").forEach((b) => b.remove());
     const peeker = el.querySelector(".peeker");
     setState(peeker, null);
-    peeker.classList.remove("is-tap1", "is-tap2", ...SURPRISE_MOVES);
+    peeker.classList.remove("is-tap1", "is-tap2", "is-lifted", ...SURPRISE_MOVES);
     peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
   peekCaption.textContent = "";
@@ -709,6 +725,7 @@ async function tapSpot(i) {
   peek.revealed = true;
   peek.finds++;
   el.classList.remove("hint");
+  liftFriend(el);
   el.classList.add("reveal");
   tapSound(a.id, "is-tap1");
   peekCaption.textContent = `${a.hi} · ${a.en}`;
@@ -734,6 +751,39 @@ async function tapSpot(i) {
   });
   planLeave();
 }
+
+/*
+ * A found friend springs up out of its hiding place into the open sky,
+ * big and clear of every hiding place and of the grown-up's line
+ * (friendLift in logic.mjs works out where).
+ */
+function liftFriend(spotEl) {
+  const peeker = spotEl.querySelector(".peeker");
+  if (!peeker) return;
+  const r = spotEl.getBoundingClientRect();
+  const parentBar = meadowEl.querySelector(".parent-bar").getBoundingClientRect();
+  const coplay = $("coplay");
+  const coplayBottom = coplay.hidden ? 0 : coplay.getBoundingClientRect().bottom;
+  const plan = friendLift({
+    spot: { left: r.left, top: r.top, width: r.width, height: r.height },
+    peekerSize: peeker.offsetHeight,
+    sceneryTop: spotsEl.getBoundingClientRect().top,
+    skyTop: Math.max(parentBar.bottom, coplayBottom) + 8,
+    viewWidth: window.innerWidth,
+    viewHeight: window.innerHeight
+  });
+  peeker.style.setProperty("--lift-x", plan.dx + "px");
+  peeker.style.setProperty("--lift-y", plan.dy + "px");
+  peeker.style.setProperty("--lift-s", String(plan.scale));
+  peeker.classList.add("is-lifted");
+}
+// Phone turned or window resized: the found friend finds its place again.
+window.addEventListener("resize", () => {
+  if (peek.revealed && !peek.leaving) {
+    const el = spotEls()[peek.spot];
+    if (el) liftFriend(el);
+  }
+});
 
 function flutter(fromEl) {
   const b = document.createElement("span");
@@ -1029,6 +1079,11 @@ $("toFeed").addEventListener("click", () => { ensureAudio(); if (activeScene !==
 let session = null;
 let pausedAt = null;
 let clock = null;
+// Play time this session (the clock's ticks, so pauses don't count), the
+// cloud hints shown so far, and whether it has rained yet.
+let playedMs = 0;
+let cloudHints = 0;
+let rainedThisPlay = false;
 
 /*
  * The play clock stops while a grown-up is in settings or recording, and
@@ -1049,8 +1104,10 @@ function resumeClock(reason) {
 
 function startPlay() {
   ensureAudio();
-  markIntroSeen();
   pauseReasons.clear();
+  playedMs = 0;
+  cloudHints = 0;
+  rainedThisPlay = false;
   pausedAt = null;
   session = createSession(settings.minutes, Date.now());
   try { localStorage.removeItem(NIGHT_KEY); } catch { /* ignore */ }
@@ -1066,6 +1123,8 @@ function startPlay() {
 
 function tick() {
   if (!session || pausedAt || document.hidden) return;
+  playedMs += 1000;
+  maybeCloudHint();
   const phase = sessionPhase(session, Date.now());
   if (phase === "evening") setPhase("evening");
   if (phase === "night") endIfNight();
@@ -1243,6 +1302,8 @@ function updateVoicesCount() {
 $("openVoices").addEventListener("click", () => showPanelVoices(true));
 $("voicesBack").addEventListener("click", () => showPanelVoices(false));
 $("startGuided").addEventListener("click", () => openGuided());
+// The 2-minute recording, easy to find: first thing under the settings.
+$("quickRecord").addEventListener("click", () => openGuided());
 
 function closeParent() {
   settings.childName = $("childName").value;
@@ -1261,6 +1322,7 @@ function closeParent() {
   resumeClock("panel");
   if (session && minutesChanged) session = createSession(settings.minutes, Date.now());
   refreshCoplay();
+  markLangButtons();
   markActivity();
 }
 
@@ -1490,6 +1552,19 @@ const skyClouds = Array.from(meadowEl.querySelectorAll(".sky .cloud"));
 const grassEl = meadowEl.querySelector(".grass");
 const SKY_PAD = 30;
 
+// Life in the top half of the sky: a smiling sun, a kite on its string and
+// a few birds gliding past now and then. All drawn in scenery.mjs.
+sunEl.innerHTML = skyArt("sunface");
+const skyEl = meadowEl.querySelector(".sky");
+const kiteEl = document.createElement("span");
+kiteEl.className = "kite";
+kiteEl.innerHTML = skyArt("kite");
+skyEl.appendChild(kiteEl);
+const birdsEl = document.createElement("span");
+birdsEl.className = "birds";
+birdsEl.innerHTML = skyArt("birds");
+skyEl.appendChild(birdsEl);
+
 function bounce(el, frames, ms) {
   if (el && typeof el.animate === "function") el.animate(frames, { duration: ms, easing: "ease-out" });
 }
@@ -1511,6 +1586,7 @@ meadowEl.addEventListener("pointerdown", (e) => {
   const point = { x: e.clientX, y: e.clientY };
   const where = skyTapTarget(point, {
     sun: sunEl.getBoundingClientRect(),
+    kite: kiteEl.querySelector(".kite-body").getBoundingClientRect(),
     clouds: skyClouds.map((c) => c.getBoundingClientRect()),
     skyBottom: grassEl.getBoundingClientRect().top + 20
   }, SKY_PAD);
@@ -1519,6 +1595,10 @@ meadowEl.addEventListener("pointerdown", (e) => {
   if (where === "sun") {
     bounce(sunEl, [{ scale: "1" }, { scale: "1.25" }, { scale: "0.95" }, { scale: "1" }], 600);
     playNotes(sunNotes());
+  } else if (where === "kite") {
+    // The kite swoops round in a loop: "wheee!"
+    replay(kiteEl, "is-looping");
+    playNotes(kiteNotes());
   } else if (where === "cloud") {
     const cloud = skyClouds.find((c) => isNearTarget(point, c.getBoundingClientRect(), SKY_PAD));
     bounce(cloud, [{ scale: "1" }, { scale: "1.2 0.8" }, { scale: "0.95 1.08" }, { scale: "1" }], 550);
@@ -1536,7 +1616,6 @@ meadowEl.addEventListener("pointerdown", (e) => {
 // drops fall to the grass, flowers pop up where they land, and when the
 // rain stops a rainbow comes out. Then the sky rests a while before the
 // next shower, so it stays a treat. No thunder, nothing loud.
-const skyEl = meadowEl.querySelector(".sky");
 let cloudTaps = [];
 let lastRainAt = 0;
 
@@ -1556,6 +1635,7 @@ function visibleFriend() {
 }
 
 function startRain(cloud) {
+  rainedThisPlay = true;
   const c = cloud.getBoundingClientRect();
   const groundY = grassEl.getBoundingClientRect().top + 30;
   const rain = document.createElement("div");
@@ -1648,6 +1728,41 @@ function rainSound(seconds) {
   src.start(t);
 }
 
+/* ---------------- a hint that clouds can be tapped ---------------- */
+
+// Most grown-ups never found the rain. After a little play with no rain
+// yet, a cloud on screen bounces with a pointing hand, and the grown-up's
+// line says "Tap a cloud 3 times: rain!" for a few seconds. Twice at most.
+function maybeCloudHint() {
+  if (!cloudHintDue(playedMs, cloudHints, rainedThisPlay)) return;
+  if (!screens.meadow.classList.contains("is-active") || meadowEl.classList.contains("is-raining")) return;
+  if (isBusy(peek) || isBusy(feed)) return; // not over a friend's moment
+  const w = window.innerWidth;
+  const cloud = skyClouds.find((c) => {
+    const r = c.getBoundingClientRect();
+    return r.left > 10 && r.right < w - 10;
+  });
+  if (!cloud) return; // both clouds are drifting past the edge; try again next second
+  cloudHints++;
+  replay(cloud, "is-hinting");
+  const hand = document.createElement("span");
+  hand.className = "cloud-hand";
+  hand.textContent = "👆";
+  hand.setAttribute("aria-hidden", "true");
+  cloud.appendChild(hand);
+  setTimeout(() => {
+    hand.remove();
+    cloud.classList.remove("is-hinting");
+  }, 3600);
+  const line = $("coplay");
+  showCoplay(cloudHintPrompt(settings.lang));
+  const shown = line.innerHTML;
+  // Then back to the line for the moment, unless something newer took its place.
+  setTimeout(() => {
+    if (line.innerHTML === shown) refreshCoplay();
+  }, CLOUD_HINT_MS);
+}
+
 /* ---------------- bubbles ---------------- */
 
 // A bubble wand in the grass: a tap blows a few soft bubbles that drift up
@@ -1681,6 +1796,7 @@ function blowBubble(b, from) {
   const el = document.createElement("span");
   el.className = "bubble";
   el.setAttribute("aria-hidden", "true");
+  el.style.setProperty("--hue", String(b.hue));
   el.style.width = el.style.height = b.size + "px";
   el.style.left = from.left + from.width / 2 - b.size / 2 + "px";
   el.style.top = from.top + from.height / 2 - b.size / 2 + "px";
@@ -1863,26 +1979,21 @@ document.addEventListener("visibilitychange", () => {
 
 clips.listClipKeys().then((keys) => (clipKeys = new Set(keys))).catch(() => {});
 
-/* ---------------- first visit: play together, and the language ---------------- */
+/* ---------------- every start: play together, and the language ---------------- */
 
-function introSeen() {
-  try { return localStorage.getItem(INTRO_KEY) === "1"; } catch { return true; }
-}
-function markIntroSeen() {
-  try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* private mode */ }
-  $("intro").hidden = true;
-}
+// The play-together tips and the language choice show on every start, not
+// only the first visit: a grandparent or a nanny playing the next day needs
+// them too (100 testers, Dec 16). The tips follow the language picked:
+// Devanagari for Hindi, English for English, both for both.
 function markLangButtons() {
   document.querySelectorAll(".lang-btn").forEach((b) => {
     const on = b.dataset.lang === settings.lang;
     b.classList.toggle("is-on", on);
     b.setAttribute("aria-checked", String(on));
   });
+  $("intro").dataset.lang = settings.lang;
 }
-if (!introSeen()) {
-  $("intro").hidden = false;
-  markLangButtons();
-}
+markLangButtons();
 document.querySelectorAll(".lang-btn").forEach((b) => {
   b.addEventListener("click", () => {
     settings.lang = b.dataset.lang;

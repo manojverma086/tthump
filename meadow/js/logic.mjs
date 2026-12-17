@@ -380,14 +380,16 @@ export function nudgeDue(lastActivityAt, now, nudgesSoFar) {
 /* ---------------- the sky answers too ---------------- */
 
 /**
- * What a tap on the open sky lands on: "sun", "cloud", "sky", or null for
- * the ground. Small fingers miss, so the sun and clouds count `pad` pixels
- * around them. rects: { sun, clouds: [rect...], skyBottom } in page pixels.
+ * What a tap on the open sky lands on: "sun", "kite", "cloud", "sky", or
+ * null for the ground. Small fingers miss, so the sun, kite and clouds count
+ * `pad` pixels around them. rects: { sun, kite, clouds: [rect...], skyBottom }
+ * in page pixels.
  */
 export function skyTapTarget(point, rects, pad = 30) {
   if (!point || !rects) return null;
   const near = (r) => Boolean(r) && isNearTarget(point, r, pad);
   if (near(rects.sun)) return "sun";
+  if (near(rects.kite)) return "kite";
   if ((rects.clouds || []).some(near)) return "cloud";
   if (Number.isFinite(rects.skyBottom) && point.y < rects.skyBottom) return "sky";
   return null;
@@ -405,33 +407,61 @@ export function tipLanguages(mode) {
 const isFeminine = (a) => /kehti/.test(ANIMAL_SAYS[a.id]?.hi || "");
 
 /**
+ * Each animal's call in Devanagari, for the grown-up's line. Many Hindi-first
+ * parents read Roman Hindi slowly (100 testers, Dec 16), so every Hindi line
+ * shows in Devanagari too.
+ */
+export const HINDI_CALLS = {
+  cow: "मू मू!",
+  dog: "भौं भौं!",
+  cat: "म्याऊँ म्याऊँ!",
+  crow: "का का!",
+  parrot: "मिट्ठू मिट्ठू!",
+  monkey: "ऊ ऊ आ आ!",
+  elephant: "पाऊँ!",
+  hen: "कुक कुक कुक!"
+};
+
+/** One tip as shown: Hindi lines carry `deva` (Devanagari) beside the Roman `text`. */
+function tipLines(mode, tip) {
+  return tipLanguages(mode)
+    .map((l) => (l === "hi" ? { lang: l, text: tip.hi, deva: tip.deva } : { lang: l, text: tip.en }))
+    .filter((x) => x.text);
+}
+
+/**
  * One short line for the grown-up, shown in the sky during play, so the
  * parent always has something to say or do with the child. Toddlers don't
  * read; this is for the adult. moment: "hiding" (an animal is hiding),
  * "found" (it just popped out), "hungry" (a friend waits for food) or
- * "night" (the sunset). Returns [{ lang, text }], or [] when there is nothing.
+ * "night" (the sunset). Returns [{ lang, text, deva? }] (deva on Hindi lines),
+ * or [] when there is nothing.
  */
 export function coplayPrompt(moment, animalId, mode) {
   const a = animalById[animalId];
-  const langs = tipLanguages(mode);
-  const line = (l) => {
-    if (moment === "night") return l === "hi" ? "Har dost ko bye bye bolo" : "Wave bye bye to each friend";
-    if (!a) return "";
+  const tip = () => {
+    if (moment === "night") return { hi: "Har dost ko bye bye bolo", deva: "हर दोस्त को बाय बाय बोलो", en: "Wave bye bye to each friend" };
+    if (!a) return null;
+    const name = HINDI_SPEECH.animal[a.id];
     if (moment === "hiding") {
-      return l === "hi"
-        ? `Poochho: "${a.hi} kahan ${isFeminine(a) ? "chhupi" : "chhupa"} hai?"`
-        : `Ask: "Where's the ${a.en.toLowerCase()}?"`;
+      const hid = isFeminine(a) ? ["chhupi", "छुपी"] : ["chhupa", "छुपा"];
+      return {
+        hi: `Poochho: "${a.hi} kahan ${hid[0]} hai?"`,
+        deva: `पूछो: "${name} कहाँ ${hid[1]} है?"`,
+        en: `Ask: "Where's the ${a.en.toLowerCase()}?"`
+      };
     }
     if (moment === "found") {
-      return l === "hi" ? `Saath mein bolo: "${a.call}"` : `Say "${a.call}" together`;
+      return { hi: `Saath mein bolo: "${a.call}"`, deva: `साथ में बोलो: "${HINDI_CALLS[a.id]}"`, en: `Say "${a.call}" together` };
     }
     if (moment === "hungry") {
       const f = foodById[a.food];
-      return l === "hi" ? `${f.hi} ki taraf ishaara karo` : `Point to the ${f.en.toLowerCase()} together`;
+      return { hi: `${f.hi} ki taraf ishaara karo`, deva: `${HINDI_SPEECH.food[f.id]} की तरफ़ इशारा करो`, en: `Point to the ${f.en.toLowerCase()} together` };
     }
-    return "";
+    return null;
   };
-  return langs.map((l) => ({ lang: l, text: line(l) })).filter((x) => x.text);
+  const t = tip();
+  return t ? tipLines(mode, t) : [];
 }
 
 /**
@@ -515,17 +545,17 @@ export function buddyFor(animalId, rng = Math.random, pool = ANIMALS) {
 }
 
 const SURPRISE_TIPS = {
-  sneeze: { hi: 'Saath mein bolo: "Aaa-chhoo!"', en: 'Say "Aaa-choo!" together' },
-  hiccup: { hi: '"Hichki!" Saath mein hanso', en: '"Hic!" Giggle together' },
-  hat:    { hi: 'Poochho: "Topi kiski hai?"', en: 'Ask: "Whose hat is that?"' },
-  buddy:  { hi: 'Poochho: "Yeh kaun aaya?"', en: 'Ask: "Who came to play?"' }
+  sneeze: { hi: 'Saath mein bolo: "Aaa-chhoo!"', deva: 'साथ में बोलो: "आ-छू!"', en: 'Say "Aaa-choo!" together' },
+  hiccup: { hi: '"Hichki!" Saath mein hanso', deva: '"हिचकी!" साथ में हँसो', en: '"Hic!" Giggle together' },
+  hat:    { hi: 'Poochho: "Topi kiski hai?"', deva: 'पूछो: "टोपी किसकी है?"', en: 'Ask: "Whose hat is that?"' },
+  buddy:  { hi: 'Poochho: "Yeh kaun aaya?"', deva: 'पूछो: "यह कौन आया?"', en: 'Ask: "Who came to play?"' }
 };
 
-/** The grown-up's line for a surprise, like coplayPrompt: [{ lang, text }]. */
+/** The grown-up's line for a surprise, like coplayPrompt: [{ lang, text, deva? }]. */
 export function surprisePrompt(kind, mode) {
   const tip = SURPRISE_TIPS[kind];
   if (!tip) return [];
-  return tipLanguages(mode).map((l) => ({ lang: l, text: tip[l] }));
+  return tipLines(mode, tip);
 }
 
 /* ---------------- bubbles (Dec 16, 2026) ---------------- */
@@ -552,14 +582,23 @@ export const BUTTERFLY_EVERY = 3;
 export const WAND_REST_MS = 600;
 
 /**
+ * Bubble colours, as hues: pink, orange, yellow, green, purple and blue.
+ * Pale outlines vanished against the light blue sky (100 testers, Dec 16),
+ * so each bubble now has a real colour; one blow brings different ones.
+ */
+export const BUBBLE_HUES = [330, 28, 48, 130, 275, 205];
+
+/**
  * The bubbles for one blow of the wand, given how many are already on
  * screen. Each: { size px, dx px sideways drift, rise (share of the screen
- * height), ms, delay ms }. Never more than MAX_BUBBLES on screen.
+ * height), ms, delay ms, hue }. Never more than MAX_BUBBLES on screen.
  */
 export function bubbleBatch(onScreen = 0, rng = Math.random) {
   const n = Math.max(0, Math.min(BUBBLES_PER_BLOW, MAX_BUBBLES - onScreen));
   const between = (lo, hi) => Math.round(lo + rng() * (hi - lo));
+  const firstHue = Math.floor(rng() * BUBBLE_HUES.length) % BUBBLE_HUES.length;
   return Array.from({ length: n }, (_, i) => ({
+    hue: BUBBLE_HUES[(firstHue + i) % BUBBLE_HUES.length],
     size: between(MIN_BUBBLE_PX, MAX_BUBBLE_PX),
     dx: between(30, 260) * (rng() < 0.25 ? -0.3 : 1),
     rise: Math.round((0.55 + rng() * 0.3) * 100) / 100,
@@ -617,11 +656,38 @@ export function rainFlowers(rng = Math.random, count = FLOWERS_PER_RAIN) {
   }));
 }
 
-const RAIN_TIP = { hi: 'Saath mein bolo: "Tip tip tip!"', en: 'Make rain sounds: "Pitter patter!"' };
+const RAIN_TIP = { hi: 'Saath mein bolo: "Tip tip tip!"', deva: 'साथ में बोलो: "टिप टिप टिप!"', en: 'Make rain sounds: "Pitter patter!"' };
 
-/** The grown-up's line while it rains, like coplayPrompt: [{ lang, text }]. */
+/** The grown-up's line while it rains, like coplayPrompt: [{ lang, text, deva? }]. */
 export function rainPrompt(mode) {
-  return tipLanguages(mode).map((l) => ({ lang: l, text: RAIN_TIP[l] }));
+  return tipLines(mode, RAIN_TIP);
+}
+
+/*
+ * The rain was a secret most grown-ups never found (100 testers, Dec 16).
+ * If it hasn't rained yet, the game shows a small hint after a little play:
+ * a cloud bounces with a pointing hand, and the grown-up's line says what
+ * to do. At most twice a session, and never once it has rained.
+ */
+/** Play time before the first cloud hint. */
+export const CLOUD_HINT_FIRST_MS = 30000;
+/** Time between the first and second hint. */
+export const CLOUD_HINT_AGAIN_MS = 120000;
+export const MAX_CLOUD_HINTS = 2;
+/** How long the hint line stays in the sky. */
+export const CLOUD_HINT_MS = 6000;
+
+/** Is a cloud hint due? playedMs: play so far; shown: hints so far; rained: has it rained this session. */
+export function cloudHintDue(playedMs, shown = 0, rained = false) {
+  if (rained || !(shown < MAX_CLOUD_HINTS) || !Number.isFinite(playedMs)) return false;
+  return playedMs >= CLOUD_HINT_FIRST_MS + shown * CLOUD_HINT_AGAIN_MS;
+}
+
+const CLOUD_TIP = { hi: "Badal ko 3 baar chhuo: baarish!", deva: "बादल को 3 बार छुओ: बारिश!", en: "Tap a cloud 3 times: rain!" };
+
+/** The grown-up's line for the cloud hint, like coplayPrompt: [{ lang, text, deva? }]. */
+export function cloudHintPrompt(mode) {
+  return tipLines(mode, CLOUD_TIP);
 }
 
 /* ---------------- copy me moves (Dec 16, 2026) ---------------- */
@@ -659,9 +725,61 @@ export function copyMoveFor(animalId) {
   return COPY_MOVES[animalId]?.move || null;
 }
 
-const COPY_TIP = { hi: "Aap bhi saath mein karo!", en: "Do the move together!" };
+const COPY_TIP = { hi: "Aap bhi saath mein karo!", deva: "आप भी साथ में करो!", en: "Do the move together!" };
 
-/** The grown-up's line during a copy-me, like coplayPrompt: [{ lang, text }]. */
+/** The grown-up's line during a copy-me, like coplayPrompt: [{ lang, text, deva? }]. */
 export function copyPrompt(mode) {
-  return tipLanguages(mode).map((l) => ({ lang: l, text: COPY_TIP[l] }));
+  return tipLines(mode, COPY_TIP);
+}
+
+/* ---------------- a found friend fills the sky (Dec 17, 2026) ---------------- */
+
+/*
+ * A found friend used to pop up small, half over the house and the bush,
+ * with the top half of the phone empty. Now it springs up out of its hiding
+ * place into the open sky above all the hiding places, big, standing on top
+ * of the scenery and clear of the grown-up's line.
+ */
+/** The found friend's size, as a share of the screen's shorter side... */
+export const FOUND_SIZE_SHARE = 0.46;
+/** ...but no bigger than this, and no smaller than this, in px. */
+export const MAX_FOUND_PX = 240;
+export const MIN_FOUND_PX = 120;
+/** How far its feet tuck down over the top of the hiding places, in px. */
+export const FOUND_TUCK_PX = 10;
+/** Room kept free at the screen's sides, in px. */
+export const FOUND_SIDE_PX = 8;
+
+/**
+ * Where a found friend goes. All in page pixels:
+ *   spot: the hiding place's box { left, top, width, height } (untransformed)
+ *   peekerSize: the friend's drawn size at scale 1
+ *   bottomShare: how far up the spot the friend's box sits (CSS bottom: 30%)
+ *   sceneryTop: the top of the hiding places (the whole row, or rows)
+ *   skyTop: the highest the friend may reach (below the buttons and the grown-up's line)
+ *   viewWidth, viewHeight: the screen
+ * Returns { dx, dy, scale, size }: the move from its resting place, and its size.
+ */
+export function friendLift({ spot, peekerSize, bottomShare = 0.3, sceneryTop, skyTop = 0, viewWidth, viewHeight }) {
+  const fallback = { dx: 0, dy: 0, scale: 1, size: peekerSize || 0 };
+  const nums = [spot?.left, spot?.top, spot?.width, spot?.height, peekerSize, sceneryTop, viewWidth, viewHeight];
+  if (!nums.every(Number.isFinite) || !(peekerSize > 0)) return fallback;
+  const room = sceneryTop + FOUND_TUCK_PX - skyTop;
+  const wanted = Math.min(MAX_FOUND_PX, Math.min(viewWidth, viewHeight) * FOUND_SIZE_SHARE);
+  const size = Math.round(Math.max(Math.min(MIN_FOUND_PX, wanted), Math.min(wanted, room)));
+  // Feet on top of the scenery; if there isn't room, as high as allowed.
+  let top = sceneryTop + FOUND_TUCK_PX - size;
+  if (top < skyTop) top = skyTop;
+  const half = size / 2;
+  const spotCx = spot.left + spot.width / 2;
+  const cx = Math.min(Math.max(spotCx, half + FOUND_SIDE_PX), Math.max(half + FOUND_SIDE_PX, viewWidth - half - FOUND_SIDE_PX));
+  const cy = top + half;
+  // Its resting centre: horizontally in the spot's middle, its box's bottom bottomShare up the spot.
+  const restCy = spot.top + spot.height * (1 - bottomShare) - peekerSize / 2;
+  return {
+    dx: Math.round(cx - spotCx),
+    dy: Math.round(cy - restCy),
+    scale: Math.round((size / peekerSize) * 1000) / 1000,
+    size
+  };
 }

@@ -186,6 +186,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .coplay-line { display: block; }
 .coplay-line + .coplay-line { font-size: 13px; opacity: 0.8; }
+/* Hindi tips: the Devanagari line leads, the same words in English letters sit small under it. */
+.coplay-deva { font-size: 16px; line-height: 1.35; }
+.coplay-roman { display: block; font-size: 12px; font-weight: 600; opacity: 0.7; }
 .coplay--night { position: static; transform: none; margin-top: 10px; background: rgba(255, 255, 255, 0.15); color: var(--cream); }
 
 /* ---------------- clouds ---------------- */
@@ -989,4 +992,130 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   20%  { transform: translate(-50%, -30%) scale(1); }
   80%  { transform: translate(-50%, -30%) scale(1); opacity: 1; }
   100% { transform: translate(-50%, 30%) scale(0.2); opacity: 0; }
+}
+
+/* ---------- a fuller meadow (scenery art, found friend in the sky, sky life) ---------- */
+
+/* Hiding places are drawn in the same ink-outline style as the animals. */
+.cover svg.scenery { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* A found friend springs up above every hiding place, big, into the open sky.
+   js/app.mjs liftFriend sets the three numbers from logic.mjs friendLift. */
+.spot.reveal .peeker.is-lifted {
+  transform: translate(calc(-50% + var(--lift-x, 0px)), var(--lift-y, 0px)) scale(var(--lift-s, 1));
+  transition: transform 0.6s cubic-bezier(.3, 1.35, .5, 1), opacity 0.2s ease;
+}
+.spot.wiggle .peeker.is-lifted { animation: wiggle-lifted 0.5s ease; }
+@keyframes wiggle-lifted {
+  0%, 100% { transform: translate(calc(-50% + var(--lift-x, 0px)), var(--lift-y, 0px)) scale(var(--lift-s, 1)) rotate(0); }
+  25% { transform: translate(calc(-50% + var(--lift-x, 0px)), calc(var(--lift-y, 0px) - 8px)) scale(var(--lift-s, 1)) rotate(-10deg); }
+  75% { transform: translate(calc(-50% + var(--lift-x, 0px)), calc(var(--lift-y, 0px) - 8px)) scale(var(--lift-s, 1)) rotate(10deg); }
+}
+
+/* Bubbles in real colour: each one gets its own hue (logic.mjs BUBBLE_HUES). */
+.bubble {
+  background:
+    radial-gradient(circle at 30% 28%, rgba(255, 255, 255, 0.95) 0 10%, transparent 11%),
+    radial-gradient(circle at 50% 50%, hsl(var(--hue, 205) 90% 75% / 0.28) 45%, hsl(var(--hue, 205) 85% 62% / 0.6) 75%, hsl(var(--hue, 205) 90% 55% / 0.85) 92%, rgba(255, 255, 255, 0.8) 100%);
+  box-shadow: inset 0 0 0 3px hsl(var(--hue, 205) 85% 58% / 0.7), 0 2px 10px hsl(var(--hue, 205) 70% 40% / 0.25);
+}
+
+/* The sun has a sleepy smiling face. */
+.sun-disc svg { display: block; width: 100%; height: 100%; }
+
+/* A kite in the empty top of the sky: it sways, and loops when tapped. */
+.kite {
+  position: absolute;
+  left: 7%;
+  top: 24%;
+  width: clamp(54px, 13vmin, 84px);
+  pointer-events: none;
+  transform-origin: 50% 30%;
+  animation: kite-sway 5s ease-in-out infinite;
+}
+.kite svg { display: block; width: 100%; height: auto; overflow: visible; }
+.kite .kite-tail { transform-origin: 50% 0; animation: kite-tail 1.6s ease-in-out infinite; }
+.kite.is-looping { animation: kite-loop 1s cubic-bezier(.4, 0, .3, 1); }
+@keyframes kite-sway {
+  0%, 100% { transform: translate(0, 0) rotate(-6deg); }
+  50% { transform: translate(10px, -8px) rotate(6deg); }
+}
+@keyframes kite-tail {
+  0%, 100% { transform: skewX(-6deg); }
+  50% { transform: skewX(6deg); }
+}
+@keyframes kite-loop {
+  0% { transform: translate(0, 0) rotate(0); }
+  40% { transform: translate(14px, -26px) rotate(200deg) scale(1.1); }
+  100% { transform: translate(0, 0) rotate(360deg); }
+}
+
+/* A few birds glide across now and then. They are only to look at. */
+.birds {
+  position: absolute;
+  left: -120px;
+  top: 30%;
+  width: clamp(60px, 15vmin, 96px);
+  pointer-events: none;
+  opacity: 0.85;
+  animation: birds-glide 26s linear infinite;
+  animation-delay: -8s;
+}
+.birds svg { display: block; width: 100%; height: auto; }
+@keyframes birds-glide {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(calc(50vw + 60px), -18px); }
+  60%, 100% { transform: translate(calc(100vw + 240px), 6px); }
+}
+
+/* No rain yet after a while: one cloud bobs and a little hand shows where to tap. */
+.cloud.is-hinting { animation-play-state: paused; }
+.cloud.is-hinting::before { animation: cloud-bob 0.9s ease-in-out 3; }
+@keyframes cloud-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.cloud-hand {
+  position: absolute;
+  left: 50%;
+  top: 70%;
+  font-size: 34px;
+  font-family: var(--emoji);
+  line-height: 1;
+  pointer-events: none;
+  animation: tapHand 0.9s ease-in-out infinite;
+}
+
+/* The play-together card now shows on every start, in the chosen language. */
+.intro-card[data-lang="hi"] .i-en,
+.intro-card[data-lang="en"] .i-hi { display: none; }
+.intro-card[data-lang="both"] .i-hi { display: block; font-size: 0.9em; opacity: 0.75; }
+.intro-steps li + li { margin-top: 2px; }
+.start { padding-bottom: 118px; }
+@media (max-height: 760px) {
+  .sun-btn { width: clamp(110px, 30vmin, 180px); font-size: clamp(54px, 15vmin, 90px); }
+  .start-title { margin-top: 6px; font-size: clamp(28px, 7vmin, 40px); }
+  .start { gap: 6px; }
+}
+@media (max-height: 680px) {
+  .start-friends { display: none; }
+  .intro-card { font-size: 13px; padding: 8px 12px 10px; }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  .start { padding-bottom: 60px; }
+  .intro-card[data-lang="both"] .i-hi { display: none; }
+}
+
+/* Grown-ups: the 6-line quick recording is the first big button in the panel. */
+.big-btn--record {
+  background: linear-gradient(180deg, #fff3b0, var(--sun));
+  border-color: var(--sun-edge);
+}
+.big-btn--record .big-btn-note { display: block; }
+.more-lines-box { margin-top: 14px; }
+.more-lines-box > summary { cursor: pointer; font-weight: 800; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kite, .kite .kite-tail, .birds { animation: none; }
+  .birds { display: none; }
 }
