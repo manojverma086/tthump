@@ -2,12 +2,17 @@
 /* =========================================================
    Make Meadow Day's narrator clips with Sarvam Bulbul.
 
-   Run once on your own computer:
+   On GitHub: Actions > "Narrator clips (Sarvam Bulbul)" > Run workflow
+   makes the missing clips with the SARVAM_KEY secret and pushes them to a
+   new branch; then run `npm run level-narrator` on that branch.
+
+   Or on your own computer:
      cp .env.example .env        # then put your SARVAM_API_KEY in .env
      npm run meadow-voices -- --dry-run   # see what will be recorded
      npm run meadow-voices               # make the clips
 
-   Writes meadow/audio/narrator/*.mp3 and manifest.json. Commit those and
+   Writes meadow/audio/narrator/*.mp3 and manifest.json. Run
+   `npm run level-narrator` to even out the new clips, then commit and
    push; every phone then hears these voices, even offline. Your key is
    only read from .env or the environment and is never written anywhere.
 
