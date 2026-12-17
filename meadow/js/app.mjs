@@ -15,7 +15,7 @@ import {
   PHRASE_LABELS,
   SESSION_MINUTES,
   foodById
-} from "./data.mjs?v=4";
+} from "./data.mjs?v=5";
 import {
   normalizeSettings,
   turnLanguages,
@@ -70,7 +70,7 @@ import {
   copyMoveFor,
   copyPrompt,
   COPY_MS
-} from "./logic.mjs?v=11";
+} from "./logic.mjs?v=12";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import * as clips from "./voice-store.mjs";
 import {
@@ -396,8 +396,8 @@ function playNotes(notes) {
 
 /*
  * An animal's own voice, in a mood (hello, happy or notThis). Its sound comes
- * from, in order: a family recording of the call, the bundled clip (dog, cat,
- * monkey, elephant), else the call made in code (sounds.mjs). A recording is
+ * from, in order: a family recording of the call, the bundled clip (every
+ * animal has one), else the call made in code (sounds.mjs) if the clip can't load. A recording is
  * played a little higher for happy and a little lower and softer for "not
  * this one". Never the narrator or the phone's voice: that is the narrator's job.
  * Resolves when the sound has finished (or was cut short by a new tap).

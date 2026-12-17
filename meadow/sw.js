@@ -1,17 +1,17 @@
 /* Meadow Day — offline play.
-   Caches the game's own files and the four bundled animal clips it uses
-   (the other animals' calls are made in code, so there is nothing to fetch).
+   Caches the game's own files and the eight bundled animal clips it uses
+   (each animal's call made in code is only a fallback, with nothing to fetch).
    Shipped narrator clips are cached the first time they play.
    Family recordings live in IndexedDB, not here, and are never uploaded. */
-const CACHE = "meadow-day-v19";
+const CACHE = "meadow-day-v20";
 const FILES = [
   "./",
   "./index.html",
   "./meadow.css?v=11",
   "./characters.css?v=4",
-  "./js/app.mjs?v=19",
-  "./js/data.mjs?v=4",
-  "./js/logic.mjs?v=11",
+  "./js/app.mjs?v=20",
+  "./js/data.mjs?v=5",
+  "./js/logic.mjs?v=12",
   "./js/characters.mjs?v=2",
   "./js/voice-store.mjs",
   "./js/sounds.mjs?v=7",
@@ -23,7 +23,11 @@ const FILES = [
   "../sounds/d-dog.mp3",
   "../sounds/c-cat.mp3",
   "../sounds/m-monkey.mp3",
-  "../sounds/e-elephant.mp3"
+  "../sounds/e-elephant.mp3",
+  "./audio/animals/cow.mp3",
+  "./audio/animals/crow.mp3",
+  "./audio/animals/parrot.mp3",
+  "./audio/animals/hen.mp3"
 ];
 
 self.addEventListener("install", (event) => {
