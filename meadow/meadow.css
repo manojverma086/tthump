@@ -525,6 +525,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .gate-btn--small .gate-label { position: relative; z-index: 1; }
 .gate-btn--small .gate-ring { position: absolute; inset: 4px; width: auto; height: auto; }
 .mute-btn .gate-label { font-family: var(--emoji); }
+.home-gate .gate-label { font-family: var(--emoji); }
 .hold-hint {
   align-self: center;
   padding: 6px 12px;

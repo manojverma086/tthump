@@ -1245,6 +1245,7 @@ holdGate($("voiceGate"), () => openGuided());
 holdGate($("meadowGate"), openParent, GATE_HOLD_MS, showGateHint);
 holdGate($("nightGate"), startPlay);
 holdGate($("nightHome"), goHome);
+holdGate($("homeGate"), goHome, GATE_HOLD_MS, showHomeHint);
 
 /*
  * The way home (A to Z, Rhymes & songs) is for grown-ups: it sits behind a
@@ -1255,9 +1256,19 @@ const gateHint = $("gateHint");
 let gateHintTimer = 0;
 function showGateHint() {
   $("muteHint").hidden = true;
+  $("homeHint").hidden = true;
   gateHint.hidden = false;
   clearTimeout(gateHintTimer);
   gateHintTimer = setTimeout(() => (gateHint.hidden = true), 2200);
+}
+const homeHint = $("homeHint");
+let homeHintTimer = 0;
+function showHomeHint() {
+  $("muteHint").hidden = true;
+  gateHint.hidden = true;
+  homeHint.hidden = false;
+  clearTimeout(homeHintTimer);
+  homeHintTimer = setTimeout(() => (homeHint.hidden = true), 2200);
 }
 function goHome() {
   stopAllSound();
@@ -1956,6 +1967,7 @@ function toggleMute() {
 }
 function showMuteHint() {
   gateHint.hidden = true;
+  homeHint.hidden = true;
   muteHint.hidden = false;
   clearTimeout(muteHintTimer);
   muteHintTimer = setTimeout(() => (muteHint.hidden = true), 1600);
