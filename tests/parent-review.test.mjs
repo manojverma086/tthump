@@ -81,13 +81,21 @@ describe("1. a line for the grown-up during play", () => {
     assert.match(between(app, "function setCoplay(", "function setPhase("), /settings\.tips/);
   });
 
-  it("greets a new family with a 3-line play-together card, shown once", async () => {
+  it("shows the play-together card and language choice on every start, in the chosen language", async () => {
     const [html, app] = await Promise.all([read("meadow/index.html"), read("meadow/js/app.mjs")]);
     const intro = between(html, '<div id="intro"', '<div id="startFriends"');
-    assert.match(intro, /hidden/);
-    assert.equal((intro.match(/<li>/g) || []).length, 3);
-    assert.match(app, /if \(!introSeen\(\)\)/);
-    assert.match(between(app, "function startPlay(", "function tick("), /markIntroSeen\(\)/);
+    assert.doesNotMatch(intro, /hidden/);
+    assert.match(intro, /data-lang=/);
+    const steps = intro.match(/<li>[\s\S]*?<\/li>/g) || [];
+    assert.equal(steps.length, 3);
+    for (const li of steps) {
+      assert.match(li, /class="i-en"/);
+      assert.match(li, /class="i-hi" lang="hi">[^<]*[\u0900-\u097F]/);
+    }
+    assert.match(intro, /class="lang-pick"/);
+    assert.doesNotMatch(app, /introSeen|markIntroSeen/);
+    // The card follows the language the grown-up picks.
+    assert.match(between(app, "function markLangButtons(", "}\n"), /\$\("intro"\)\.dataset\.lang = settings\.lang/);
   });
 });
 

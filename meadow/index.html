@@ -41,7 +41,7 @@
      a child's play should not be tracked. The policy below makes the
      browser refuse any request to another site, so nothing leaves the phone. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-<link rel="stylesheet" href="meadow.css?v=11">
+<link rel="stylesheet" href="meadow.css?v=12">
 <link rel="stylesheet" href="characters.css?v=4">
 </head>
 <body class="phase-day">
@@ -66,14 +66,16 @@
       </button>
       <span class="tap-hand" aria-hidden="true">👆</span>
     </div>
-    <!-- First visit only: how a grown-up plays along, and the language.
+    <!-- Every start: how a grown-up plays along, and the language, so a
+         grandparent or nanny playing the next day sees it too. The tips follow
+         the language picked (data-lang): Hindi in Devanagari, English, or both.
          Toddlers don't read; this card is for the parent. -->
-    <div id="intro" class="intro-card" hidden>
-      <p class="intro-title">Grown-ups: play together</p>
+    <div id="intro" class="intro-card" data-lang="both">
+      <p class="intro-title"><span class="i-en">Grown-ups: play together</span> <span class="i-hi" lang="hi">बड़ों के लिए: साथ में खेलिए</span></p>
       <ol class="intro-steps">
-        <li>Ask "Where's the cow?" and point together.</li>
-        <li>Copy the animal sounds: "Moo moo!"</li>
-        <li>Play ends by itself with a gentle sunset.</li>
+        <li><span class="i-en">Ask "Where's the cow?" and point together.</span> <span class="i-hi" lang="hi">पूछिए "गाय कहाँ है?" और साथ में इशारा कीजिए।</span></li>
+        <li><span class="i-en">Copy the animal sounds: "Moo moo!"</span> <span class="i-hi" lang="hi">जानवरों की आवाज़ साथ में निकालिए: "मू मू!"</span></li>
+        <li><span class="i-en">Play ends by itself with a gentle sunset.</span> <span class="i-hi" lang="hi">खेल अपने-आप सूरज ढलने पर ख़त्म होता है।</span></li>
       </ol>
       <div class="lang-pick" role="radiogroup" aria-label="Language for play">
         <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="hi" lang="hi">हिंदी</button>
@@ -204,7 +206,9 @@
           <span>Show a line for grown-ups during play</span>
         </label>
 
-        <button id="openVoices" class="big-btn" type="button">🎙 Family voices <span id="voicesCount" class="big-btn-note"></span></button>
+        <!-- The quick way in, before the full list: six lines, about two minutes. -->
+        <button id="quickRecord" class="big-btn big-btn--record" type="button">🎙 Record your voice <span class="big-btn-note">6 lines your child hears most, about 2 minutes</span></button>
+        <button id="openVoices" class="big-btn" type="button">🗂 All family voice lines <span id="voicesCount" class="big-btn-note"></span></button>
 
         <details class="field narrator">
           <summary>Narrator voice</summary>
@@ -236,8 +240,11 @@
         <p class="parent-warn-soft">Clearing this browser's data deletes the recordings, so record on the phone your child plays on.</p>
         <button id="startGuided" class="big-btn" type="button">● Record the first 6 lines (about 2 minutes)</button>
         <p id="recordUnsupported" class="parent-warn" hidden>This browser can't record. Try Chrome on Android or Safari on iPhone.</p>
-        <h4 class="more-lines">More lines</h4>
-        <div id="voiceList" class="voice-list"></div>
+        <!-- Every line, folded away so the 6-line recording above comes first. -->
+        <details class="more-lines-box">
+          <summary class="more-lines">Every line, one by one</summary>
+          <div id="voiceList" class="voice-list"></div>
+        </details>
       </section>
 
       <footer class="parent-foot">
@@ -285,6 +292,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=20"></script>
+  <script type="module" src="js/app.mjs?v=21"></script>
 </body>
 </html>

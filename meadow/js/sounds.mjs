@@ -454,3 +454,16 @@ export function rainbowNotes() {
     attack: 0.03
   }));
 }
+
+/* =========================================================
+   The kite in the sky (Dec 17, 2026): a tap sends it on a loop with a
+   soft "wheee" that slides up and back down.
+   ========================================================= */
+
+/** A gentle "wheee": a slide up, then a softer slide down. */
+export function kiteNotes() {
+  return [
+    { freq: 392, to: 784, start: 0, dur: 0.32, gain: 0.07, wave: "sine", attack: 0.03 },
+    { freq: 784, to: 523, start: 0.3, dur: 0.28, gain: 0.05, wave: "sine", attack: 0.02 }
+  ];
+}
