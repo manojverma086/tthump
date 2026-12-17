@@ -1183,8 +1183,27 @@ function holdGate(btn, onOpen, holdMs = GATE_HOLD_MS, onShortPress = null) {
 
 holdGate($("startGate"), openParent);
 holdGate($("voiceGate"), () => openGuided());
-holdGate($("meadowGate"), openParent);
+holdGate($("meadowGate"), openParent, GATE_HOLD_MS, showGateHint);
 holdGate($("nightGate"), startPlay);
+holdGate($("nightHome"), goHome);
+
+/*
+ * The way home (A to Z, Rhymes & songs) is for grown-ups: it sits behind a
+ * hold, in the grown-ups panel and on the sunset screen, never on a toddler's
+ * tap. A quick tap on the settings button only says what holding it does.
+ */
+const gateHint = $("gateHint");
+let gateHintTimer = 0;
+function showGateHint() {
+  $("muteHint").hidden = true;
+  gateHint.hidden = false;
+  clearTimeout(gateHintTimer);
+  gateHintTimer = setTimeout(() => (gateHint.hidden = true), 2200);
+}
+function goHome() {
+  stopAllSound();
+  location.href = "../";
+}
 
 /* ---------------- grown-ups panel ---------------- */
 
@@ -1253,6 +1272,13 @@ function refreshCoplay() {
 }
 
 $("parentClose").addEventListener("click", closeParent);
+// Leaving for the home page keeps whatever was just changed in the panel.
+for (const id of ["homeLink", "footHome"]) {
+  $(id).addEventListener("click", () => {
+    closeParent();
+    stopAllSound();
+  });
+}
 $("parentDone").addEventListener("click", closeParent);
 parentEl.addEventListener("keydown", (e) => { if (e.key === "Escape") closeParent(); });
 
@@ -1813,6 +1839,7 @@ function toggleMute() {
   if (muted) stopAllSound();
 }
 function showMuteHint() {
+  gateHint.hidden = true;
   muteHint.hidden = false;
   clearTimeout(muteHintTimer);
   muteHintTimer = setTimeout(() => (muteHint.hidden = true), 1600);
