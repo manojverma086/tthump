@@ -107,11 +107,13 @@ A recording (family or bundled) is played in the same moods by speed: happy at 1
 | `meadow/audio/animals/crow.mp3` | [Carrion Crow #3](https://bigsoundbank.com/carrion-crow-3-s3463.html), BigSoundBank no. 3463: the second and third caws (0.62 to 1.95 s), softened above 6 kHz | CC0 (public domain) |
 | `meadow/audio/animals/parrot.mp3` | [Cockatiel parakeet #2](https://bigsoundbank.com/cockatiel-parakeet-2-s2770.html) by Joseph Sardin, BigSoundBank no. 2770: the whole soft call (0.10 to 1.22 s); a cockatiel is a small parrot | CC0 (public domain) |
 | `meadow/audio/animals/hen.mp3` | [Hens worried](https://bigsoundbank.com/hens-worried-s1039.html) by Joseph Sardin, BigSoundBank no. 1039: four soft clucks (1.0 to 2.6 s) | CC0 (public domain) |
-| `sounds/d-dog.mp3`, `c-cat.mp3`, `m-monkey.mp3`, `e-elephant.mp3` | Pixabay, as noted in `script.js`; the exact Pixabay pages were not recorded | Pixabay Content License (as stated; not re-checked) |
+| `sounds/d-dog.mp3`, `c-cat.mp3`, `m-monkey.mp3`, `e-elephant.mp3` | Pixabay (the A to Z board's old clips); the exact Pixabay pages were not recorded | Pixabay Content License (as stated; not re-checked) |
+| A to Z board: calls for 22 letters | Written for this game in `js/abc/sounds.mjs`, plus Meadow Day's own code-made calls for dog, cat, monkey and elephant | Our own; no outside licence |
+| A to Z board: cow, hen and parrot | The same three BigSoundBank clips above | CC0 (public domain) |
 
 BigSoundBank's licence page says its "Free and Royalty Free" sounds are CC0: no credit is required, and they may be copied, changed and used commercially. We credit them here anyway. Each clip was cut to one short call, faded in and out so it never clicks, low-cut at 80 Hz, set to the same loudness (about -17 dBFS while sounding, peaks under -1 dBFS) and saved as 96 kbps mono MP3. The game also evens out loudness when a clip plays.
 
-`sounds/c-cat.mp3` is the same file as `sounds/k-koala.mp3`. Before a paid release, replace the four Pixabay clips with recordings whose source page and licence are written here.
+The A to Z board no longer plays any Pixabay clip; its other 22 old clips were removed. Before a paid release, replace the four Pixabay clips that Meadow Day still uses with recordings whose source page and licence are written here.
 
 Licence record for the taps and giggles: these sounds were written for this game as code. No recordings or downloaded files are used, so there is no outside licence to track. The rustle and munch effects in `app.mjs` are made the same way.
 

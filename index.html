@@ -57,13 +57,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://formspree.io http://127.0.0.1:8787 http://127.0.0.1:8788; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io">
 <!-- Bump ASSET_VERSION after CSS/JS changes (Cloudflare caches static files). -->
 <link rel="stylesheet" href="meadow/characters.css?v=4">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
   <!-- ===================== HOME / START SCREEN ===================== -->
   <!-- A few big play areas, each its own page: Meadow Day, Rhymes &    -->
-  <!-- songs and the A to Z sound board. The pictures are drawn in by   -->
+  <!-- songs, Dhol dance party and the A to Z sound board. The pictures are drawn in by   -->
   <!-- js/home-art.mjs. Tapping A to Z is also the real user gesture    -->
   <!-- that unlocks sound for the sound board.                         -->
   <div id="splash" class="splash splash--home">
@@ -75,8 +75,8 @@
     <h1 class="splash-title">Tap &amp; Roar</h1>
     <p class="home-ask">What shall we play? <span lang="hi">क्या खेलें?</span></p>
     <div class="play-areas" role="group" aria-label="Play">
-      <a id="meadowDayLink" class="play-tile play-tile--meadow play-tile--wide meadow-day-launch" href="meadow/">
-        <span class="play-tile-art" data-friends="cow dog parrot" aria-hidden="true"></span>
+      <a id="meadowDayLink" class="play-tile play-tile--meadow meadow-day-launch" href="meadow/">
+        <span class="play-tile-art" data-friends="cow dog" aria-hidden="true"></span>
         <span class="play-tile-name">Meadow Day</span>
         <span class="play-tile-line">A meadow your child plays with you, in Hindi and English, in your family's own voices.</span>
         <span class="play-tile-line play-tile-line--hi" lang="hi">हिंदी और अंग्रेज़ी में, आपके परिवार की आवाज़ में।</span>
@@ -85,6 +85,11 @@
         <span class="play-tile-art" data-friends="elephant" data-props="moon" aria-hidden="true"></span>
         <span class="play-tile-name">Rhymes &amp; songs</span>
         <span class="play-tile-line play-tile-line--hi" lang="hi">कविताएँ और गाने</span>
+      </a>
+      <a id="dholLink" class="play-tile play-tile--dhol" href="dhol/">
+        <span class="play-tile-art" data-friends="monkey" data-dhol="1" aria-hidden="true"></span>
+        <span class="play-tile-name">Dhol dance party</span>
+        <span class="play-tile-line play-tile-line--hi" lang="hi">ढोल डांस पार्टी</span>
       </a>
       <button id="startBtn" class="play-tile play-tile--abc" type="button" aria-label="A to Z animal sounds">
         <span class="play-tile-art play-tile-abc" aria-hidden="true"><span>A</span><span>B</span><span>C</span></span>
@@ -103,7 +108,9 @@
 
     <!-- Parent controls — top edge, away from toddler tap zone -->
     <nav class="parent-bar" aria-label="Parent controls">
-      <a id="homeBtn" class="parent-pill" href="./" aria-label="Home">🏠</a>
+      <!-- Home needs a 3-second hold too, so a toddler's tap stays on the board. -->
+      <a id="homeBtn" class="parent-pill hold-pill" href="./" aria-label="Home: grown-ups press and hold for 3 seconds">🏠</a>
+      <span id="homeHint" class="pill-hint pill-hint--home" role="status" hidden>Hold 3 sec</span>
       <button id="storiesBarBtn" class="parent-pill parent-pill--rhymes" type="button" aria-haspopup="dialog" aria-controls="storiesModal" aria-label="Rhymes &amp; songs">🎵</button>
       <!-- Feedback is for grown-ups: it opens only after a 3-second hold, so a
            child's tap can't reach a form with an email box. -->
@@ -128,7 +135,7 @@
       <p id="idlePrompt" class="idle-prompt">Tap a letter!</p>
       <div id="animalCard" class="animal-card">
         <div class="stage-platform" aria-hidden="true"></div>
-        <span id="animalEmoji" class="animal-emoji">🌻</span>
+        <span id="animalArt" class="animal-art" aria-hidden="true"></span>
         <span id="animalName" class="animal-name"></span>
       </div>
 
@@ -322,7 +329,7 @@
   <script src="js/story-audio.js?v=9"></script>
   <script src="js/sarvam-tts.js?v=9"></script>
   <script src="js/stories.js?v=9"></script>
-  <script src="script.js?v=12"></script>
-  <script type="module" src="js/home-art.mjs?v=1"></script>
+  <script src="script.js?v=13"></script>
+  <script type="module" src="js/home-art.mjs?v=2"></script>
 </body>
 </html>
