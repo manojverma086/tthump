@@ -1,49 +1,29 @@
 /* =========================================================
-   Tap & Roar — logic
-   Animals are emoji; sounds are short MP3 clips from Pixabay
-   (royalty-free via Pixabay — https://pixabay.com/sound-effects/)
-   Web Audio API so key-mashing can overlap cleanly.
+   Tap & Roar — the A to Z board
+   26 friends Indian toddlers know (Cow गाय, Elephant हाथी, Parrot तोता…),
+   drawn in the Meadow Day style, with Hindi names. The letters, pictures
+   and sounds live in js/abc/ (ES modules, loaded below); this file owns
+   the page: start, keys, mute and the grown-up buttons.
+   Sounds are made in code, plus three public-domain (CC0) clips from
+   BigSoundBank for the cow, hen and parrot. Nothing loads from other sites.
    ========================================================= */
 
 (function () {
   "use strict";
 
-  const MAX_SOUND_SEC = 4;
-
-  // ---- Letter -> animal + Pixabay sound clip (bundled in sounds/) ----
-  const ANIMALS = [
-    { letter: "A", name: "Alligator",   emoji: "🐊", sound: "sounds/a-alligator.mp3" },
-    { letter: "B", name: "Bear",        emoji: "🐻", sound: "sounds/b-bear.mp3" },
-    { letter: "C", name: "Cat",         emoji: "🐱", sound: "sounds/c-cat.mp3" },
-    { letter: "D", name: "Dog",         emoji: "🐶", sound: "sounds/d-dog.mp3" },
-    { letter: "E", name: "Elephant",    emoji: "🐘", sound: "sounds/e-elephant.mp3" },
-    { letter: "F", name: "Fox",         emoji: "🦊", sound: "sounds/f-fox.mp3" },
-    { letter: "G", name: "Giraffe",     emoji: "🦒", sound: "sounds/g-giraffe.mp3" },
-    { letter: "H", name: "Horse",       emoji: "🐴", sound: "sounds/h-horse.mp3" },
-    { letter: "I", name: "Iguana",      emoji: "🦎", sound: "sounds/i-iguana.mp3" },
-    { letter: "J", name: "Jellyfish",   emoji: "🪼", sound: "sounds/j-jellyfish.mp3" },
-    { letter: "K", name: "Koala",       emoji: "🐨", sound: "sounds/k-koala.mp3" },
-    { letter: "L", name: "Lion",        emoji: "🦁", sound: "sounds/l-lion.mp3" },
-    { letter: "M", name: "Monkey",      emoji: "🐵", sound: "sounds/m-monkey.mp3" },
-    { letter: "N", name: "Narwhal",     emoji: "🐋", sound: "sounds/n-narwhal.mp3" },
-    { letter: "O", name: "Owl",         emoji: "🦉", sound: "sounds/o-owl.mp3" },
-    { letter: "P", name: "Penguin",     emoji: "🐧", sound: "sounds/p-penguin.mp3" },
-    { letter: "Q", name: "Quokka",      emoji: "🐹", sound: "sounds/q-quokka.mp3" },
-    { letter: "R", name: "Rabbit",      emoji: "🐰", sound: "sounds/r-rabbit.mp3" },
-    { letter: "S", name: "Snake",       emoji: "🐍", sound: "sounds/s-snake.mp3" },
-    { letter: "T", name: "Tiger",       emoji: "🐯", sound: "sounds/t-tiger.mp3" },
-    { letter: "U", name: "Unicorn",     emoji: "🦄", sound: "sounds/u-unicorn.mp3" },
-    { letter: "V", name: "Vampire Bat", emoji: "🦇", sound: "sounds/v-bat.mp3" },
-    { letter: "W", name: "Walrus",      emoji: "🦭", sound: "sounds/w-walrus.mp3" },
-    { letter: "X", name: "X-ray Fish",  emoji: "🐠", sound: "sounds/x-fish.mp3" },
-    { letter: "Y", name: "Yak",         emoji: "🐃", sound: "sounds/y-yak.mp3" },
-    { letter: "Z", name: "Zebra",       emoji: "🦓", sound: "sounds/z-zebra.mp3" }
-  ];
-
   const KEY_COLORS = ["var(--key-1)", "var(--key-2)", "var(--key-3)", "var(--key-4)", "var(--key-5)", "var(--key-6)"];
+  const LETTER_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
-  const animalByLetter = {};
-  ANIMALS.forEach((a) => (animalByLetter[a.letter] = a));
+  // The board's letters, pictures and sounds (js/abc/board.mjs).
+  let board = null;
+  const boardReady = import("./js/abc/board.mjs?v=1")
+    .then((m) => {
+      board = m;
+      labelKeys();
+      if (started && !lastLetter) showIdleState();
+      return m;
+    })
+    .catch((err) => console.warn("A to Z board did not load:", err));
 
   // ---- DOM refs ----
   const splash = document.getElementById("splash");
@@ -51,56 +31,49 @@
   const stage = document.getElementById("stage");
   const keyboard = document.getElementById("keyboard");
   const animalCard = document.getElementById("animalCard");
-  const animalEmoji = document.getElementById("animalEmoji");
+  const animalArt = document.getElementById("animalArt");
   const animalName = document.getElementById("animalName");
   const idlePrompt = document.getElementById("idlePrompt");
   const speechBubble = document.getElementById("speechBubble");
   const fallingLetter = document.getElementById("fallingLetter");
   const muteBtn = document.getElementById("muteBtn");
 
+  const MASTER_LEVEL = 0.35;
   let muted = false;
   let audioCtx = null;
   let masterGain = null;
-  const soundBuffers = {};
-  const soundBytes = {};
-  let soundsReady = false;
-  let preloadPromise = null;
   let lastPressedKey = null;
+  let lastLetter = "";
   let idleTimer = null;
-
-  // Warm MP3 bytes before AudioContext exists (helps first tap on mobile).
-  async function fetchSoundBytes() {
-    await Promise.all(
-      ANIMALS.map(async (animal) => {
-        if (soundBytes[animal.letter]) return;
-        try {
-          const res = await fetch(animal.sound);
-          if (!res.ok) return;
-          soundBytes[animal.letter] = await res.arrayBuffer();
-        } catch (_) {
-          /* offline / blocked — fallback Audio element will retry */
-        }
-      })
-    );
-  }
-  fetchSoundBytes();
+  // Letter -> { letter, name } for the (switched off) story player.
+  const animalByLetter = {};
 
   // ---- Build the on-screen keyboard (also serves touch/tablet users) ----
-  ANIMALS.forEach((a, i) => {
+  LETTER_KEYS.forEach((letter, i) => {
     const btn = document.createElement("button");
     btn.className = "key";
-    btn.textContent = a.letter;
+    btn.textContent = letter;
     btn.style.background = KEY_COLORS[i % KEY_COLORS.length];
-    btn.setAttribute("aria-label", a.letter + " for " + a.name);
-    btn.dataset.letter = a.letter;
+    btn.setAttribute("aria-label", letter);
+    btn.dataset.letter = letter;
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       if (!started) startExperience();
       unlockAudioContext();
-      playLetter(a.letter, btn);
+      playLetter(letter, btn);
     });
     keyboard.appendChild(btn);
   });
+
+  // "C for Cow", once the board has loaded.
+  function labelKeys() {
+    keyboard.querySelectorAll(".key").forEach((btn) => {
+      const item = board.letterFor(btn.dataset.letter);
+      if (!item) return;
+      btn.setAttribute("aria-label", item.letter + " for " + item.en);
+      animalByLetter[item.letter] = { letter: item.letter, name: item.en };
+    });
+  }
 
   // ---- Unlock audio + reveal the stage on the first tap (required by
   //      browser autoplay policies). Some browsers (notably Safari/iOS)
@@ -144,11 +117,10 @@
 
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.35;
+    masterGain.gain.value = MASTER_LEVEL;
     masterGain.connect(audioCtx.destination);
 
     unlockAudioContext();
-    preloadSounds();
   }
   startBtn.addEventListener("pointerdown", startExperience);
   startBtn.addEventListener("click", startExperience);
@@ -157,7 +129,8 @@
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
     muteBtn.setAttribute("aria-pressed", String(muted));
-    if (masterGain) masterGain.gain.value = muted ? 0 : 0.35;
+    if (masterGain) masterGain.gain.value = muted ? 0 : MASTER_LEVEL;
+    if (muted && board) board.stop(); // the phone voice too
   });
 
   // ---- Physical keyboard support. Ignore keys while typing in forms/modals. ----
@@ -175,23 +148,19 @@
   function handleKeydown(e) {
     if (e.repeat) return;
     if (shouldIgnoreKeyboardPlay(e)) return;
-    const letter = e.key.toUpperCase();
-    if (!animalByLetter[letter]) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const letter = (e.key || "").toUpperCase();
+    if (letter.length !== 1 || !LETTER_KEYS.includes(letter)) return;
     if (!started) startExperience();
     const btn = keyboard.querySelector('[data-letter="' + letter + '"]');
     playLetter(letter, btn);
   }
   window.addEventListener("keydown", handleKeydown);
-  document.addEventListener("keydown", handleKeydown);
 
   // ---- Core "press a letter" action ----
   function playLetter(letter, btnEl) {
-    const animal = animalByLetter[letter];
-    if (!animal) return;
-
     hideIdlePrompt();
-    playAnimalSound(letter);
-    showAnimal(animal);
+    lastLetter = letter;
     dropLetter(letter);
 
     if (lastPressedKey) lastPressedKey.classList.remove("last-pressed");
@@ -204,11 +173,19 @@
       setTimeout(() => btnEl.classList.remove("pressed"), 160);
     }
 
+    if (board) {
+      showAnimal(letter);
+    } else {
+      // First tap on a slow phone: show and play as soon as the board arrives.
+      boardReady.then(() => {
+        if (board && lastLetter === letter) showAnimal(letter);
+      });
+    }
     scheduleIdlePrompt();
   }
 
   function showIdleState() {
-    animalEmoji.textContent = "🌻";
+    animalArt.innerHTML = board ? board.idleArt() : "";
     animalName.textContent = "";
     animalName.classList.remove("visible");
     animalCard.classList.remove("hop");
@@ -236,81 +213,27 @@
     }, 4000);
   }
 
-  // ---- Animal sounds: fetch MP3s once, replay from AudioBuffers ----
-  async function preloadSounds() {
-    if (!audioCtx || soundsReady) return preloadPromise;
-    if (preloadPromise) return preloadPromise;
-
-    preloadPromise = (async () => {
-      try {
-        await fetchSoundBytes();
-        await Promise.all(
-          ANIMALS.map(async (animal) => {
-            if (soundBuffers[animal.letter]) return;
-            let data = soundBytes[animal.letter];
-            if (!data) {
-              const res = await fetch(animal.sound);
-              if (!res.ok) throw new Error("Could not load " + animal.sound);
-              data = await res.arrayBuffer();
-              soundBytes[animal.letter] = data;
-            }
-            soundBuffers[animal.letter] = await audioCtx.decodeAudioData(data.slice(0));
-          })
-        );
-        soundsReady = true;
-      } catch (err) {
-        console.warn("Web Audio preload failed; letter taps use HTML audio:", err);
-      }
-    })();
-
-    return preloadPromise;
-  }
-
-  function playAnimalSoundFallback(animal) {
-    if (muted) return;
-    const el = new Audio(animal.sound);
-    el.volume = 0.85;
-    el.play().catch(function () {});
-  }
-
-  function playAnimalSound(letter) {
-    const animal = animalByLetter[letter];
-    if (!animal || muted) return;
-    if (!audioCtx) return;
-
-    unlockAudioContext();
-
-    const buffer = soundBuffers[letter];
-    if (!buffer) {
-      playAnimalSoundFallback(animal);
-      preloadSounds();
-      return;
-    }
-
-    try {
-      const playSec = Math.min(MAX_SOUND_SEC, buffer.duration);
-      const src = audioCtx.createBufferSource();
-      src.buffer = buffer;
-      src.connect(masterGain);
-      src.start(0, 0, playSec);
-    } catch (_) {
-      playAnimalSoundFallback(animal);
-    }
-  }
-
-  // ---- Visuals: animal hops onto the grass stage + speech bubble ----
-  function showAnimal(animal) {
-    animalEmoji.textContent = animal.emoji;
-    animalName.textContent = animal.name;
+  // ---- Visuals: the friend hops onto the grass stage + speech bubble,
+  //      then its sound and the phone voice ("C for Cow!" / "गाय!") ----
+  function showAnimal(letter, quiet) {
+    if (!board) return;
+    const item = board.letterFor(letter);
+    if (!item) return;
+    animalArt.innerHTML = board.artFor(letter);
+    animalName.innerHTML = board.nameHTML(item);
     animalName.classList.add("visible");
     animalCard.classList.remove("hop", "idle");
     void animalCard.offsetWidth;
     animalCard.classList.add("hop");
 
-    speechBubble.textContent = animal.letter + " is for " + animal.name + "!";
+    speechBubble.textContent = board.bubbleText(item);
     speechBubble.classList.remove("pop");
     void speechBubble.offsetWidth;
     speechBubble.classList.add("pop");
+
+    if (quiet) return; // a story is talking
+    unlockAudioContext();
+    board.play(letter, { ctx: audioCtx, master: masterGain, muted, holder: animalArt });
   }
 
   function dropLetter(letter) {
@@ -319,6 +242,46 @@
     void fallingLetter.offsetWidth;
     fallingLetter.classList.add("streak");
   }
+
+  // ---- Home: grown-ups only, after a 3-second press and hold. A quick
+  //      tap shows a small hint, so a toddler stays on the board. ----
+  const HOME_HOLD_MS = 3000;
+  const homeBtn = document.getElementById("homeBtn");
+  const homeHint = document.getElementById("homeHint");
+  let homeHold = 0;
+  let homeHintTimer = 0;
+  function beginHomeHold(e) {
+    e.preventDefault();
+    if (homeHold) return;
+    homeBtn.classList.add("holding");
+    homeHold = setTimeout(() => {
+      homeHold = 0;
+      homeBtn.classList.remove("holding");
+      if (board) board.stop();
+      window.location.href = homeBtn.getAttribute("href") || "./";
+    }, HOME_HOLD_MS);
+  }
+  function endHomeHold(showHint) {
+    if (!homeHold) return;
+    clearTimeout(homeHold);
+    homeHold = 0;
+    homeBtn.classList.remove("holding");
+    if (showHint && homeHint) {
+      homeHint.hidden = false;
+      clearTimeout(homeHintTimer);
+      homeHintTimer = setTimeout(() => (homeHint.hidden = true), 1800);
+    }
+  }
+  homeBtn.addEventListener("click", (e) => e.preventDefault()); // no one-tap way out
+  homeBtn.addEventListener("pointerdown", beginHomeHold);
+  homeBtn.addEventListener("pointerup", () => endHomeHold(true));
+  homeBtn.addEventListener("pointerleave", () => endHomeHold(false));
+  homeBtn.addEventListener("pointercancel", () => endHomeHold(false));
+  homeBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+  homeBtn.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && !e.repeat) beginHomeHold(e);
+  });
+  homeBtn.addEventListener("keyup", () => endHomeHold(true));
 
   // ---- Feedback modal ----
   const feedbackBtn = document.getElementById("feedbackBtn");
@@ -1480,9 +1443,8 @@
       speechLang: TapRoarLocale.getSpeechLang(),
       animalByLetter,
       onLetter: (letter) => {
-        const animal = animalByLetter[letter];
-        if (animal) {
-          showAnimal(animal);
+        if (animalByLetter[letter]) {
+          showAnimal(letter, true);
           dropLetter(letter);
         }
       },

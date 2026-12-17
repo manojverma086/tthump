@@ -57,7 +57,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://formspree.io http://127.0.0.1:8787 http://127.0.0.1:8788; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io">
 <!-- Bump ASSET_VERSION after CSS/JS changes (Cloudflare caches static files). -->
 <link rel="stylesheet" href="meadow/characters.css?v=4">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -108,7 +108,9 @@
 
     <!-- Parent controls — top edge, away from toddler tap zone -->
     <nav class="parent-bar" aria-label="Parent controls">
-      <a id="homeBtn" class="parent-pill" href="./" aria-label="Home">🏠</a>
+      <!-- Home needs a 3-second hold too, so a toddler's tap stays on the board. -->
+      <a id="homeBtn" class="parent-pill hold-pill" href="./" aria-label="Home: grown-ups press and hold for 3 seconds">🏠</a>
+      <span id="homeHint" class="pill-hint pill-hint--home" role="status" hidden>Hold 3 sec</span>
       <button id="storiesBarBtn" class="parent-pill parent-pill--rhymes" type="button" aria-haspopup="dialog" aria-controls="storiesModal" aria-label="Rhymes &amp; songs">🎵</button>
       <!-- Feedback is for grown-ups: it opens only after a 3-second hold, so a
            child's tap can't reach a form with an email box. -->
@@ -133,7 +135,7 @@
       <p id="idlePrompt" class="idle-prompt">Tap a letter!</p>
       <div id="animalCard" class="animal-card">
         <div class="stage-platform" aria-hidden="true"></div>
-        <span id="animalEmoji" class="animal-emoji">🌻</span>
+        <span id="animalArt" class="animal-art" aria-hidden="true"></span>
         <span id="animalName" class="animal-name"></span>
       </div>
 
@@ -327,7 +329,7 @@
   <script src="js/story-audio.js?v=9"></script>
   <script src="js/sarvam-tts.js?v=9"></script>
   <script src="js/stories.js?v=9"></script>
-  <script src="script.js?v=12"></script>
+  <script src="script.js?v=13"></script>
   <script type="module" src="js/home-art.mjs?v=2"></script>
 </body>
 </html>
