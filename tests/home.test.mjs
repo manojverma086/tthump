@@ -170,7 +170,7 @@ describe("home page opens on Meadow Day", () => {
 
   it("lets grown-ups in Meadow Day get back to the home screen", async () => {
     const html = await readFile(path.join(root, "meadow/index.html"), "utf8");
-    assert.match(html, /<a class="foot-link" href="\.\.\/">More games<\/a>/);
+    assert.match(html, /<a id="footHome" class="foot-link" href="\.\.\/">🏠 Home page<\/a>/);
   });
 });
 

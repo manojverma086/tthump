@@ -533,7 +533,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   pointer-events: none;
 }
 .hold-hint[hidden] { display: none; }
-.gate-btn--night { background: rgba(255, 255, 255, 0.15); color: var(--cream); margin-top: 18px; }
+.gate-btn--night { background: rgba(255, 255, 255, 0.15); color: var(--cream); }
+.night-gates { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
 .gate-ring {
   --p: 0;
   width: 30px;
@@ -651,6 +652,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   text-align: left;
 }
 .big-btn-note { font-weight: 600; font-size: 14px; opacity: 0.75; }
+/* The way home: a link styled as the panel's big button, first in the panel. */
+.home-link { margin-top: 10px; color: var(--ink); text-decoration: none; }
+.home-link .big-btn-note { display: block; }
 .narrator summary { font-weight: 800; font-size: 16px; cursor: pointer; padding: 6px 0; }
 .back-btn { margin: 4px 0 6px; }
 .voices h3 { margin: 6px 0; font-size: 20px; }

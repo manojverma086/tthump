@@ -45,7 +45,7 @@ describe("real cow, crow, parrot and hen calls", () => {
   it("caches them for offline play, in a new cache version", async () => {
     const sw = await readFile(path.join(root, "meadow/sw.js"), "utf8");
     for (const id of REAL) assert.ok(sw.includes(`"./audio/animals/${id}.mp3"`), id);
-    assert.ok(Number(sw.match(/meadow-day-v(\d+)/)[1]) >= 19);
+    assert.ok(Number(sw.match(/meadow-day-v(\d+)/)[1]) >= 20);
   });
 
   it("records each clip's source page and CC0 licence", async () => {

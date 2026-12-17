@@ -41,7 +41,7 @@
      a child's play should not be tracked. The policy below makes the
      browser refuse any request to another site, so nothing leaves the phone. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-<link rel="stylesheet" href="meadow.css?v=10">
+<link rel="stylesheet" href="meadow.css?v=11">
 <link rel="stylesheet" href="characters.css?v=4">
 </head>
 <body class="phase-day">
@@ -111,11 +111,14 @@
         <span class="gate-ring" aria-hidden="true"></span>
         <span id="muteIcon" class="gate-label" aria-hidden="true">🔊</span>
       </button>
-      <button id="meadowGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds">
+      <!-- Settings and the way home: a hold, so a toddler's tap can't leave the game.
+           A quick tap only shows a hint saying what holding does. -->
+      <button id="meadowGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds for settings and the home page">
         <span class="gate-ring" aria-hidden="true"></span>
         <span class="gate-label">⚙︎</span>
       </button>
       <span id="muteHint" class="hold-hint" role="status" hidden>Hold to mute</span>
+      <span id="gateHint" class="hold-hint" role="status" hidden>Grown-ups: hold for settings &amp; home</span>
     </nav>
 
     <!-- Peekaboo Meadow -->
@@ -151,10 +154,16 @@
     <div id="sleepers" class="sleepers" aria-hidden="true"></div>
     <p id="nightCaption" class="night-caption">Shubh ratri · Good night</p>
     <p id="nightTip" class="coplay coplay--night" hidden></p>
-    <button id="nightGate" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: press and hold for 3 seconds to play again">
-      <span class="gate-ring" aria-hidden="true"></span>
-      <span class="gate-label">Grown-ups: hold 3 sec</span>
-    </button>
+    <div class="night-gates">
+      <button id="nightGate" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: press and hold for 3 seconds to play again">
+        <span class="gate-ring" aria-hidden="true"></span>
+        <span class="gate-label">Play again: hold 3 sec</span>
+      </button>
+      <button id="nightHome" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: press and hold for 3 seconds to go to the home page">
+        <span class="gate-ring" aria-hidden="true"></span>
+        <span class="gate-label">🏠 Home: hold 3 sec</span>
+      </button>
+    </div>
   </section>
 
   <!-- ============ GROWN-UPS PANEL (behind the hold gate) ============ -->
@@ -166,6 +175,8 @@
       </header>
 
       <div id="panelMain">
+        <!-- The way out of Meadow Day, first thing a grown-up sees after the hold. -->
+        <a id="homeLink" class="big-btn home-link" href="../">🏠 Home page <span class="big-btn-note">A to Z animal sounds, Rhymes &amp; songs</span></a>
         <p id="timeLeft" class="parent-time" hidden></p>
         <p class="parent-note">Play together: name the animals, copy their sounds, ask "Where's the cow?". Play ends with a sunset when the timer runs out.</p>
 
@@ -230,7 +241,7 @@
       </section>
 
       <footer class="parent-foot">
-        <a class="foot-link" href="../">More games</a>
+        <a id="footHome" class="foot-link" href="../">🏠 Home page</a>
         <button id="parentDone" class="done-btn" type="button">Done</button>
       </footer>
     </div>
@@ -274,6 +285,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=19"></script>
+  <script type="module" src="js/app.mjs?v=20"></script>
 </body>
 </html>
