@@ -20,10 +20,12 @@ async function splash() {
 }
 
 describe("home page: a few big play areas", () => {
-  it("shows Meadow Day, Rhymes & songs and A to Z as big tiles, each its own page", async () => {
+  it("shows Meadow Day, Rhymes & songs, Dhol dance party and A to Z as big tiles, each its own page", async () => {
     const s = await splash();
     const tiles = [...s.matchAll(/class="play-tile[ "]/g)];
-    assert.equal(tiles.length, 3);
+    assert.equal(tiles.length, 4);
+    assert.match(s, /<a id="dholLink" class="play-tile[^"]*"[^>]*href="dhol\/"/);
+    assert.ok(!s.includes("play-tile--wide"), "four tiles make a 2 by 2 grid");
     assert.match(s, /<a id="meadowDayLink" class="play-tile[^"]*"[^>]*href="meadow\/"/);
     assert.match(s, /<a id="rhymesLink" class="play-tile[^"]*"[^>]*href="rhymes\/"/);
     assert.match(s, /<button id="startBtn" class="play-tile[^"]*"/);
