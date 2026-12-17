@@ -41,7 +41,7 @@
      a child's play should not be tracked. The policy below makes the
      browser refuse any request to another site, so nothing leaves the phone. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-<link rel="stylesheet" href="meadow.css?v=12">
+<link rel="stylesheet" href="meadow.css?v=13">
 <link rel="stylesheet" href="characters.css?v=4">
 </head>
 <body class="phase-day">
@@ -109,6 +109,13 @@
     <p id="coplay" class="coplay" aria-live="polite" hidden></p>
 
     <nav class="parent-bar" aria-label="Grown-up controls">
+      <!-- The home page (A to Z, Rhymes & songs), always in view like on the other
+           pages. It is a 3-second hold, so a toddler's tap can't leave the game;
+           a quick tap only shows a hint saying to hold it. -->
+      <button id="homeGate" class="gate-btn gate-btn--small home-gate" type="button" aria-label="Grown-ups: press and hold for 3 seconds to go to the home page">
+        <span class="gate-ring" aria-hidden="true"></span>
+        <span class="gate-label" aria-hidden="true">🏠</span>
+      </button>
       <button id="muteBtn" class="gate-btn gate-btn--small mute-btn" type="button" aria-label="Grown-ups: press and hold to mute" aria-pressed="false">
         <span class="gate-ring" aria-hidden="true"></span>
         <span id="muteIcon" class="gate-label" aria-hidden="true">🔊</span>
@@ -121,6 +128,7 @@
       </button>
       <span id="muteHint" class="hold-hint" role="status" hidden>Hold to mute</span>
       <span id="gateHint" class="hold-hint" role="status" hidden>Grown-ups: hold for settings &amp; home</span>
+      <span id="homeHint" class="hold-hint" role="status" hidden>Grown-ups: hold to go home</span>
     </nav>
 
     <!-- Peekaboo Meadow -->
@@ -292,6 +300,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=21"></script>
+  <script type="module" src="js/app.mjs?v=22"></script>
 </body>
 </html>

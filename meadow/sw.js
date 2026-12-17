@@ -3,13 +3,13 @@
    (each animal's call made in code is only a fallback, with nothing to fetch).
    Shipped narrator clips are cached the first time they play.
    Family recordings live in IndexedDB, not here, and are never uploaded. */
-const CACHE = "meadow-day-v21";
+const CACHE = "meadow-day-v22";
 const FILES = [
   "./",
   "./index.html",
-  "./meadow.css?v=12",
+  "./meadow.css?v=13",
   "./characters.css?v=4",
-  "./js/app.mjs?v=21",
+  "./js/app.mjs?v=22",
   "./js/data.mjs?v=5",
   "./js/logic.mjs?v=13",
   "./js/characters.mjs?v=2",
