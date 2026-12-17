@@ -161,7 +161,7 @@ describe("recorded calls play at an even loudness", () => {
 
   // The real bundled clips, decoded with ffmpeg where it is installed.
   const clipAnimals = ANIMALS.filter((a) => a.sound);
-  it("brings the dog, cat, monkey and elephant clips within 3 dB of each other", { skip: !ffmpeg && "ffmpeg not installed" }, async () => {
+  it("brings every bundled animal clip within 3 dB of the others", { skip: !ffmpeg && "ffmpeg not installed" }, async () => {
     const before = [];
     const after = [];
     for (const a of clipAnimals) {

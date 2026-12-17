@@ -81,8 +81,8 @@ Besides the voices, every animal has two sounds of its own, made in code in `mea
 Every animal has its own call: a moo, a bhow bhow, a meow, a kaa kaa, a mitthu whistle, oo oo aa aa, a soft trumpet and a kuk kuk. It is played from the first source that exists:
 
 1. **A family recording** of the call ("Animal sounds" in the grown-ups panel).
-2. **A bundled clip** (`sound` in `data.mjs`): the dog, cat, monkey and elephant use clips in `sounds/`.
-3. **A call made in code** (`ANIMAL_CALLS` in `meadow/js/sounds.mjs`), for every animal. Each call is a few shaped tones: a pitch path, a soft low-pass filter that makes the vowel ("m-oo", "mee-ow"), and sometimes a small wobble or a breath.
+2. **A bundled clip** (`sound` in `data.mjs`): real recordings for every animal. The cow, crow, parrot and hen use public-domain clips in `meadow/audio/animals/`; the dog, cat, monkey and elephant use clips in `sounds/`.
+3. **A call made in code** (`ANIMAL_CALLS` in `meadow/js/sounds.mjs`), for every animal, used if its clip can't load. Each call is a few shaped tones: a pitch path, a soft low-pass filter that makes the vowel ("m-oo", "mee-ow"), and sometimes a small wobble or a breath.
 
 The narrator and the phone's voice never say an animal's call.
 
@@ -101,9 +101,15 @@ A recording (family or bundled) is played in the same moods by speed: happy at 1
 | Sound | Source | Licence |
 | --- | --- | --- |
 | Calls made in code (all 8 animals), taps, giggles, rustle, munch | Written for this game in `meadow/js/sounds.mjs` and `meadow/js/app.mjs` | Our own; no outside licence |
+| `meadow/audio/animals/cow.mp3` | [Cow Moos #1](https://bigsoundbank.com/cow-moos-s0546.html) by Joseph Sardin, BigSoundBank no. 546: the third of five moos (6.2 to 7.9 s) | CC0 (public domain) |
+| `meadow/audio/animals/crow.mp3` | [Carrion Crow #3](https://bigsoundbank.com/carrion-crow-3-s3463.html), BigSoundBank no. 3463: the second and third caws (0.62 to 1.95 s), softened above 6 kHz | CC0 (public domain) |
+| `meadow/audio/animals/parrot.mp3` | [Cockatiel parakeet #2](https://bigsoundbank.com/cockatiel-parakeet-2-s2770.html) by Joseph Sardin, BigSoundBank no. 2770: the whole soft call (0.10 to 1.22 s); a cockatiel is a small parrot | CC0 (public domain) |
+| `meadow/audio/animals/hen.mp3` | [Hens worried](https://bigsoundbank.com/hens-worried-s1039.html) by Joseph Sardin, BigSoundBank no. 1039: four soft clucks (1.0 to 2.6 s) | CC0 (public domain) |
 | `sounds/d-dog.mp3`, `c-cat.mp3`, `m-monkey.mp3`, `e-elephant.mp3` | Pixabay, as noted in `script.js`; the exact Pixabay pages were not recorded | Pixabay Content License (as stated; not re-checked) |
 
-`sounds/c-cat.mp3` is the same file as `sounds/k-koala.mp3`. Before a paid release, replace the four bundled clips with recordings whose source page and licence are written here.
+BigSoundBank's licence page says its "Free and Royalty Free" sounds are CC0: no credit is required, and they may be copied, changed and used commercially. We credit them here anyway. Each clip was cut to one short call, faded in and out so it never clicks, low-cut at 80 Hz, set to the same loudness (about -17 dBFS while sounding, peaks under -1 dBFS) and saved as 96 kbps mono MP3. The game also evens out loudness when a clip plays.
+
+`sounds/c-cat.mp3` is the same file as `sounds/k-koala.mp3`. Before a paid release, replace the four Pixabay clips with recordings whose source page and licence are written here.
 
 Licence record for the taps and giggles: these sounds were written for this game as code. No recordings or downloaded files are used, so there is no outside licence to track. The rustle and munch effects in `app.mjs` are made the same way.
 

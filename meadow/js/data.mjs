@@ -25,20 +25,22 @@ export const FOODS = [
   { id: "corn",       emoji: "🌽", hi: "Bhutta",  en: "Corn" }
 ];
 
-/** `sound` reuses the main site's bundled clips (Pixabay, royalty-free);
- *  paths are relative to meadow/index.html. A family recording of the call
- *  comes first; animals without either use their call made in code
+/** `sound` is a real recorded call; paths are relative to meadow/index.html.
+ *  Cow, crow, parrot and hen are CC0 (public domain) BigSoundBank recordings in
+ *  audio/animals/; dog, cat, monkey and elephant reuse the main site's clips.
+ *  Sources and licences are in docs/MEADOW_DAY.md. A family recording of the
+ *  call comes first; if a clip can't load, the call made in code plays
  *  (ANIMAL_CALLS in sounds.mjs). `call` is the word for the grown-ups panel. */
 export const ANIMALS = [
-  { id: "cow",      emoji: "🐄", hi: "Gaay",   en: "Cow",      call: "Moo moo!",       sound: null,                       food: "grass" },
+  { id: "cow",      emoji: "🐄", hi: "Gaay",   en: "Cow",      call: "Moo moo!",       sound: "audio/animals/cow.mp3",    food: "grass" },
   { id: "dog",      emoji: "🐕", hi: "Kutta",  en: "Dog",      call: "Bhow bhow!",     sound: "../sounds/d-dog.mp3",      food: "bone" },
   { id: "cat",      emoji: "🐈", hi: "Billi",  en: "Cat",      call: "Meow meow!",     sound: "../sounds/c-cat.mp3",      food: "milk" },
   // No reliable crow emoji on older phones, so a bird drawn dark in CSS.
-  { id: "crow",     emoji: "🐦", hi: "Kauva",  en: "Crow",     call: "Kaa kaa!",       sound: null,                       food: "rice", tint: "dark" },
-  { id: "parrot",   emoji: "🦜", hi: "Tota",   en: "Parrot",   call: "Mitthu mitthu!", sound: null,                       food: "apple" },
+  { id: "crow",     emoji: "🐦", hi: "Kauva",  en: "Crow",     call: "Kaa kaa!",       sound: "audio/animals/crow.mp3",   food: "rice", tint: "dark" },
+  { id: "parrot",   emoji: "🦜", hi: "Tota",   en: "Parrot",   call: "Mitthu mitthu!", sound: "audio/animals/parrot.mp3", food: "apple" },
   { id: "monkey",   emoji: "🐒", hi: "Bandar", en: "Monkey",   call: "Oo oo aa aa!",   sound: "../sounds/m-monkey.mp3",   food: "banana" },
   { id: "elephant", emoji: "🐘", hi: "Haathi", en: "Elephant", call: "Paaoo!",         sound: "../sounds/e-elephant.mp3", food: "watermelon" },
-  { id: "hen",      emoji: "🐔", hi: "Murgi",  en: "Hen",      call: "Kuk kuk kuk!",   sound: null,                       food: "corn" }
+  { id: "hen",      emoji: "🐔", hi: "Murgi",  en: "Hen",      call: "Kuk kuk kuk!",   sound: "audio/animals/hen.mp3",    food: "corn" }
 ];
 
 /**

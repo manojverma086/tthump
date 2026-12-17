@@ -16,7 +16,7 @@ import {
   DEFAULT_MINUTES,
   foodById,
   animalById
-} from "./data.mjs?v=4";
+} from "./data.mjs?v=5";
 
 export const GATE_HOLD_MS = 3000;
 export const SUNSET_WARNING_MS = 60 * 1000;
