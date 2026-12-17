@@ -1,0 +1,46 @@
+name: Narrator clips (Sarvam Bulbul)
+
+# Makes Meadow Day's narrator clips with Sarvam Bulbul and commits them to
+# the branch it ran on. The key is the SARVAM_KEY secret on the
+# github-pages environment; it is only passed to the one step that needs it
+# and is never printed. Clips that already exist are skipped, so a rerun
+# only pays for new lines.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [bulbul-narrator-clips]
+    paths: [.github/workflows/narrator-clips.yml]
+
+concurrency:
+  group: narrator-clips
+  cancel-in-progress: false
+
+jobs:
+  make-clips:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: List the lines
+        run: node scripts/make-meadow-voices.mjs --dry-run
+      - name: Make the clips
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_KEY }}
+        run: node scripts/make-meadow-voices.mjs
+      - name: Commit the clips
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add meadow/audio/narrator
+          if git diff --cached --quiet; then
+            echo "No new clips."
+          else
+            git commit -m "Add Sarvam Bulbul narrator clips"
+            git push
+          fi

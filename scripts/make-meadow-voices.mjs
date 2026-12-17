@@ -105,6 +105,11 @@ async function main() {
     } catch (err) {
       failed.push(l.file);
       console.error(`  failed ${l.file}: ${err.message}`);
+      // A refused key fails every line the same way: stop instead of trying them all.
+      if (/\((401|403)\)/.test(err.message)) {
+        console.error("Sarvam refused the key, so stopping here.");
+        break;
+      }
     }
   }
 
