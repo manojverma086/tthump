@@ -56,14 +56,16 @@
      developer's own computer.) -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://formspree.io http://127.0.0.1:8787 http://127.0.0.1:8788; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io">
 <!-- Bump ASSET_VERSION after CSS/JS changes (Cloudflare caches static files). -->
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="meadow/characters.css?v=4">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
   <!-- ===================== HOME / START SCREEN ===================== -->
-  <!-- Meadow Day is the front door. The A to Z sound board and rhymes   -->
-  <!-- are one tap away below it. Tapping a tile here is also the real  -->
-  <!-- user gesture that unlocks sound for the sound board and rhymes.  -->
+  <!-- A few big play areas, each its own page: Meadow Day, Rhymes &    -->
+  <!-- songs and the A to Z sound board. The pictures are drawn in by   -->
+  <!-- js/home-art.mjs. Tapping A to Z is also the real user gesture    -->
+  <!-- that unlocks sound for the sound board.                         -->
   <div id="splash" class="splash splash--home">
     <div class="splash-sky">
       <div class="cloud cloud-a"></div>
@@ -71,30 +73,26 @@
       <div class="cloud cloud-c"></div>
     </div>
     <h1 class="splash-title">Tap &amp; Roar</h1>
-    <a id="meadowDayLink" class="meadow-hero meadow-day-launch" href="meadow/">
-      <span class="meadow-hero-friends" aria-hidden="true">🐄 🐕 🦜 🐒</span>
-      <span class="meadow-hero-name">Meadow Day</span>
-      <span class="meadow-hero-line">A meadow your child plays with you, in Hindi and English, in your family's own voices.</span>
-      <span class="meadow-hero-line meadow-hero-line--hi" lang="hi">हिंदी और अंग्रेज़ी में, आपके परिवार की आवाज़ में।</span>
-      <span class="meadow-hero-play">▶ Play Meadow Day</span>
-    </a>
-    <p class="home-promise">For ages 2 to 3, played together with a grown-up.<br>No ads, no sign-up. Meadow Day works offline. Family recordings stay on your phone.</p>
-    <div class="home-more" role="group" aria-label="More to play">
-      <button id="startBtn" class="splash-tile home-tile" type="button" aria-label="A to Z animal sounds">
-        <span class="splash-tile-art" aria-hidden="true">☀️</span>
-        <span class="splash-tile-body">
-          <span class="home-tile-name">A to Z animal sounds</span>
-          <span class="splash-tile-hint">Tap a letter, meet an animal</span>
-        </span>
-      </button>
-      <button id="storiesSplashBtn" class="splash-tile home-tile" type="button">
-        <span class="splash-tile-art" aria-hidden="true">🎵</span>
-        <span class="splash-tile-body">
-          <span class="stories-launch-text">Rhymes &amp; songs</span>
-          <span id="splashRhymesHint" class="splash-tile-hint">Pick a rhyme, then it plays full screen</span>
-        </span>
+    <p class="home-ask">What shall we play? <span lang="hi">क्या खेलें?</span></p>
+    <div class="play-areas" role="group" aria-label="Play">
+      <a id="meadowDayLink" class="play-tile play-tile--meadow play-tile--wide meadow-day-launch" href="meadow/">
+        <span class="play-tile-art" data-friends="cow dog parrot" aria-hidden="true"></span>
+        <span class="play-tile-name">Meadow Day</span>
+        <span class="play-tile-line">A meadow your child plays with you, in Hindi and English, in your family's own voices.</span>
+        <span class="play-tile-line play-tile-line--hi" lang="hi">हिंदी और अंग्रेज़ी में, आपके परिवार की आवाज़ में।</span>
+      </a>
+      <a id="rhymesLink" class="play-tile play-tile--rhymes" href="rhymes/">
+        <span class="play-tile-art" data-friends="elephant" data-props="moon" aria-hidden="true"></span>
+        <span class="play-tile-name">Rhymes &amp; songs</span>
+        <span class="play-tile-line play-tile-line--hi" lang="hi">कविताएँ और गाने</span>
+      </a>
+      <button id="startBtn" class="play-tile play-tile--abc" type="button" aria-label="A to Z animal sounds">
+        <span class="play-tile-art play-tile-abc" aria-hidden="true"><span>A</span><span>B</span><span>C</span></span>
+        <span class="play-tile-name">A to Z animal sounds</span>
+        <span class="play-tile-line play-tile-line--hi" lang="hi">ए से ज़ेड तक जानवर</span>
       </button>
     </div>
+    <p class="home-promise">For ages 2 to 3, played together with a grown-up.<br>No ads, no sign-up. Meadow Day works offline. Family recordings stay on your phone.</p>
     <a class="splash-about" href="about/">For parents: how it works</a>
   </div>
 
@@ -324,6 +322,7 @@
   <script src="js/story-audio.js?v=9"></script>
   <script src="js/sarvam-tts.js?v=9"></script>
   <script src="js/stories.js?v=9"></script>
-  <script src="script.js?v=11"></script>
+  <script src="script.js?v=12"></script>
+  <script type="module" src="js/home-art.mjs?v=1"></script>
 </body>
 </html>

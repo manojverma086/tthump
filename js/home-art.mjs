@@ -1,0 +1,12 @@
+/* Home page: draws the play-area pictures with the same original SVG
+   animals and rhyme pictures the games use. No image files, no emoji. */
+import { characterSVG } from "../meadow/js/characters.mjs?v=2";
+import { propSVG } from "../rhymes/js/props.mjs?v=1";
+
+for (const art of document.querySelectorAll(".play-tile-art[data-friends]")) {
+  const friends = (art.dataset.friends || "").split(/\s+/).filter(Boolean);
+  const props = (art.dataset.props || "").split(/\s+/).filter(Boolean);
+  art.innerHTML =
+    friends.map((id) => `<span class="tile-friend">${characterSVG(id)}</span>`).join("") +
+    props.map((id) => `<span class="tile-prop">${propSVG(id)}</span>`).join("");
+}

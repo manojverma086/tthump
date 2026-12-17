@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Rhymes &amp; songs for toddlers in Hindi &amp; English | Tap &amp; Roar</title>
+<meta name="description" content="Sing-along rhymes for toddlers aged 2 to 3: Machli jal ki rani, Chanda mama, Twinkle twinkle and more, with a dancing animal friend. Hindi and English, free, no ads.">
+<link rel="canonical" href="https://toddlerclicks.com/rhymes/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tap &amp; Roar">
+<meta property="og:title" content="Rhymes &amp; songs for toddlers in Hindi &amp; English">
+<meta property="og:description" content="Sing-along rhymes with a dancing animal friend, in Hindi and English. Free, no ads, no sign-up.">
+<meta property="og:url" content="https://toddlerclicks.com/rhymes/">
+<meta property="og:image" content="https://toddlerclicks.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Rhymes & songs",
+  "url": "https://toddlerclicks.com/rhymes/",
+  "isPartOf": { "@id": "https://toddlerclicks.com/#website" },
+  "description": "Traditional sing-along rhymes in Hindi and English for toddlers aged 2 to 3 and their grown-ups, with a dancing animal friend and big words to sing along to.",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any (web browser)",
+  "inLanguage": ["hi", "en"],
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+  "audience": { "@type": "PeopleAudience", "suggestedMinAge": 2, "suggestedMaxAge": 4 },
+  "image": "https://toddlerclicks.com/og-image.png"
+}
+</script>
+<meta name="theme-color" content="#b98cf2">
+<link rel="icon" href="../meadow/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../meadow/icon-192.png">
+<!-- No analytics, fonts or other outside requests: the policy below makes the
+     browser refuse any request to another site, so nothing leaves the phone. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="stylesheet" href="../meadow/characters.css?v=4">
+<link rel="stylesheet" href="rhymes.css?v=1">
+</head>
+<body>
+  <!-- Grown-up controls: both are 3-second holds, so a toddler's tap can't
+       leave the page or change settings. A quick tap only shows the hint. -->
+  <nav class="top-bar" aria-label="Grown-up controls">
+    <button id="homeGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds to go to the home page">
+      <span class="gate-ring" aria-hidden="true"></span>
+      <span class="gate-label" aria-hidden="true">🏠</span>
+    </button>
+    <span id="holdHint" class="hold-hint" role="status" hidden>Grown-ups: hold 3 sec · 3 सेकंड दबाएँ</span>
+    <button id="grownGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds for settings">
+      <span class="gate-ring" aria-hidden="true"></span>
+      <span class="gate-label" aria-hidden="true">⚙</span>
+    </button>
+  </nav>
+
+  <!-- ============ ALL RHYMES ============ -->
+  <main id="list" class="screen list">
+    <h1 class="list-title">Rhymes &amp; songs <span class="list-title-hi" lang="hi">कविताएँ और गाने</span></h1>
+    <div id="cards" class="cards" role="group" aria-label="Rhymes"></div>
+    <p id="loading" class="loading">Loading rhymes…</p>
+    <p class="grown-line">Grown-ups: sing along, clap and do the actions together. <span lang="hi">बड़ों के लिए: साथ में गाइए और ताली बजाइए।</span></p>
+  </main>
+
+  <!-- ============ ONE RHYME, FULL SCREEN ============ -->
+  <section id="play" class="screen play" aria-label="Rhyme" hidden>
+    <p id="playTitle" class="play-title"></p>
+    <div class="play-stage">
+      <div id="friend" class="friend"></div>
+      <div id="prop" class="prop-holder"></div>
+    </div>
+    <div class="lyric-card">
+      <p id="lyric" class="lyric" aria-live="polite"></p>
+      <p id="lyricNext" class="lyric-next" aria-hidden="true"></p>
+    </div>
+    <div class="play-actions">
+      <button id="againBtn" class="big-btn big-btn--again" type="button" hidden>↻ Again <span lang="hi">फिर से</span></button>
+      <button id="nextBtn" class="big-btn big-btn--next" type="button" hidden>▶ Next <span lang="hi">अगला</span></button>
+      <button id="backBtn" class="big-btn big-btn--back" type="button">All rhymes <span lang="hi">सब कविताएँ</span></button>
+    </div>
+  </section>
+
+  <!-- ============ GROWN-UPS ============ -->
+  <div id="grownPanel" class="grown-overlay" role="dialog" aria-modal="true" aria-labelledby="grownTitle" hidden>
+    <div class="grown-card">
+      <p id="grownTitle" class="grown-title">For grown-ups <span lang="hi">बड़ों के लिए</span></p>
+      <p class="grown-text">Which rhymes come first? This is the same language choice as in Meadow Day.</p>
+      <div class="lang-pick" role="radiogroup" aria-label="Rhymes first">
+        <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="hi" lang="hi">हिंदी पहले</button>
+        <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="en">English first</button>
+        <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="both">Both · दोनों</button>
+      </div>
+      <p class="grown-text">Rhymes play from the site's recordings where there is one, and in the phone's own voice otherwise. Nothing you do here leaves the phone.</p>
+      <button id="grownClose" class="big-btn big-btn--back" type="button">Done</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.mjs?v=1"></script>
+</body>
+</html>

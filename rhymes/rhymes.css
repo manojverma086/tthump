@@ -1,0 +1,244 @@
+/* =========================================================
+   Rhymes & songs: big cards, then one rhyme full screen.
+   ========================================================= */
+
+:root {
+  --sky-top: #b98cf2;
+  --sky-bottom: #ffd9ec;
+  --sun: #ffd34d;
+  --sun-edge: #ffb703;
+  --cream: #fffaf0;
+  --ink: #3d2e5c;
+  --berry: #ff5f8f;
+  --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  min-height: 100vh;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 70%, #fff3d6 100%);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.is-playing { overflow: hidden; }
+
+button { font-family: inherit; border: none; cursor: pointer; color: var(--ink); }
+[hidden] { display: none !important; }
+
+/* ---------------- grown-up controls ---------------- */
+
+.top-bar {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.top-bar > * { pointer-events: auto; }
+.gate-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 20px;
+  touch-action: none;
+}
+.gate-label { position: relative; z-index: 1; font-family: var(--emoji); }
+.gate-ring {
+  --p: 0;
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--berry) calc(var(--p) * 360deg), rgba(0, 0, 0, 0.1) 0);
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%);
+  mask: radial-gradient(circle, transparent 54%, #000 56%);
+}
+.hold-hint {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------------- all rhymes ---------------- */
+
+.list {
+  padding: calc(max(10px, env(safe-area-inset-top)) + 56px) 14px max(20px, env(safe-area-inset-bottom));
+  max-width: 560px;
+  margin: 0 auto;
+}
+.list-title {
+  margin: 0 0 14px;
+  text-align: center;
+  font-size: clamp(26px, 7vw, 36px);
+  font-weight: 800;
+  line-height: 1.1;
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.6);
+}
+.list-title-hi { display: block; font-size: 0.6em; font-weight: 700; opacity: 0.85; }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.rhyme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px 14px;
+  border-radius: 24px;
+  background: var(--cream);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 7px 0 rgba(61, 46, 92, 0.14), 0 14px 26px rgba(61, 46, 92, 0.12);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.rhyme-card:active { transform: translateY(4px); box-shadow: 0 3px 0 rgba(61, 46, 92, 0.14); }
+.rhyme-card-art { width: clamp(84px, 30vw, 120px); height: clamp(84px, 30vw, 120px); }
+.rhyme-card-art .prop { width: 100%; height: 100%; animation: prop-sway 3.6s ease-in-out infinite; }
+.rhyme-card:nth-child(2n) .prop { animation-delay: -1.4s; }
+.rhyme-card-name { font-size: clamp(16px, 4.4vw, 20px); font-weight: 800; line-height: 1.15; text-align: center; }
+
+.loading { text-align: center; font-weight: 700; opacity: 0.7; }
+.grown-line {
+  margin: 18px auto 0;
+  max-width: 34ch;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+.grown-line span { display: block; }
+
+/* ---------------- one rhyme ---------------- */
+
+.play {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(max(10px, env(safe-area-inset-top)) + 56px) 14px max(16px, env(safe-area-inset-bottom));
+  gap: clamp(8px, 2vh, 16px);
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.5) 0 3px, transparent 4px),
+    radial-gradient(circle at 80% 25%, rgba(255, 255, 255, 0.5) 0 2px, transparent 3px),
+    linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 75%, #fff3d6 100%);
+}
+.play-title { margin: 0; font-size: clamp(20px, 5.5vw, 28px); font-weight: 800; text-align: center; }
+.play-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2%;
+}
+.friend { width: min(52%, 40vh); aspect-ratio: 1; touch-action: manipulation; }
+.prop-holder { width: min(40%, 30vh); aspect-ratio: 1; align-self: flex-start; margin-top: 4vh; }
+.prop-holder .prop { width: 100%; height: 100%; animation: prop-sway 2.4s ease-in-out infinite; }
+.prop-holder.wiggle .prop { animation: prop-wiggle 0.7s ease-in-out; }
+
+/* The friend dances while the rhyme plays, and cheers at the end. */
+.play:not(.is-ended) .friend .ch { animation: friend-dance 1.1s ease-in-out infinite; transform-origin: 50% 100%; }
+.play.is-ended .friend .ch { animation: friend-cheer 0.6s ease-in-out 3; transform-origin: 50% 100%; }
+
+.lyric-card {
+  width: 100%;
+  max-width: 520px;
+  padding: 14px 16px;
+  border-radius: 24px;
+  background: rgba(255, 250, 240, 0.92);
+  box-shadow: 0 6px 0 rgba(61, 46, 92, 0.12);
+  text-align: center;
+}
+.lyric { margin: 0; font-size: clamp(22px, 6.4vw, 32px); font-weight: 800; line-height: 1.25; min-height: 2.5em; }
+.lyric.pop { animation: lyric-pop 0.35s ease-out; }
+.lyric-next { margin: 6px 0 0; font-size: clamp(15px, 4vw, 18px); font-weight: 700; opacity: 0.5; min-height: 1.3em; }
+
+.play-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.big-btn {
+  min-height: 52px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--cream);
+  font-size: clamp(16px, 4.4vw, 19px);
+  font-weight: 800;
+  box-shadow: 0 5px 0 rgba(61, 46, 92, 0.16);
+}
+.big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(61, 46, 92, 0.16); }
+.big-btn--again { background: var(--sun); box-shadow: 0 5px 0 var(--sun-edge); }
+.big-btn--next { background: #b8f0c6; }
+.big-btn span { font-size: 0.85em; opacity: 0.8; }
+
+/* ---------------- grown-ups panel ---------------- */
+
+.grown-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(30, 20, 50, 0.55);
+}
+.grown-card {
+  width: min(100%, 460px);
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--cream);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.grown-title { margin: 0; font-size: 22px; font-weight: 800; }
+.grown-text { margin: 0; font-size: 15px; line-height: 1.4; }
+.lang-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.lang-btn {
+  flex: 1 1 30%;
+  min-height: 48px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid rgba(61, 46, 92, 0.2);
+  font-size: 16px;
+  font-weight: 800;
+}
+.lang-btn[aria-checked="true"] { background: var(--sun); border-color: var(--sun-edge); }
+
+/* ---------------- moves ---------------- */
+
+@keyframes prop-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-4px); } }
+@keyframes prop-wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) scale(1.08); } 75% { transform: rotate(12deg) scale(1.08); } }
+@keyframes friend-dance {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  50% { transform: translateY(-10px) rotate(5deg); }
+}
+@keyframes friend-cheer { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-18px) scale(1.06); } }
+@keyframes lyric-pop { from { transform: scale(0.92); opacity: 0.4; } to { transform: scale(1); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .prop, .friend .ch, .lyric.pop { animation: none !important; }
+}
