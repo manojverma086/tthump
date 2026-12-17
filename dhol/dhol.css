@@ -1,0 +1,393 @@
+/* =========================================================
+   Dhol dance party: an evening stage with party lights, eight
+   meadow friends dancing, and the big dhol at the front.
+   Only transforms and opacity move, so a cheap phone stays smooth.
+   ========================================================= */
+
+:root {
+  --night: #3b2a6b;
+  --dusk: #8a4fb8;
+  --glow: #ff9fb3;
+  --sun: #ffd34d;
+  --sun-edge: #ffb703;
+  --cream: #fffaf0;
+  --ink: #3d2e5c;
+  --berry: #ff5f8f;
+  --beat: 600ms;
+  --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--night) 0%, var(--dusk) 55%, var(--glow) 100%);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+button { font-family: inherit; border: none; cursor: pointer; color: var(--ink); background: none; padding: 0; }
+[hidden] { display: none !important; }
+
+/* ---------------- grown-up controls (same as Rhymes) ---------------- */
+
+.top-bar {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 10px;
+  right: 10px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.top-bar > * { pointer-events: auto; }
+.gate-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 20px;
+  touch-action: none;
+}
+.gate-label { position: relative; z-index: 1; font-family: var(--emoji); }
+.gate-ring {
+  --p: 0;
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--berry) calc(var(--p) * 360deg), rgba(0, 0, 0, 0.1) 0);
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%);
+  mask: radial-gradient(circle, transparent 54%, #000 56%);
+}
+.hold-hint {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------------- the stage ---------------- */
+
+.party {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: calc(max(10px, env(safe-area-inset-top)) + 52px) 8px max(12px, env(safe-area-inset-bottom));
+  touch-action: none;
+}
+
+/* Party lights on a string, flashing in turn with each beat. */
+.lights {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  width: min(94vw, 560px);
+  height: 34px;
+  margin-bottom: 4px;
+}
+.lights::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 18px;
+  border-bottom: 3px solid rgba(255, 255, 255, 0.5);
+  border-radius: 0 0 50% 50%;
+}
+.lights span {
+  position: relative;
+  top: 12px;
+  width: 16px;
+  height: 22px;
+  border-radius: 50% 50% 45% 45%;
+  background: var(--c, #ffd34d);
+  box-shadow: 0 0 10px var(--c, #ffd34d);
+  opacity: 0.5;
+  transition: opacity 0.12s ease;
+}
+.lights span:nth-child(5n + 1) { --c: #ffd34d; }
+.lights span:nth-child(5n + 2) { --c: #ff7aa8; }
+.lights span:nth-child(5n + 3) { --c: #7ee0a1; }
+.lights span:nth-child(5n + 4) { --c: #7cc7ff; }
+.lights span:nth-child(5n + 5) { --c: #ffad5c; }
+.lights span:nth-child(odd) { top: 16px; }
+.party.is-dancing .lights span,
+.party.is-spinning .lights span { opacity: 0.55; }
+.party.is-dancing.light-a .lights span:nth-child(odd),
+.party.is-dancing:not(.light-a) .lights span:nth-child(even),
+.party.is-spinning .lights span { opacity: 1; }
+.party.is-spinning .lights span { animation: light-flick 0.18s steps(2) infinite; }
+.party.is-spinning .lights span:nth-child(even) { animation-delay: -0.09s; }
+
+/* Eight friends in three rows: 3, 2, 3, so each one is big enough to tap. */
+.dancers {
+  flex: 1;
+  min-height: 0;
+  width: min(96vw, 520px);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-content: center;
+  justify-items: center;
+  row-gap: 0;
+  z-index: 2;
+}
+.dancer {
+  grid-column: span 2;
+  width: min(31vw, 17vh, 150px);
+  aspect-ratio: 1;
+  margin: -1.5vh 0;
+  touch-action: manipulation;
+}
+.dancer:nth-child(4) { grid-column: 2 / span 2; }
+.dancer:nth-child(5) { grid-column: 4 / span 2; }
+.dancer .ch { width: 100%; height: 100%; transform-origin: 50% 100%; }
+
+.floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 240, 200, 0.55) 0%, transparent 60%),
+    linear-gradient(180deg, #c7834f 0%, #a8653b 100%);
+  border-top: 6px solid #e8a868;
+  z-index: 0;
+}
+
+/* The band: big dhol in the middle, manjira beside it. */
+.band {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2vw;
+  width: min(96vw, 560px);
+  padding-bottom: 1vh;
+}
+.dhol {
+  position: relative;
+  width: min(66vw, 30vh, 340px);
+  aspect-ratio: 240 / 170;
+  touch-action: none;
+}
+.dhol::before {
+  content: "";
+  position: absolute;
+  inset: 4% 8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 230, 150, 0.7) 0%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+.dhol-art, .manjira-art { position: relative; width: 100%; height: 100%; display: block; pointer-events: none; }
+.manjira {
+  width: min(22vw, 11vh, 112px);
+  aspect-ratio: 1;
+  margin-bottom: 4%;
+  touch-action: none;
+}
+
+/* Before the first beat and while the friends rest: the dhol glows, "tap me". */
+.party.is-on.is-waiting .dhol::before,
+.party.is-on.is-resting .dhol::before { animation: dhol-glow 1.6s ease-in-out infinite; }
+.dhol.is-nudge .dhol-art { animation: dhol-wiggle 0.9s ease-in-out; }
+.dhol.is-rolling .dhol-art { animation: dhol-shake 0.09s linear infinite; }
+
+/* ---------------- the dance ---------------- */
+
+/* Dancing: happy faces, tails and wings going. */
+.party.is-dancing .dancer .ch .eyes,
+.party.is-resting .dancer .ch .eyes,
+.party.is-spinning .dancer .ch .eyes { opacity: 0; animation: none; }
+.party.is-dancing .dancer .ch .eyes-happy,
+.party.is-resting .dancer .ch .eyes-happy,
+.party.is-spinning .dancer .ch .eyes-happy { opacity: 1; }
+.party.is-dancing .dancer .ch .m-closed,
+.party.is-resting .dancer .ch .m-closed,
+.party.is-spinning .dancer .ch .m-closed { opacity: 0; }
+.party.is-dancing .dancer .ch .m-open,
+.party.is-resting .dancer .ch .m-open,
+.party.is-spinning .dancer .ch .m-open { opacity: 1; }
+.party.is-dancing .dancer .ch .tail { animation: ch-wag 0.3s ease-in-out infinite; }
+.party.is-dancing .dancer .ch .wing,
+.party.is-spinning .dancer .ch .wing { animation: ch-wing-flap 0.25s ease-in-out infinite; }
+.party.is-dancing .dancer .ch .trunk { animation: ch-trunk-up 0.55s ease-in-out infinite; }
+
+/* One step per beat, leaning left then right. The step takes as long as
+   the child's own beat, so fast taps make a fast dance. */
+.party.is-dancing.step-l .dancer .ch { animation: step-l var(--beat) ease-out; animation-delay: calc(var(--i, 0) * 10ms); }
+.party.is-dancing.step-r .dancer .ch { animation: step-r var(--beat) ease-out; animation-delay: calc(var(--i, 0) * 10ms); }
+.party.is-dancing.step-l .dancer:nth-child(even) .ch { animation-name: hop-l; }
+.party.is-dancing.step-r .dancer:nth-child(even) .ch { animation-name: hop-r; }
+
+/* Resting: sit down and pant happily, waiting for the next beat. */
+.party.is-resting .dancer .ch { transform: translateY(6%) scale(1.04, 0.9); transition: transform 0.4s ease; }
+.party.is-resting .dancer .ch .bob { animation: pant 0.42s ease-in-out infinite; }
+
+/* Drum roll: everyone spins. */
+.party.is-spinning .dancer .ch { animation: spin 0.7s linear infinite; transform-origin: 50% 60%; }
+.party.is-spinning .dancer:nth-child(even) .ch { animation-direction: reverse; }
+
+/* Confetti after the drum roll. */
+.confetti { position: absolute; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.confetti span {
+  position: absolute;
+  top: 18%;
+  width: 12px;
+  height: 18px;
+  border-radius: 3px;
+  background: hsl(var(--hue, 330) 90% 65%);
+  opacity: 0;
+  animation: confetti-fall 1.8s ease-in forwards;
+}
+
+/* ---------------- start ---------------- */
+
+.start {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 64px 14px 16px;
+  background: rgba(40, 24, 70, 0.55);
+}
+.start-card {
+  width: min(100%, 440px);
+  padding: 18px 16px 20px;
+  border-radius: 28px;
+  background: var(--cream);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.15);
+}
+.start-title { margin: 0; font-size: clamp(26px, 7.4vw, 34px); font-weight: 800; line-height: 1.1; }
+.start-title span { display: block; font-size: 0.62em; font-weight: 700; opacity: 0.8; }
+.start-art { display: flex; align-items: flex-end; justify-content: center; width: 100%; }
+.start-friend { width: 26%; aspect-ratio: 1; }
+.start-friend .ch { width: 100%; height: 100%; }
+.start-dhol { width: 44%; }
+.start-dhol .dhol-art { width: 100%; height: auto; display: block; }
+.play-btn {
+  min-height: 64px;
+  padding: 10px 34px;
+  border-radius: 999px;
+  background: var(--sun);
+  box-shadow: 0 6px 0 var(--sun-edge);
+  font-size: clamp(22px, 6vw, 28px);
+  font-weight: 800;
+}
+.play-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--sun-edge); }
+.play-btn span { font-size: 0.8em; opacity: 0.85; }
+.grown-line { margin: 0; max-width: 36ch; font-size: 14px; font-weight: 700; line-height: 1.4; opacity: 0.85; }
+.grown-line span { display: block; margin-top: 4px; }
+
+/* ---------------- grown-ups panel ---------------- */
+
+.grown-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(30, 20, 50, 0.6);
+}
+.grown-card {
+  width: min(100%, 460px);
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--cream);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.grown-title { margin: 0; font-size: 22px; font-weight: 800; }
+.grown-text { margin: 0; font-size: 15px; line-height: 1.4; }
+.toggle-btn {
+  min-height: 50px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid rgba(61, 46, 92, 0.2);
+  font-size: 17px;
+  font-weight: 800;
+}
+.toggle-btn[aria-pressed="true"] { background: var(--sun); border-color: var(--sun-edge); }
+.big-btn {
+  min-height: 52px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: #b8f0c6;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 5px 0 rgba(61, 46, 92, 0.16);
+}
+
+/* ---------------- moves ---------------- */
+
+@keyframes step-l {
+  0% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-10%) rotate(-10deg) scale(1.03, 0.98); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes step-r {
+  0% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-10%) rotate(10deg) scale(1.03, 0.98); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes hop-l {
+  0% { transform: scale(1.06, 0.9); }
+  35% { transform: translateY(-16%) translateX(-4%) scale(0.96, 1.06); }
+  100% { transform: none; }
+}
+@keyframes hop-r {
+  0% { transform: scale(1.06, 0.9); }
+  35% { transform: translateY(-16%) translateX(4%) scale(0.96, 1.06); }
+  100% { transform: none; }
+}
+@keyframes pant { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.96); } }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes dhol-glow { 0%, 100% { opacity: 0.15; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes dhol-wiggle {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-6deg) scale(1.04); }
+  40% { transform: rotate(6deg) scale(1.04); }
+  60% { transform: rotate(-4deg); }
+  80% { transform: rotate(3deg); }
+}
+@keyframes dhol-shake { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(2px) scale(1.01, 0.99); } }
+@keyframes light-flick { 0% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes confetti-fall {
+  0% { opacity: 1; transform: translateY(0) rotate(0); }
+  100% { opacity: 0; transform: translateY(55vh) rotate(var(--spin, 180deg)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .party .dancer .ch, .confetti span, .lights span, .dhol::before, .dhol-art { animation: none !important; }
+}
