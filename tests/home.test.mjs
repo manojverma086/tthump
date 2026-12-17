@@ -119,7 +119,7 @@ describe("home page opens on Meadow Day", () => {
     const { splash } = await splashHtml();
     const meadow = splash.indexOf('id="meadowDayLink"');
     const sounds = splash.indexOf('id="startBtn"');
-    const rhymes = splash.indexOf('id="storiesSplashBtn"');
+    const rhymes = splash.indexOf('id="rhymesLink"');
     assert.ok(meadow > 0, "Meadow Day link is on the home screen");
     assert.ok(sounds > meadow, "A to Z sounds come after Meadow Day");
     assert.ok(rhymes > meadow, "rhymes come after Meadow Day");
@@ -146,7 +146,7 @@ describe("home page opens on Meadow Day", () => {
   it("keeps the A to Z sound board and rhymes one tap away", async () => {
     const { html, splash } = await splashHtml();
     assert.match(splash, /<button id="startBtn"[^>]*>[\s\S]*?A to Z animal sounds/);
-    assert.match(splash, /<button id="storiesSplashBtn"[^>]*>[\s\S]*?Rhymes &amp; songs/);
+    assert.match(splash, /<a id="rhymesLink"[^>]*href="rhymes\/"[^>]*>[\s\S]*?Rhymes &amp; songs/);
     assert.match(html, /<main id="stage"/);
     assert.match(html, /<div id="keyboard"/);
     assert.match(html, /<div id="storiesModal"/);

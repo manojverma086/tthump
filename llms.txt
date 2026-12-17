@@ -7,7 +7,8 @@ Tap & Roar is meant to be played together by a toddler and a parent or grandpare
 ## Games
 
 - [Meadow Day](https://toddlerclicks.com/meadow/): peekaboo and feeding with eight everyday Indian animals (cow, dog, cat, crow, parrot, monkey, elephant, hen). Each animal has a Hindi and an English name and a line like "गाय कहती है, मू मू!" / "The cow says moo moo!". Play ends gently at sunset after 15 minutes (adjustable from 5 to 30). Works offline and can be added to the home screen.
-- [A to Z animal sounds, rhymes and stories](https://toddlerclicks.com/): the home page opens on Meadow Day, with "A to Z animal sounds" and "Rhymes & songs" one tap below it. Tap a big letter to meet an animal and hear its sound; full-screen rhymes; short stories read aloud in Hindi or English.
+- [Rhymes & songs](https://toddlerclicks.com/rhymes/): traditional sing-along rhymes in Hindi (Machli jal ki rani, Aloo kachaloo, Chanda mama, Nani teri morni, Ek kauwa pyasa) and English (Twinkle twinkle, Humpty Dumpty and more). One tap plays a rhyme full screen with a dancing animal friend and big words for the grown-up to sing along.
+- [A to Z animal sounds](https://toddlerclicks.com/): the home page shows the play areas as big tiles: Meadow Day, Rhymes & songs and A to Z animal sounds. Tap a big letter to meet an animal and hear its sound.
 
 ## For parents
 

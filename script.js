@@ -1243,6 +1243,12 @@
   }
 
   function openStoriesFromGesture() {
+    // Rhymes & songs has its own page now (rhymes/), not a popup over the
+    // sound board. The popup stays only for bedtime stories, when they're on.
+    if (!STORIES_ENABLED) {
+      window.location.href = "rhymes/";
+      return;
+    }
     if (!started) startExperience();
     else unlockAudioContext();
     openStoriesModal();
