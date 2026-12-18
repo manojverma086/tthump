@@ -11,7 +11,7 @@ import { LETTERS, letterFor, bubbleText, spokenLines } from "./letters.mjs?v=1";
 import { artSVG } from "./art.mjs?v=1";
 import { abcCall } from "./sounds.mjs?v=1";
 import { callNotes, clipLevelGain, CALL_LEVEL } from "../../meadow/js/sounds.mjs?v=8";
-import { normalizeSettings, chooseVoice } from "../../meadow/js/logic.mjs?v=13";
+import { normalizeSettings, chooseVoice } from "../../meadow/js/logic.mjs?v=14";
 import { setState } from "../../meadow/js/characters.mjs?v=2";
 
 export { LETTERS, letterFor, bubbleText };

@@ -40,18 +40,19 @@
      browser refuse any request to another site, so nothing leaves the phone. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="stylesheet" href="../meadow/characters.css?v=4">
-<link rel="stylesheet" href="rhymes.css?v=1">
+<link rel="stylesheet" href="rhymes.css?v=2">
 </head>
 <body>
-  <!-- Grown-up controls: both are 3-second holds, so a toddler's tap can't
-       leave the page or change settings. A quick tap only shows the hint. -->
+  <!-- Grown-up controls: both need a double tap, so a toddler's tap can't
+       leave the page or change settings. A single tap only lights the button,
+       then shows the hint. -->
   <nav class="top-bar" aria-label="Grown-up controls">
-    <button id="homeGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds to go to the home page">
+    <button id="homeGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: double tap to go to the home page">
       <span class="gate-ring" aria-hidden="true"></span>
       <span class="gate-label" aria-hidden="true">🏠</span>
     </button>
-    <span id="holdHint" class="hold-hint" role="status" hidden>Grown-ups: hold 3 sec · 3 सेकंड दबाएँ</span>
-    <button id="grownGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds for settings">
+    <span id="holdHint" class="hold-hint" role="status" hidden>Grown-ups: double tap · दो बार टैप करें</span>
+    <button id="grownGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: double tap for settings">
       <span class="gate-ring" aria-hidden="true"></span>
       <span class="gate-label" aria-hidden="true">⚙</span>
     </button>
@@ -98,6 +99,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=1"></script>
+  <script type="module" src="js/app.mjs?v=2"></script>
 </body>
 </html>

@@ -426,19 +426,13 @@ button { font-family: inherit; border: none; cursor: pointer; }
 .parent-pill:active { transform: scale(0.92); }
 a.parent-pill { text-decoration: none; color: inherit; }
 
-/* The feedback button fills a ring while a grown-up holds it. */
-.hold-pill { position: relative; touch-action: none; }
-.hold-pill::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 3px solid var(--berry, #ff5f8f);
-  clip-path: inset(0 100% 0 0);
-  pointer-events: none;
+/* Grown-up buttons open on a double tap; the first tap lights them up. */
+.tap-pill { position: relative; touch-action: none; }
+.tap-pill.armed {
+  opacity: 1;
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px var(--berry, #ff5f8f), 0 0 14px var(--berry, #ff5f8f);
 }
-.hold-pill.holding::after { animation: holdFill 3s linear forwards; }
-@keyframes holdFill { to { clip-path: inset(0 0 0 0); } }
 .pill-hint {
   align-self: center;
   padding: 4px 10px;

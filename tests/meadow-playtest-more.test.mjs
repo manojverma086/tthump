@@ -197,9 +197,9 @@ describe("10. a shorter play time and a sleeping meadow that answers", () => {
 
   it("answers a tap on a sleeper without waking it or starting play", async () => {
     const src = await read("meadow/js/app.mjs");
-    const night = between(src, "function goNight(", "/* ---------------- grown-up gate");
+    const night = between(src, "function goNight(", "/* ---------------- grown-up buttons");
     assert.match(night, /snore\(s, a\.id\)/);
-    const fn = between(src, "function snore(", "/* ---------------- grown-up gate");
+    const fn = between(src, "function snore(", "/* ---------------- grown-up buttons");
     assert.match(fn, /playNotes\(snoreNotes\(id\)\)/);
     assert.doesNotMatch(fn, /startPlay|is-sleep|setState/);
     const css = await read("meadow/meadow.css");

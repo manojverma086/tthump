@@ -5,8 +5,9 @@
  *
  * The icon sits in the grown-up bar at the top left, like on the other pages.
  * A toddler must not leave the game by a stray tap, so:
- *  1. it is a 3-second hold button, not a link,
- *  2. a quick tap only shows "Grown-ups: hold to go home",
+ *  1. it is a double-tap button, not a link (it was a 3-second hold until
+ *     Dec 18, 2026, when Manoj found holds too long),
+ *  2. a single tap only shows "Grown-ups: double tap to go home",
  *  3. only one hint shows at a time,
  *  4. phones get the new files.
  */
@@ -35,20 +36,18 @@ describe("1. a home icon at the top of Meadow Day", () => {
     assert.match(between(b, 'id="homeGate"', "</button>"), /<span class="gate-ring" aria-hidden="true"><\/span>\s*<span class="gate-label" aria-hidden="true">🏠<\/span>/);
   });
 
-  it("says in its label that grown-ups hold it for 3 seconds to go home", async () => {
-    assert.match(await bar(), /id="homeGate"[^>]*aria-label="Grown-ups: press and hold for 3 seconds to go to the home page"/);
+  it("says in its label that grown-ups double tap it to go home", async () => {
+    assert.match(await bar(), /id="homeGate"[^>]*aria-label="Grown-ups: double tap to go to the home page"/);
   });
 
-  it("is a hold button, not a link, so a tap can't leave the game", async () => {
+  it("is a double-tap button, not a link, so a tap can't leave the game", async () => {
     const b = await bar();
     assert.doesNotMatch(b, /<a\b/);
     const app = await read("meadow/js/app.mjs");
-    assert.match(app, /holdGate\(\$\("homeGate"\), goHome, GATE_HOLD_MS, showHomeHint\);/);
-    const logic = await read("meadow/js/logic.mjs");
-    assert.match(logic, /GATE_HOLD_MS = 3000/);
+    assert.match(app, /doubleTapGate\(\$\("homeGate"\), goHome, showHomeHint\);/);
   });
 
-  it("goes to the home page when the hold finishes", async () => {
+  it("goes to the home page on the double tap", async () => {
     const app = await read("meadow/js/app.mjs");
     const fn = between(app, "function goHome()", "\n}\n");
     assert.match(fn, /stopAllSound\(\)/);
@@ -62,9 +61,9 @@ describe("1. a home icon at the top of Meadow Day", () => {
   });
 });
 
-describe("2. a quick tap shows a hint", () => {
-  it("has a hidden 'hold to go home' hint in the bar", async () => {
-    assert.match(await bar(), /<span id="homeHint" class="hold-hint" role="status" hidden>Grown-ups: hold to go home<\/span>/);
+describe("2. a single tap shows a hint", () => {
+  it("has a hidden 'double tap to go home' hint in the bar", async () => {
+    assert.match(await bar(), /<span id="homeHint" class="hold-hint" role="status" hidden>Grown-ups: double tap to go home<\/span>/);
   });
 
   it("shows the hint for a moment, then hides it", async () => {

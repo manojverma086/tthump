@@ -59,6 +59,9 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   font-size: 20px;
   touch-action: none;
 }
+/* First tap of a double tap: the button lights up and its ring fills halfway. */
+.gate-btn { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.gate-btn.armed { transform: scale(1.08); box-shadow: 0 0 0 3px var(--berry), 0 0 14px var(--berry); }
 .gate-label { position: relative; z-index: 1; font-family: var(--emoji); }
 .gate-ring {
   --p: 0;
