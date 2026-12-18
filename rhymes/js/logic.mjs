@@ -98,3 +98,23 @@ export function rhymeSource(rhyme, has = () => false) {
   if (rhyme.audio) return "site";
   return "voice";
 }
+
+/** The clip key for line `index` of a rhyme, e.g. "rhyme:aloo-kachaloo:1:hi". */
+export function rhymeLineKey(id, index, lang) {
+  return `rhyme:${id}:${index}:${lang}`;
+}
+
+/** Where the shipped Bulbul clips for rhymes live, from the rhymes page. */
+export const RHYME_CLIP_DIR = "../audio/narrator/rhymes/";
+
+/**
+ * The shipped Bulbul clip for a rhyme line, from
+ * audio/narrator/rhymes/manifest.json, or null (then the phone's voice
+ * reads it). Only plain file names count.
+ */
+export function rhymeClipUrl(manifest, key) {
+  if (!manifest || typeof manifest !== "object" || !key) return null;
+  const file = manifest[key];
+  if (typeof file !== "string" || !/^[a-z0-9][a-z0-9._-]{0,80}\.mp3$/i.test(file)) return null;
+  return RHYME_CLIP_DIR + file;
+}

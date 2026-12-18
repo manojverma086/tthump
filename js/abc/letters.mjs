@@ -65,19 +65,34 @@ export function bubbleText(item) {
 }
 
 /**
- * The lines the phone voice says after the friend's sound, one language at
- * a time, by the family's Meadow Day language pick:
+ * The lines the narrator says after the friend's sound (a shipped Bulbul
+ * clip, else the phone's voice), one language at a time, by the family's
+ * Meadow Day language pick. Each has a key for its clip:
  *   en   → "C for Cow!"
  *   hi   → "सी फ़ॉर काउ, गाय!"
  *   both → "C for Cow!" then "गाय!"
  */
 export function spokenLines(item, mode = "both") {
-  const en = { lang: "en", text: `${item.letter} for ${item.en}!` };
+  const en = { key: `abc:${item.id}:en`, lang: "en", text: `${item.letter} for ${item.en}!` };
   const sameWord = item.enHi === item.hi;
-  const hiFull = { lang: "hi", text: sameWord ? `${HINDI_LETTER[item.letter]} फ़ॉर ${item.hi}!` : `${HINDI_LETTER[item.letter]} फ़ॉर ${item.enHi}, ${item.hi}!` };
+  const hiFull = { key: `abc:${item.id}:hi`, lang: "hi", text: sameWord ? `${HINDI_LETTER[item.letter]} फ़ॉर ${item.hi}!` : `${HINDI_LETTER[item.letter]} फ़ॉर ${item.enHi}, ${item.hi}!` };
   if (mode === "en") return [en];
   if (mode === "hi") return [hiFull];
-  return sameWord ? [en] : [en, { lang: "hi", text: `${item.hi}!` }];
+  return sameWord ? [en] : [en, { key: `abc:${item.id}:hiname`, lang: "hi", text: `${item.hi}!` }];
+}
+
+/** Where the shipped Bulbul clips for the board live (next to index.html). */
+export const ABC_CLIP_DIR = "audio/narrator/abc/";
+
+/**
+ * The shipped Bulbul clip for a line, from audio/narrator/abc/manifest.json,
+ * or null (then the phone's voice says it). Only plain file names count.
+ */
+export function abcClipUrl(manifest, key) {
+  if (!manifest || typeof manifest !== "object" || !key) return null;
+  const file = manifest[key];
+  if (typeof file !== "string" || !/^[a-z0-9][a-z0-9._-]{0,80}\.mp3$/i.test(file)) return null;
+  return ABC_CLIP_DIR + file;
 }
 
 /**

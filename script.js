@@ -16,7 +16,7 @@
 
   // The board's letters, pictures and sounds (js/abc/board.mjs).
   let board = null;
-  const boardReady = import("./js/abc/board.mjs?v=3")
+  const boardReady = import("./js/abc/board.mjs?v=4")
     .then((m) => {
       board = m;
       labelKeys();

@@ -67,7 +67,7 @@ describe("2. A to Z plays your voice first", () => {
     for (const mode of ["en", "hi", "both"]) {
       for (const item of LETTERS) {
         const lines = voiceLines(item, mode);
-        assert.deepEqual(lines.map(({ lang, text }) => ({ lang, text })), spokenLines(item, mode));
+        assert.deepEqual(lines.map(({ key, lang, text }) => ({ key, lang, text })), spokenLines(item, mode));
         assert.ok(lines.every((l) => l.clips.length === 0));
       }
     }

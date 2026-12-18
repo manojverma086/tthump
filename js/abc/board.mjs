@@ -2,13 +2,14 @@
    A to Z board: what happens when a letter is tapped.
    script.js owns the page (start, mute, the keyboard keys) and loads
    this module. Here: the friend's picture and names, its sound, and
-   the phone voice saying "C for Cow!" / "गाय!" in the family's
-   Meadow Day language, or the family's own recording of it where a
-   grown-up recorded one (js/family-voice.mjs). Nothing is downloaded
+   the narrator saying "C for Cow!" / "गाय!" in the family's Meadow Day
+   language: the family's own recording of it where a grown-up recorded
+   one (js/family-voice.mjs), else the warm Bulbul clip shipped in
+   audio/narrator/abc, else the phone's own voice. Nothing is downloaded
    from other sites and nothing leaves the phone.
    ========================================================= */
 
-import { LETTERS, letterFor, bubbleText, voiceLines, recordRows } from "./letters.mjs?v=2";
+import { LETTERS, letterFor, bubbleText, voiceLines, recordRows, abcClipUrl } from "./letters.mjs?v=3";
 import { artSVG } from "./art.mjs?v=1";
 import { abcCall } from "./sounds.mjs?v=1";
 import { callNotes, clipLevelGain, CALL_LEVEL } from "../../meadow/js/sounds.mjs?v=8";
@@ -22,11 +23,25 @@ const SETTINGS_KEY = "meadowDay.settings"; // the same language pick as Meadow D
 const SPEECH_LANG = { hi: "hi-IN", en: "en-IN" };
 const CLIP_MAX_SEC = 2.2;
 const FAMILY_MAX_SEC = LINE_MAX_MS / 1000;
+const VOICE_MAX_SEC = 6; // a Bulbul narrator clip is never cut short like a call
 
 /* Family recordings on this phone: which keys exist, and decoded takes. */
 let familyKeys = new Set();
 const familyReady = loadFamilyKeys().then((k) => (familyKeys = k));
 const familyCache = new Map(); // key -> Promise<AudioBuffer>
+
+/*
+ * Shipped Bulbul narrator clips: audio/narrator/abc/manifest.json maps a
+ * line key ("abc:cow:en") to a file next to it. A line with no family take
+ * and no clip, or a clip that can't load, is said by the phone's voice.
+ */
+let abcClips = {};
+if (typeof fetch === "function") {
+  fetch("audio/narrator/abc/manifest.json")
+    .then((r) => (r.ok ? r.json() : {}))
+    .then((m) => (abcClips = m && typeof m === "object" ? m : {}))
+    .catch(() => {});
+}
 
 function loadSettings() {
   try {
@@ -141,6 +156,18 @@ function playClip(ctx, master, buf, maxSec = CLIP_MAX_SEC) {
   return len;
 }
 
+/** Plays a narrator clip as recorded (already levelled); returns its length in seconds. */
+function playVoiceClip(ctx, master, buf) {
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(master);
+  const len = Math.min(buf.duration, VOICE_MAX_SEC);
+  live.add(src);
+  src.onended = () => live.delete(src);
+  src.start(ctx.currentTime, 0, len);
+  return len;
+}
+
 /** Plays code-made syllables (Meadow Day's player); returns their length in seconds. */
 function playSyllables(ctx, master, syllables) {
   const t0 = ctx.currentTime + 0.005;
@@ -218,8 +245,8 @@ export function stop() {
 }
 
 /**
- * A letter was tapped: the friend's sound, then the phone voice says its
- * name. A new tap cuts the last one short, so mashing keys never piles up.
+ * A letter was tapped: the friend's sound, then the narrator says its
+ * name (a Bulbul clip, else the phone's voice). A new tap cuts the last one short, so mashing keys never piles up.
  */
 export async function play(letter, { ctx, master, muted, holder } = {}) {
   const item = letterFor(letter);
@@ -248,9 +275,28 @@ export async function play(letter, { ctx, master, muted, holder } = {}) {
   for (const line of voiceLines(item, settings.lang, (k) => familyKeys.has(k))) {
     if (mine !== token) return;
     if (holder) setState(holder, "is-talk", 1200);
+    // Best first: the family's own take, the Bulbul clip, the phone's voice.
     if (await sayFamily(ctx, master, line.clips, mine)) continue;
     if (mine !== token) return;
+    if (await sayBulbul(ctx, master, line.key, holder, mine)) continue;
+    if (mine !== token) return;
     await speak(line.text, line.lang, settings);
+  }
+}
+
+/** The shipped Bulbul clip of a line, if there is one and it plays; else false. */
+async function sayBulbul(ctx, master, key, holder, mine) {
+  const url = abcClipUrl(abcClips, key);
+  if (!url) return false;
+  try {
+    const buf = await loadClip(ctx, url);
+    if (mine !== token) return true;
+    const len = playVoiceClip(ctx, master, buf);
+    if (holder) setState(holder, "is-talk", Math.round(len * 1000));
+    await wait(Math.round(len * 1000) + 120);
+    return true;
+  } catch {
+    return false; // no clip (offline): the phone's voice says it
   }
 }
 
