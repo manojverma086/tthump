@@ -368,6 +368,28 @@ button { font-family: inherit; border: none; cursor: pointer; }
   .home-ask, .home-promise { display: none; }
 }
 
+/* Never cut tiles off: if the home page is taller than the screen, it scrolls. */
+.splash--home {
+  justify-content: safe center;
+  overflow-y: auto;
+}
+
+/* Phone on its side: the four tiles sit in one row, sized to the height,
+   so none is cut off at the top or bottom and the parents' link shows. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .splash--home { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .home-ask { display: block; font-size: 18px; }
+  .play-areas { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(96vw, 860px); gap: 10px; }
+  .play-tile { min-height: clamp(130px, 48vh, 210px); border-radius: 22px; }
+  .tile-friend { width: clamp(48px, 15vh, 72px); height: clamp(48px, 15vh, 72px); }
+  .tile-prop { width: clamp(36px, 11vh, 54px); height: clamp(36px, 11vh, 54px); }
+  .tile-dhol { width: clamp(54px, 16vh, 80px); }
+  .play-tile-abc span { width: clamp(30px, 9vh, 42px); height: clamp(30px, 9vh, 42px); font-size: clamp(18px, 5.5vh, 26px); border-radius: 11px; }
+  .play-tile-name, .play-tile--meadow .play-tile-name { font-size: clamp(16px, 5vh, 22px); }
+  .play-tile-line { font-size: 13px; }
+  .splash-about { padding: 8px 18px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tile-prop .prop, .play-tile-abc span, .tile-dhol .dhol-art { animation: none; }
 }
@@ -433,8 +455,11 @@ a.parent-pill { text-decoration: none; color: inherit; }
   transform: scale(1.1);
   box-shadow: 0 0 0 3px var(--berry, #ff5f8f), 0 0 14px var(--berry, #ff5f8f);
 }
+/* Hints sit just under the bar, so showing one never shifts the buttons. */
 .pill-hint {
-  align-self: center;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.9);
@@ -455,9 +480,11 @@ a.parent-pill { text-decoration: none; color: inherit; }
     left: max(10px, env(safe-area-inset-left));
     right: auto;
   }
+  .pill-hint { left: 0; right: auto; }
 
-  /* Meadow button overlaps the letter grid on short phones — use top bar 🎵 instead. */
-  .stories-launch--meadow {
+  /* Meadow button overlaps the letter grid on short phones — use top bar 🎵 instead.
+     (Two classes, so the later .stories-launch rule can't switch it back on.) */
+  .stories-launch.stories-launch--meadow {
     display: none;
   }
 
@@ -1079,8 +1106,10 @@ a.parent-pill { text-decoration: none; color: inherit; }
 }
 
 .key {
-  width: clamp(48px, 13vw, 62px);
-  height: clamp(48px, 13vw, 62px);
+  /* Sized by the screen's height as well as its width, so all 26 letters
+     fit on short phones (Y and Z were cut off at 320 by 568). */
+  width: clamp(40px, min(13vw, 7.4vh), 62px);
+  height: clamp(40px, min(13vw, 7.4vh), 62px);
   flex-shrink: 0;
   border-radius: 16px;
   display: flex;
@@ -1155,6 +1184,23 @@ a.parent-pill { text-decoration: none; color: inherit; }
 }
 
 .stories-launch-text { line-height: 1.1; }
+
+/* Phone on its side: a slimmer sky, and the letters in two rows of 13 with
+   the 🎵 in the top bar, so the whole A to Z board is on screen. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .stage.is-active { grid-template-rows: minmax(0, 0.5fr) minmax(0, 1fr) auto; }
+  .stories-launch.stories-launch--meadow { display: none; }
+  .parent-pill--rhymes { display: flex; }
+  .grass { padding-top: 10px; }
+  .keyboard { max-width: calc(13 * 44px + 12 * 8px); gap: 8px; }
+  .key { width: 44px; height: 44px; font-size: 22px; border-radius: 13px; }
+  .animal-art { width: clamp(70px, 24vh, 110px); }
+  .little-sun { right: auto; left: 24px; }
+}
+
+/* The big Rhymes bar (tablets and computers) needs a grown-up's double tap too. */
+.stories-launch.armed { box-shadow: 0 0 0 3px #fff, 0 0 16px var(--berry); transform: scale(1.03); }
+.grass .pill-hint--rhymes { top: 4px; left: 50%; right: auto; transform: translateX(-50%); z-index: 3; }
 
 /* ---------------------------------------------------------
    Feedback modal

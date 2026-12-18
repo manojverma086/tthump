@@ -216,7 +216,7 @@ describe("5. phones get the new files", () => {
     assert.match(sw, /"\.\/js\/gate\.mjs\?v=1"/);
     assert.match(sw, /"\.\/js\/logic\.mjs\?v=14"/);
     assert.ok(+sw.match(/meadow-day-v(\d+)/)[1] >= 24);
-    assert.match(meadow, /js\/app\.mjs\?v=23/);
+    assert.ok(+meadow.match(/js\/app\.mjs\?v=(\d+)/)[1] >= 23);
     assert.match(dhol, /js\/app\.mjs\?v=2/);
     assert.ok(+rhymes.match(/js\/app\.mjs\?v=(\d+)/)[1] >= 2);
     assert.ok(+home.match(/script\.js\?v=(\d+)/)[1] >= 14);

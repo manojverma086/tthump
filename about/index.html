@@ -64,6 +64,13 @@
   table { border-collapse: collapse; width: 100%; background: var(--card); border-radius: 12px; overflow: hidden; }
   th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #e6eef5; }
   th { background: #f0f8ff; }
+  /* Small phones: the four columns fit without a sideways scroll. */
+  @media (max-width: 420px) {
+    main { padding-left: 14px; padding-right: 14px; }
+    table { font-size: 15px; }
+    th, td { padding: 6px 6px; }
+  }
+  .back { display: inline-block; padding: 10px 14px 10px 0; min-height: 44px; }
   section[lang="hi"] { background: var(--card); border-radius: 16px; padding: 4px 20px 16px; margin-top: 36px; }
   footer { margin-top: 40px; font-size: 15px; opacity: 0.8; }
   a { color: #2a6fb0; }
@@ -71,7 +78,7 @@
 </head>
 <body>
 <main>
-  <p><a href="../">← Back to Tap &amp; Roar</a></p>
+  <p><a class="back" href="../">← Back to Tap &amp; Roar</a></p>
   <h1>Tap &amp; Roar: free toddler games in Hindi and English</h1>
   <p class="lead">Tap &amp; Roar is a set of free games for toddlers aged 2 to 3, made to be played together with a parent or grandparent. Your child taps big friendly animals, hears their sounds and names in Hindi and English, and plays simple peekaboo and feeding games. It runs in the phone's web browser, so there is nothing to install, no account and no ads.</p>
   <p>

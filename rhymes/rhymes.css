@@ -72,7 +72,13 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%);
   mask: radial-gradient(circle, transparent 54%, #000 56%);
 }
+/* The hint sits under the bar, so it never pushes the ⚙️ off a narrow phone. */
 .hold-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
   padding: 6px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.9);
@@ -196,6 +202,35 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 .big-btn--again { background: var(--sun); box-shadow: 0 5px 0 var(--sun-edge); }
 .big-btn--next { background: #b8f0c6; }
 .big-btn span { font-size: 0.85em; opacity: 0.8; }
+
+/* Phone on its side. The list shows four cards to a row instead of two
+   giant ones, and a rhyme puts the dancing friend on the left with the
+   words and buttons on the right, so nothing sits on top of the words. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .list { max-width: 900px; padding-left: 64px; padding-right: 64px; }
+  .list-title { font-size: 28px; margin-bottom: 10px; }
+  .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rhyme-card-art { width: clamp(64px, 22vh, 100px); height: clamp(64px, 22vh, 100px); }
+  .rhyme-card-name { font-size: 16px; }
+
+  .play {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: "stage title" "stage lyric" "stage actions";
+    align-items: center;
+    column-gap: 18px;
+    padding: calc(max(10px, env(safe-area-inset-top)) + 4px) max(64px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(64px, env(safe-area-inset-left));
+  }
+  .play-title { grid-area: title; font-size: 22px; }
+  .play-stage { grid-area: stage; height: 100%; max-width: none; }
+  .friend { width: min(58%, 58vh); }
+  .prop-holder { width: min(38%, 36vh); margin-top: 8vh; }
+  .lyric-card { grid-area: lyric; }
+  .lyric { font-size: clamp(20px, 6vh, 28px); min-height: 2.4em; }
+  .play-actions { grid-area: actions; }
+  .big-btn { min-height: 48px; }
+}
 
 /* ---------------- grown-ups panel ---------------- */
 
