@@ -148,6 +148,22 @@ describe("4. only grown-ups can record", () => {
   });
 });
 
+describe("4b. one place to record rhymes", () => {
+  it("A to Z's 🎵 opens the Rhymes page, so the old popup recorder can't be reached", async () => {
+    const script = await read("script.js");
+    assert.match(script, /const STORIES_ENABLED = false;/);
+    const open = script.slice(script.indexOf("function openStoriesFromGesture()"));
+    const toRhymes = open.indexOf('window.location.href = "rhymes/"');
+    assert.ok(toRhymes > 0 && toRhymes < open.indexOf("openStoriesModal()"));
+    for (const btn of ["storiesBtn", "storiesBarBtn", "storiesSplashBtn"]) {
+      assert.match(script, new RegExp(`${btn}\\.addEventListener\\("pointerdown", openStoriesFromGesture\\)`));
+    }
+    // The popup's other way in (the mini player) shows only while a story plays.
+    assert.match(script, /storyMiniExpand\.addEventListener\("click", openStoriesModal\)/);
+    assert.match(script, /const shouldShow = storiesModalMinimized && isStorySessionActive\(\);/);
+  });
+});
+
 describe("5. nothing leaves the phone", () => {
   it("the shared voice code makes no network request", async () => {
     const src = await read("js/family-voice.mjs");
