@@ -218,8 +218,8 @@ describe("5. phones get the new files", () => {
     assert.ok(+sw.match(/meadow-day-v(\d+)/)[1] >= 24);
     assert.match(meadow, /js\/app\.mjs\?v=23/);
     assert.match(dhol, /js\/app\.mjs\?v=2/);
-    assert.match(rhymes, /js\/app\.mjs\?v=2/);
-    assert.match(home, /script\.js\?v=14/);
+    assert.ok(+rhymes.match(/js\/app\.mjs\?v=(\d+)/)[1] >= 2);
+    assert.ok(+home.match(/script\.js\?v=(\d+)/)[1] >= 14);
     assert.match(abc, /logic\.mjs\?v=14/);
   });
 });

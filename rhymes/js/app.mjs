@@ -2,15 +2,17 @@
    Rhymes & songs: its own page, not a popup.
    Big picture cards; one tap plays a rhyme full screen with a
    meadow friend dancing and the words big enough for a grown-up
-   to sing along. Recordings where the site has them, the phone's
-   own voice otherwise. Nothing leaves the phone.
+   to sing along. The family's own take where a grown-up sang one
+   (stored on the phone, js/family-voice.mjs), else the site's
+   recording, else the phone's own voice. Nothing leaves the phone.
    ========================================================= */
 
 import { normalizeSettings, chooseVoice } from "../../meadow/js/logic.mjs?v=14";
 import { doubleTapGate } from "../../meadow/js/gate.mjs?v=1";
 import { characterSVG, setState, tapMove } from "../../meadow/js/characters.mjs?v=2";
 import { propSVG } from "./props.mjs?v=1";
-import { buildPlaylist, lyricLines, lineStarts, lineAt, nextRhyme, SPEECH_LANG } from "./logic.mjs?v=1";
+import { buildPlaylist, lyricLines, lineStarts, lineAt, nextRhyme, rhymeClipKey, rhymeSource, SPEECH_LANG } from "./logic.mjs?v=2";
+import { loadFamilyKeys, getFamilyClip, recordList, RHYME_MAX_MS } from "../../js/family-voice.mjs?v=1";
 
 const SETTINGS_KEY = "meadowDay.settings"; // shared with Meadow Day: same language pick
 const $ = (id) => document.getElementById(id);
@@ -36,6 +38,9 @@ let playlist = [];
 let current = null;
 let token = 0;
 let audio = null;
+let audioUrl = null;
+let familyKeys = new Set();
+const familyReady = loadFamilyKeys().then((k) => (familyKeys = k));
 
 /* ---------------- phone voice ---------------- */
 
@@ -74,6 +79,10 @@ function stopSound() {
     audio.pause();
     audio.removeAttribute("src");
     audio = null;
+  }
+  if (audioUrl) {
+    URL.revokeObjectURL(audioUrl);
+    audioUrl = null;
   }
   if ("speechSynthesis" in window) {
     const s = window.speechSynthesis;
@@ -152,24 +161,61 @@ async function play(r) {
   const lines = lyricLines(r);
   showLine(lines, 0);
 
-  const sung = r.audio ? await playRecording(r, lines, my) : false;
+  await familyReady;
+  if (my !== token) return;
+  let sung = false;
+  if (rhymeSource(r, (k) => familyKeys.has(k)) === "family") sung = await playFamily(r, lines, my);
+  if (!sung && my === token && r.audio) sung = await playRecording(r, lines, my);
   if (!sung && my === token) await playVoice(r, lines, my);
   if (my === token) setEnded(true);
 }
 
-/** Play the site's recording, moving the words along with it. False if it can't play. */
-function playRecording(r, lines, my) {
+/** Play the family's own take, moving the words along with it. False if it can't play. */
+async function playFamily(r, lines, my) {
+  let blob = null;
+  try { blob = await getFamilyClip(rhymeClipKey(r)); } catch { /* the store can't open */ }
+  if (!blob || my !== token) return false;
+  const knownMs = await takeLengthMs(blob);
+  if (my !== token) return false;
+  const url = URL.createObjectURL(blob);
+  audioUrl = url;
+  return playRecording(r, lines, my, url, knownMs);
+}
+
+/**
+ * How long a family take is. A phone's own recording often doesn't say
+ * (Chrome reports it as endless), so it is measured once by decoding it.
+ */
+const takeLengths = new WeakMap();
+async function takeLengthMs(blob) {
+  if (takeLengths.has(blob)) return takeLengths.get(blob);
+  let ms = 0;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    ms = buf.duration * 1000;
+    ctx.close?.();
+  } catch { /* the words then stay on the first line */ }
+  takeLengths.set(blob, ms);
+  return ms;
+}
+
+/** Play a recording (the site's, or the family's at `src`), moving the words along with it. False if it can't play. */
+function playRecording(r, lines, my, src = `../${r.audio}`, knownMs = 0) {
   return new Promise((resolve) => {
-    const a = new Audio(`../${r.audio}`);
+    const a = new Audio(src);
     audio = a;
-    let starts = lines.map(() => 0);
+    let starts = lineStarts(lines, knownMs);
     let shown = 0;
     let begun = false;
     const end = (ok) => {
       a.ontimeupdate = a.onended = a.onerror = null;
       resolve(ok);
     };
-    a.onloadedmetadata = () => { starts = lineStarts(lines, a.duration * 1000); };
+    a.onloadedmetadata = () => {
+      if (Number.isFinite(a.duration) && a.duration > 0) starts = lineStarts(lines, a.duration * 1000);
+    };
     a.ontimeupdate = () => {
       if (my !== token) return end(true);
       const i = lineAt(starts, a.currentTime * 1000);
@@ -226,12 +272,35 @@ function goHome() {
   window.location.href = "../";
 }
 
+let recorder = null;
+
+/** "Sing it in your voice": one take per rhyme, its words shown while recording. */
+async function renderRecordList() {
+  await familyReady;
+  const rows = playlist.map((r) => ({
+    key: rhymeClipKey(r),
+    iconHTML: propSVG(r.art.prop),
+    label: r.title,
+    lang: r.lang,
+    words: lyricLines(r)
+  }));
+  if (recorder) recorder.stop();
+  recorder = recordList($("rhymeRecordList"), {
+    rows,
+    maxMs: RHYME_MAX_MS,
+    keys: familyKeys,
+    onBusy: () => stopSound()
+  });
+  recorder.render();
+}
+
 function openGrownUps() {
   stopSound();
   document.querySelectorAll("#grownPanel .lang-btn").forEach((b) => {
     b.setAttribute("aria-checked", String(b.dataset.lang === settings.lang));
   });
   $("grownPanel").hidden = false;
+  renderRecordList();
 }
 
 document.querySelectorAll("#grownPanel .lang-btn").forEach((b) => {
@@ -244,6 +313,7 @@ document.querySelectorAll("#grownPanel .lang-btn").forEach((b) => {
   });
 });
 $("grownClose").addEventListener("click", () => {
+  if (recorder) recorder.stop();
   $("grownPanel").hidden = true;
   backToList();
 });
@@ -252,7 +322,9 @@ doubleTapGate($("homeGate"), goHome, showHint);
 doubleTapGate($("grownGate"), openGrownUps, showHint);
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) stopSound();
+  if (!document.hidden) return;
+  stopSound();
+  if (recorder) recorder.stop(); // the microphone never stays on in the background
 });
 
 loadRhymes();

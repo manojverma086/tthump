@@ -1,0 +1,78 @@
+/* =========================================================
+   Family voice record lists (A to Z and Rhymes), shared.
+   Drawn by js/family-voice.mjs inside a grown-ups panel.
+   ========================================================= */
+
+.fv-card {
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fv-card .feedback-title { margin-bottom: 0; }
+.fv-intro { margin: 0; font-size: 14px; line-height: 1.4; }
+.fv-list {
+  flex: 1 1 auto;
+  min-height: 120px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fv-warn {
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fff1d6;
+  font-size: 14px;
+}
+.fv-count { margin: 0 0 4px; font-size: 13px; font-weight: 700; opacity: 0.7; }
+.fv-row {
+  display: grid;
+  grid-template-columns: 38px 1fr auto auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+  border-top: 1px solid rgba(61, 46, 92, 0.1);
+}
+.fv-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 24px;
+}
+.fv-icon svg { width: 100%; height: 100%; }
+.fv-label { font-size: 15px; line-height: 1.25; }
+.fv-btn {
+  height: 40px;
+  min-width: 40px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid rgba(61, 46, 92, 0.18);
+  color: #3d2e5c;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fv-btn:disabled { opacity: 0.35; cursor: default; }
+.fv-rec { color: #c2185b; }
+.fv-row.is-recording .fv-rec { background: #ff5f8f; border-color: #ff5f8f; color: #fff; animation: fv-breathe 1s ease-in-out infinite; }
+.fv-words {
+  grid-column: 1 / -1;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.fv-words p { margin: 0; }
+@keyframes fv-breathe {
+  50% { transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fv-row.is-recording .fv-rec { animation: none; }
+}

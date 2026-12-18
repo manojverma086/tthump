@@ -79,3 +79,27 @@ export function spokenLines(item, mode = "both") {
   if (mode === "hi") return [hiFull];
   return sameWord ? [en] : [en, { lang: "hi", text: `${item.hi}!` }];
 }
+
+/**
+ * The same lines, each with the family recordings that can stand in for
+ * the phone voice, best first (Meadow Day's own recording of the name
+ * where the friend lives in the meadow). `has(key)` says what is recorded.
+ *   en line → abc:<id>:en ("C for Cow!")
+ *   hi line → abc:<id>:hi, else Meadow Day's animal:<ch>:hi ("गाय")
+ * Only keys that are recorded are kept, so a line with none is spoken.
+ */
+export function voiceLines(item, mode = "both", has = () => false) {
+  return spokenLines(item, mode).map((line) => {
+    const keys = [`abc:${item.id}:${line.lang}`];
+    if (line.lang === "hi" && item.art && item.art.ch) keys.push(`animal:${item.art.ch}:hi`);
+    return { ...line, clips: keys.filter((k) => has(k)) };
+  });
+}
+
+/** The rows a grown-up can record for A to Z: per letter, the English line and the Hindi name. */
+export function recordRows() {
+  return LETTERS.flatMap((item) => [
+    { key: `abc:${item.id}:en`, letter: item.letter, lang: "en", label: `${item.letter} for ${item.en}!` },
+    { key: `abc:${item.id}:hi`, letter: item.letter, lang: "hi", label: item.hi }
+  ]);
+}

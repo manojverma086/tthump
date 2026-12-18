@@ -218,6 +218,8 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   gap: 12px;
 }
 .grown-title { margin: 0; font-size: 22px; font-weight: 800; }
+.grown-subtitle { margin: 6px 0 0; font-size: 18px; font-weight: 800; }
+.grown-subtitle span { display: block; font-size: 15px; }
 .grown-text { margin: 0; font-size: 15px; line-height: 1.4; }
 .lang-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .lang-btn {
