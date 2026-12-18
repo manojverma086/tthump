@@ -2,14 +2,16 @@
    Rhymes & songs: its own page, not a popup.
    Big picture cards; one tap plays a rhyme full screen with a
    meadow friend dancing and the words big enough for a grown-up
-   to sing along. Recordings where the site has them, the phone's
-   own voice otherwise. Nothing leaves the phone.
+   to sing along. Recordings where the site has them; otherwise each
+   line in the warm Bulbul narrator voice shipped in
+   audio/narrator/rhymes, or the phone's own voice for a line with no
+   clip. Nothing leaves the phone.
    ========================================================= */
 
 import { normalizeSettings, chooseVoice, gateProgress, GATE_HOLD_MS } from "../../meadow/js/logic.mjs?v=13";
 import { characterSVG, setState, tapMove } from "../../meadow/js/characters.mjs?v=2";
 import { propSVG } from "./props.mjs?v=1";
-import { buildPlaylist, lyricLines, lineStarts, lineAt, nextRhyme, SPEECH_LANG } from "./logic.mjs?v=1";
+import { buildPlaylist, lyricLines, lineStarts, lineAt, nextRhyme, SPEECH_LANG, rhymeLineKey, rhymeClipUrl } from "./logic.mjs?v=2";
 
 const SETTINGS_KEY = "meadowDay.settings"; // shared with Meadow Day: same language pick
 const $ = (id) => document.getElementById(id);
@@ -66,6 +68,37 @@ function speakLine(text, lang) {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/*
+ * Shipped Bulbul narrator clips: audio/narrator/rhymes/manifest.json maps
+ * a line key ("rhyme:aloo-kachaloo:1:hi") to a file next to it.
+ */
+let rhymeClips = {};
+fetch("../audio/narrator/rhymes/manifest.json")
+  .then((r) => (r.ok ? r.json() : {}))
+  .then((m) => (rhymeClips = m && typeof m === "object" ? m : {}))
+  .catch(() => {});
+
+/** Play one narrator clip to its end. False if it can't play (then the phone's voice reads the line). */
+function playLineClip(url, my) {
+  return new Promise((resolve) => {
+    const a = new Audio(url);
+    audio = a;
+    let begun = false;
+    let settled = false;
+    const end = (ok) => {
+      if (settled) return;
+      settled = true;
+      a.onended = a.onerror = null;
+      resolve(ok);
+    };
+    a.onended = () => end(true);
+    a.onerror = () => end(begun || my !== token);
+    // A paused audio clock (lock screen, a call) never says "ended".
+    setTimeout(() => end(true), 9000);
+    a.play().then(() => { begun = true; }).catch(() => end(my !== token));
+  });
+}
 
 function stopSound() {
   token++;
@@ -185,7 +218,10 @@ async function playVoice(r, lines, my) {
   for (let i = 0; i < segs.length; i++) {
     if (my !== token) return;
     showLine(lines, i);
-    await speakLine(String(segs[i].text || ""), r.lang);
+    const url = rhymeClipUrl(rhymeClips, rhymeLineKey(r.id, i, r.lang));
+    const sung = url ? await playLineClip(url, my) : false;
+    if (my !== token) return;
+    if (!sung) await speakLine(String(segs[i].text || ""), r.lang);
     if (my !== token) return;
     await wait(Math.min(1500, Number(segs[i].pauseAfter) || 500));
   }

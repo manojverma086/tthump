@@ -61,10 +61,10 @@ describe("A to Z: the letters", () => {
   it("writes the bubble and the spoken lines in each language mode", () => {
     const cow = letterFor("C");
     assert.equal(bubbleText(cow), "C is for Cow!");
-    assert.deepEqual(spokenLines(cow, "en"), [{ lang: "en", text: "C for Cow!" }]);
+    assert.deepEqual(spokenLines(cow, "en"), [{ key: "abc:cow:en", lang: "en", text: "C for Cow!" }]);
     assert.deepEqual(spokenLines(cow, "hi").map((l) => l.lang), ["hi"]);
     assert.match(spokenLines(cow, "hi")[0].text, /गाय/);
-    assert.deepEqual(spokenLines(cow, "both"), [{ lang: "en", text: "C for Cow!" }, { lang: "hi", text: "गाय!" }]);
+    assert.deepEqual(spokenLines(cow, "both"), [{ key: "abc:cow:en", lang: "en", text: "C for Cow!" }, { key: "abc:cow:hiname", lang: "hi", text: "गाय!" }]);
     for (const l of LETTERS) assert.ok(spokenLines(l, "both").length >= 1, l.id);
   });
 });

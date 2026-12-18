@@ -53,7 +53,9 @@ describe("Meadow Day narrator lines for Sarvam Bulbul", () => {
   it("dry run lists the lines without a key or network", async () => {
     const env = { ...process.env, SARVAM_API_KEY: "" };
     const { stdout } = await run(process.execPath, [path.join(root, "scripts/make-meadow-voices.mjs"), "--dry-run"], { env });
-    assert.match(stdout, new RegExp(`^${lines.length} lines`));
+    assert.match(stdout, new RegExp(`^Meadow Day: ${lines.length} lines`));
+    assert.match(stdout, /^A to Z: 74 lines/m);
+    assert.match(stdout, /^Rhymes: 15 lines/m);
     assert.match(stdout, /animal-cow-hi\.mp3\s+गाय/);
   });
 

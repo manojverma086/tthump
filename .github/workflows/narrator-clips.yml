@@ -1,6 +1,7 @@
 name: Narrator clips (Sarvam Bulbul)
 
-# Makes Meadow Day's narrator clips with Sarvam Bulbul and pushes them to a
+# Makes the narrator clips with Sarvam Bulbul (Meadow Day, the A to Z board
+# and the rhymes that have no recording) and pushes them to a
 # new branch (narrator-clips-<run id>) for a pull request; it never writes to
 # main. The key is the SARVAM_KEY secret on the github-pages environment,
 # which only main may use; it is passed only to the one step that needs it
@@ -38,7 +39,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add meadow/audio/narrator
+          git add meadow/audio/narrator audio/narrator
           if git diff --cached --quiet; then
             echo "No new clips."
           else
