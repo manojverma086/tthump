@@ -17,9 +17,7 @@ import {
   FRIEND_MIN_STAY_MS,
   FRIEND_CALM_MS,
   FRIEND_DUCK_MS,
-  MUTE_HOLD_MS,
-  GATE_HOLD_MS,
-  gateProgress
+  doubleTapStep
 } from "../meadow/js/logic.mjs";
 import {
   soundingLevel,
@@ -84,25 +82,24 @@ describe("a found friend stays to play", () => {
   });
 });
 
-describe("mute needs a grown-up's press and hold", () => {
-  it("holds long enough to beat a stray tap, short enough for a parent", () => {
-    assert.ok(MUTE_HOLD_MS >= 1500 && MUTE_HOLD_MS <= GATE_HOLD_MS);
-    assert.equal(gateProgress(300, MUTE_HOLD_MS) < 1, true);
-    assert.equal(gateProgress(MUTE_HOLD_MS, MUTE_HOLD_MS), 1);
+describe("mute needs a grown-up's double tap", () => {
+  it("a single stray tap never mutes", () => {
+    assert.equal(doubleTapStep(0, 1000), "arm");
+    assert.equal(doubleTapStep(1000, 1300), "open");
   });
 
   it("has no one-tap mute left", async () => {
     const src = await app();
     assert.doesNotMatch(src, /\$\("muteBtn"\)\.addEventListener\("click"/);
-    assert.match(src, /holdGate\(\$\("muteBtn"\), [\s\S]*?, MUTE_HOLD_MS, showMuteHint\)/);
+    assert.match(src, /doubleTapGate\(\$\("muteBtn"\), [\s\S]*?, showMuteHint\)/);
   });
 
-  it("shows a hold ring and a small hint, and keeps its icon apart from the ring", async () => {
+  it("shows a ring and a small hint, and keeps its icon apart from the ring", async () => {
     const html = await readFile(path.join(root, "meadow/index.html"), "utf8");
     const btn = html.slice(html.indexOf('<button id="muteBtn"'), html.indexOf("</button>", html.indexOf('<button id="muteBtn"')));
     assert.match(btn, /class="gate-ring"/);
     assert.match(btn, /id="muteIcon"/);
-    assert.match(btn, /press and hold/);
+    assert.match(btn, /double tap to mute/);
     assert.match(html, /id="muteHint"[^>]*hidden/);
     const src = await app();
     assert.match(src, /\$\("muteIcon"\)\.textContent = muted/);

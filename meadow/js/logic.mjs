@@ -18,7 +18,15 @@ import {
   animalById
 } from "./data.mjs?v=5";
 
-export const GATE_HOLD_MS = 3000;
+/*
+ * Grown-up buttons (home, settings, mute, play again, record) open on a
+ * double tap: two taps on the same button within DOUBLE_TAP_MS. The first
+ * tap only lights the button; a toddler's single pokes, and taps that hop
+ * between buttons, do nothing.
+ */
+export const DOUBLE_TAP_MS = 600;
+/** Two touches closer than this are one bouncy touch, not two taps (ms). */
+export const DOUBLE_TAP_MIN_MS = 50;
 export const SUNSET_WARNING_MS = 60 * 1000;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_VOICE_ID_LENGTH = 200;
@@ -64,8 +72,7 @@ export function friendLeavesAt(foundAt, lastTapAt = foundAt) {
 
 /* ---------------- mute: for grown-ups, not for stray taps ---------------- */
 
-/** The speaker button mutes or unmutes only after a press and hold this long (ms). */
-export const MUTE_HOLD_MS = 2000;
+/** The speaker button mutes or unmutes on a grown-up's double tap (see doubleTapStep). */
 
 /**
  * Wait for `promise`, but never longer than `ms`. Resolves true if it
@@ -340,10 +347,20 @@ export function sessionPhase(session, now) {
   return "day";
 }
 
-/** 0..1 progress of the hold-to-open grown-up gate. */
-export function gateProgress(heldMs, holdMs = GATE_HOLD_MS) {
-  if (!(heldMs > 0)) return 0;
-  return Math.min(1, heldMs / holdMs);
+/**
+ * What a tap on a grown-up button does, given when the button was first
+ * tapped (armedAt, 0 if not) and now:
+ *   "open" – the second tap, in time: open it.
+ *   "wait" – a bounce of the same touch: ignore it, stay lit.
+ *   "arm"  – a first tap (or a late second one): light the button.
+ */
+export function doubleTapStep(armedAt, now, windowMs = DOUBLE_TAP_MS, minGapMs = DOUBLE_TAP_MIN_MS) {
+  if (!(armedAt > 0) || !Number.isFinite(now)) return "arm";
+  const gap = now - armedAt;
+  if (gap < 0) return "arm";
+  if (gap < minGapMs) return "wait";
+  if (gap <= windowMs) return "open";
+  return "arm";
 }
 
 /* ---------------- help after a wrong food ---------------- */

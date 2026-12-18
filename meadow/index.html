@@ -41,7 +41,7 @@
      a child's play should not be tracked. The policy below makes the
      browser refuse any request to another site, so nothing leaves the phone. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-<link rel="stylesheet" href="meadow.css?v=13">
+<link rel="stylesheet" href="meadow.css?v=14">
 <link rel="stylesheet" href="characters.css?v=4">
 </head>
 <body class="phase-day">
@@ -85,13 +85,13 @@
     </div>
     <div id="startFriends" class="start-friends" aria-hidden="true"></div>
     <div class="start-links">
-      <button id="startGate" class="gate-btn" type="button" aria-label="Grown-ups: press and hold for 3 seconds">
+      <button id="startGate" class="gate-btn" type="button" aria-label="Grown-ups: double tap">
         <span class="gate-ring" aria-hidden="true"></span>
-        <span class="gate-label">Grown-ups: hold 3 sec</span>
+        <span class="gate-label">Grown-ups: double tap</span>
       </button>
-      <button id="voiceGate" class="gate-btn" type="button" aria-label="Record your voice: press and hold for 3 seconds">
+      <button id="voiceGate" class="gate-btn" type="button" aria-label="Record your voice: double tap">
         <span class="gate-ring" aria-hidden="true"></span>
-        <span class="gate-label">🎙 Record your voice: hold 3 sec</span>
+        <span class="gate-label">🎙 Record your voice: double tap</span>
       </button>
       <p class="start-trust">No ads, no sign-up. Recordings stay on this phone. <a id="moreGames" class="start-more" href="../">More games</a></p>
     </div>
@@ -110,25 +110,25 @@
 
     <nav class="parent-bar" aria-label="Grown-up controls">
       <!-- The home page (A to Z, Rhymes & songs), always in view like on the other
-           pages. It is a 3-second hold, so a toddler's tap can't leave the game;
-           a quick tap only shows a hint saying to hold it. -->
-      <button id="homeGate" class="gate-btn gate-btn--small home-gate" type="button" aria-label="Grown-ups: press and hold for 3 seconds to go to the home page">
+           pages. It needs a double tap, so a toddler's tap can't leave the game;
+           a single tap only lights it and then shows a hint saying to double tap. -->
+      <button id="homeGate" class="gate-btn gate-btn--small home-gate" type="button" aria-label="Grown-ups: double tap to go to the home page">
         <span class="gate-ring" aria-hidden="true"></span>
         <span class="gate-label" aria-hidden="true">🏠</span>
       </button>
-      <button id="muteBtn" class="gate-btn gate-btn--small mute-btn" type="button" aria-label="Grown-ups: press and hold to mute" aria-pressed="false">
+      <button id="muteBtn" class="gate-btn gate-btn--small mute-btn" type="button" aria-label="Grown-ups: double tap to mute" aria-pressed="false">
         <span class="gate-ring" aria-hidden="true"></span>
         <span id="muteIcon" class="gate-label" aria-hidden="true">🔊</span>
       </button>
-      <!-- Settings and the way home: a hold, so a toddler's tap can't leave the game.
-           A quick tap only shows a hint saying what holding does. -->
-      <button id="meadowGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds for settings and the home page">
+      <!-- Settings and the way home: a double tap, so a toddler's tap can't leave
+           the game. A single tap only shows a hint saying to double tap. -->
+      <button id="meadowGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: double tap for settings and the home page">
         <span class="gate-ring" aria-hidden="true"></span>
         <span class="gate-label">⚙︎</span>
       </button>
-      <span id="muteHint" class="hold-hint" role="status" hidden>Hold to mute</span>
-      <span id="gateHint" class="hold-hint" role="status" hidden>Grown-ups: hold for settings &amp; home</span>
-      <span id="homeHint" class="hold-hint" role="status" hidden>Grown-ups: hold to go home</span>
+      <span id="muteHint" class="hold-hint" role="status" hidden>Double tap to mute</span>
+      <span id="gateHint" class="hold-hint" role="status" hidden>Grown-ups: double tap for settings &amp; home</span>
+      <span id="homeHint" class="hold-hint" role="status" hidden>Grown-ups: double tap to go home</span>
     </nav>
 
     <!-- Peekaboo Meadow -->
@@ -165,18 +165,18 @@
     <p id="nightCaption" class="night-caption">Shubh ratri · Good night</p>
     <p id="nightTip" class="coplay coplay--night" hidden></p>
     <div class="night-gates">
-      <button id="nightGate" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: press and hold for 3 seconds to play again">
+      <button id="nightGate" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: double tap to play again">
         <span class="gate-ring" aria-hidden="true"></span>
-        <span class="gate-label">Play again: hold 3 sec</span>
+        <span class="gate-label">Play again: double tap</span>
       </button>
-      <button id="nightHome" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: press and hold for 3 seconds to go to the home page">
+      <button id="nightHome" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: double tap to go to the home page">
         <span class="gate-ring" aria-hidden="true"></span>
-        <span class="gate-label">🏠 Home: hold 3 sec</span>
+        <span class="gate-label">🏠 Home: double tap</span>
       </button>
     </div>
   </section>
 
-  <!-- ============ GROWN-UPS PANEL (behind the hold gate) ============ -->
+  <!-- ============ GROWN-UPS PANEL (behind the double tap) ============ -->
   <div id="parent" class="parent-overlay" hidden>
     <div class="parent-card" role="dialog" aria-modal="true" aria-labelledby="parentTitle">
       <header class="parent-head">
@@ -185,7 +185,7 @@
       </header>
 
       <div id="panelMain">
-        <!-- The way out of Meadow Day, first thing a grown-up sees after the hold. -->
+        <!-- The way out of Meadow Day, first thing a grown-up sees after the double tap. -->
         <a id="homeLink" class="big-btn home-link" href="../">🏠 Home page <span class="big-btn-note">A to Z animal sounds, Rhymes &amp; songs</span></a>
         <p id="timeLeft" class="parent-time" hidden></p>
         <p class="parent-note">Play together: name the animals, copy their sounds, ask "Where's the cow?". Play ends with a sunset when the timer runs out.</p>
@@ -300,6 +300,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=22"></script>
+  <script type="module" src="js/app.mjs?v=23"></script>
 </body>
 </html>

@@ -27,7 +27,8 @@ import {
   isNearTarget,
   createSession,
   sessionPhase,
-  gateProgress,
+  doubleTapStep,
+  DOUBLE_TAP_MS,
   shuffle,
   voiceScore,
   rankVoices,
@@ -600,12 +601,15 @@ describe("session and sunset", () => {
     assert.equal(createSession(7, 0).endsAt, 10 * 60 * 1000);
   });
 
-  it("needs a full 3-second hold to open the grown-up gate", () => {
-    assert.equal(gateProgress(0), 0);
-    assert.equal(gateProgress(1500), 0.5);
-    assert.equal(gateProgress(3000), 1);
-    assert.equal(gateProgress(9000), 1);
-    assert.equal(gateProgress(NaN), 0);
+  it("opens a grown-up button only on a quick second tap", () => {
+    assert.equal(doubleTapStep(0, 5000), "arm"); // first tap
+    assert.equal(doubleTapStep(5000, 5020), "wait"); // one bouncy touch
+    assert.equal(doubleTapStep(5000, 5250), "open"); // a real double tap
+    assert.equal(doubleTapStep(5000, 5000 + DOUBLE_TAP_MS), "open");
+    assert.equal(doubleTapStep(5000, 5001 + DOUBLE_TAP_MS), "arm"); // too slow: starts again
+    assert.equal(doubleTapStep(5000, 4000), "arm"); // clock went back
+    assert.equal(doubleTapStep(5000, NaN), "arm");
+    assert.ok(DOUBLE_TAP_MS >= 400 && DOUBLE_TAP_MS <= 800);
   });
 });
 
