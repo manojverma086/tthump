@@ -76,6 +76,14 @@ describe("Rhymes: Bulbul narrator lines", () => {
 
 describe("shipped A to Z and rhyme clips", () => {
   for (const [dir, lines] of [["audio/narrator/abc", abcVoiceLines()], ["audio/narrator/rhymes", rhymeVoiceLines()]]) {
+    it(`${dir}: has a Bulbul clip for every line`, async () => {
+      const manifest = JSON.parse(await read(`${dir}/manifest.json`));
+      assert.equal(Object.keys(manifest).length, lines.length);
+      for (const l of lines) assert.equal(manifest[l.key], l.file, `${l.key} is missing`);
+    });
+  }
+
+  for (const [dir, lines] of [["audio/narrator/abc", abcVoiceLines()], ["audio/narrator/rhymes", rhymeVoiceLines()]]) {
     it(`${dir}: the manifest only lists clips that exist`, async () => {
       const manifest = JSON.parse(await read(`${dir}/manifest.json`));
       assert.equal(typeof manifest, "object");
