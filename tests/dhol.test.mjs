@@ -38,14 +38,17 @@ describe("Dhol dance party page", () => {
     assert.ok(!/localStorage\.setItem\((?!SETTINGS_KEY)/.test(app), "only the dhol settings are saved");
   });
 
-  it("keeps the way home and the settings behind 3-second holds", async () => {
+  it("keeps the way home and the settings behind a double tap", async () => {
     const html = await read("dhol/index.html");
-    assert.match(html, /<button id="homeGate" class="gate-btn[^"]*"[^>]*aria-label="Grown-ups: press and hold for 3 seconds/);
-    assert.match(html, /<button id="grownGate" class="gate-btn[^"]*"[^>]*aria-label="Grown-ups: press and hold for 3 seconds/);
+    assert.match(html, /<button id="homeGate" class="gate-btn[^"]*"[^>]*aria-label="Grown-ups: double tap to go to the home page"/);
+    assert.match(html, /<button id="grownGate" class="gate-btn[^"]*"[^>]*aria-label="Grown-ups: double tap for settings"/);
+    assert.match(html, /<span id="holdHint" class="hold-hint" role="status" hidden>Grown-ups: double tap · दो बार टैप करें<\/span>/);
+    assert.doesNotMatch(html, /hold 3 sec|press and hold/);
     const app = await read("dhol/js/app.mjs");
-    assert.match(app, /holdGate\(\$\("homeGate"\), goHome, showHint\)/);
-    assert.match(app, /holdGate\(\$\("grownGate"\), openGrownUps, showHint\)/);
-    assert.match(app, /gateProgress\(Date\.now\(\) - startAt, GATE_HOLD_MS\)/);
+    assert.match(app, /import \{ doubleTapGate \} from "\.\.\/\.\.\/meadow\/js\/gate\.mjs\?v=\d+";/);
+    assert.match(app, /doubleTapGate\(\$\("homeGate"\), goHome, showHint\)/);
+    assert.match(app, /doubleTapGate\(\$\("grownGate"\), openGrownUps, showHint\)/);
+    assert.doesNotMatch(app, /holdGate|GATE_HOLD_MS/);
     assert.ok(!/href="\.\.\/"/.test(html), "no plain link home a toddler could tap");
   });
 

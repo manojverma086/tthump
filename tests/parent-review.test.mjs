@@ -124,11 +124,11 @@ describe("2. family voices in about 2 minutes", () => {
     assert.equal(recordLanguage("both"), "hi");
   });
 
-  it("opens from the start screen behind the same 3-second hold", async () => {
+  it("opens from the start screen behind the same double tap", async () => {
     const [html, app] = await Promise.all([read("meadow/index.html"), read("meadow/js/app.mjs")]);
     const start = between(html, '<section id="start"', "</section>");
     assert.match(start, /<button id="voiceGate" class="gate-btn"/);
-    assert.match(app, /holdGate\(\$\("voiceGate"\), \(\) => openGuided\(\)\)/);
+    assert.match(app, /doubleTapGate\(\$\("voiceGate"\), \(\) => openGuided\(\)\)/);
     // A tap on the gate never starts play by accident.
     assert.match(app, /e\.target\.closest\("\.gate-btn,/);
   });
@@ -195,12 +195,11 @@ describe("3. nothing leaves the phone", () => {
 });
 
 describe("3. A to Z and rhymes are safe for small fingers", () => {
-  it("opens the feedback form only after a 3-second hold", async () => {
+  it("opens the feedback form only on a double tap", async () => {
     const [html, src] = await Promise.all([read("index.html"), read("script.js")]);
-    assert.match(html, /<button id="feedbackBtn"[^>]*aria-label="Grown-ups: press and hold for 3 seconds/);
+    assert.match(html, /<button id="feedbackBtn"[^>]*aria-label="Grown-ups: double tap to send feedback"/);
     assert.ok(!/feedbackBtn\.addEventListener\("click"/.test(src), "no one-tap open");
-    assert.match(src, /const FEEDBACK_HOLD_MS = 3000;/);
-    assert.match(src, /feedbackBtn\.addEventListener\("pointerdown", beginFeedbackHold\)/);
+    assert.match(src, /doubleTapButton\(feedbackBtn, openFeedbackModal, document\.getElementById\("feedbackHint"\)\);/);
   });
 
   it("says the feedback goes through Formspree", async () => {
@@ -301,7 +300,7 @@ describe("7. the home page promises only what is true", () => {
   it("points parents to a button that exists", async () => {
     const about = await read("about/index.html");
     assert.ok(!/Use the 💬 button in the game/.test(about));
-    assert.match(about, /hold the 💬 button for 3 seconds/);
+    assert.match(about, /double tap the 💬 button/);
     assert.match(about, /Formspree/);
   });
 });

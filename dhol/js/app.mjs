@@ -7,7 +7,7 @@
    the phone.
    ========================================================= */
 
-import { gateProgress, GATE_HOLD_MS } from "../../meadow/js/logic.mjs?v=13";
+import { doubleTapGate } from "../../meadow/js/gate.mjs?v=1";
 import { characterSVG, setState, tapMove } from "../../meadow/js/characters.mjs?v=2";
 import { tapNotes } from "../../meadow/js/sounds.mjs?v=8";
 import { dholSVG, manjiraSVG } from "./art.mjs?v=1";
@@ -313,45 +313,7 @@ $("playBtn").addEventListener("click", () => {
   welcome();
 });
 
-/* ---------------- grown-up gates (press and hold) ---------------- */
-
-function holdGate(btn, onOpen, onShortPress) {
-  let startAt = 0;
-  let raf = 0;
-  const ring = btn.querySelector(".gate-ring");
-  const set = (p) => ring && ring.style.setProperty("--p", String(p));
-  const step = () => {
-    const p = gateProgress(Date.now() - startAt, GATE_HOLD_MS);
-    set(p);
-    if (p >= 1) { cancel(); onOpen(); return; }
-    raf = requestAnimationFrame(step);
-  };
-  const begin = (e) => {
-    e.preventDefault();
-    if (raf) return;
-    startAt = Date.now();
-    btn.classList.add("holding");
-    raf = requestAnimationFrame(step);
-  };
-  const cancel = () => {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    btn.classList.remove("holding");
-    set(0);
-  };
-  const release = () => {
-    const was = raf !== 0;
-    cancel();
-    if (was && onShortPress) onShortPress();
-  };
-  btn.addEventListener("pointerdown", begin);
-  btn.addEventListener("pointerup", release);
-  btn.addEventListener("pointerleave", cancel);
-  btn.addEventListener("pointercancel", cancel);
-  btn.addEventListener("contextmenu", (e) => e.preventDefault());
-  btn.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) begin(e); });
-  btn.addEventListener("keyup", release);
-}
+/* ---------------- grown-up buttons (double tap, see meadow/js/gate.mjs) ---------------- */
 
 let hintTimer = 0;
 function showHint() {
@@ -396,8 +358,8 @@ $("quietBtn").addEventListener("click", () => {
 });
 $("grownClose").addEventListener("click", () => { $("grownPanel").hidden = true; });
 
-holdGate($("homeGate"), goHome, showHint);
-holdGate($("grownGate"), openGrownUps, showHint);
+doubleTapGate($("homeGate"), goHome, showHint);
+doubleTapGate($("grownGate"), openGrownUps, showHint);
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {

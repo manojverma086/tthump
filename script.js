@@ -16,7 +16,7 @@
 
   // The board's letters, pictures and sounds (js/abc/board.mjs).
   let board = null;
-  const boardReady = import("./js/abc/board.mjs?v=2")
+  const boardReady = import("./js/abc/board.mjs?v=4")
     .then((m) => {
       board = m;
       labelKeys();
@@ -137,6 +137,7 @@
   function shouldIgnoreKeyboardPlay(e) {
     if (feedbackModal.classList.contains("is-open")) return true;
     if (storiesModal.classList.contains("is-open")) return true;
+    if (voiceModal.classList.contains("is-open")) return true;
     const el = e.target;
     if (!el || !el.tagName) return false;
     const tag = el.tagName;
@@ -243,45 +244,67 @@
     fallingLetter.classList.add("streak");
   }
 
-  // ---- Home: grown-ups only, after a 3-second press and hold. A quick
-  //      tap shows a small hint, so a toddler stays on the board. ----
-  const HOME_HOLD_MS = 3000;
-  const homeBtn = document.getElementById("homeBtn");
-  const homeHint = document.getElementById("homeHint");
-  let homeHold = 0;
-  let homeHintTimer = 0;
-  function beginHomeHold(e) {
-    e.preventDefault();
-    if (homeHold) return;
-    homeBtn.classList.add("holding");
-    homeHold = setTimeout(() => {
-      homeHold = 0;
-      homeBtn.classList.remove("holding");
-      if (board) board.stop();
-      window.location.href = homeBtn.getAttribute("href") || "./";
-    }, HOME_HOLD_MS);
-  }
-  function endHomeHold(showHint) {
-    if (!homeHold) return;
-    clearTimeout(homeHold);
-    homeHold = 0;
-    homeBtn.classList.remove("holding");
-    if (showHint && homeHint) {
-      homeHint.hidden = false;
-      clearTimeout(homeHintTimer);
-      homeHintTimer = setTimeout(() => (homeHint.hidden = true), 1800);
+  // ---- Grown-up buttons: a double tap. Two taps on the same button within
+  //      DOUBLE_TAP_MS open it (the same rule as Meadow Day, meadow/js/gate.mjs).
+  //      The first tap only lights the button; a tap anywhere else turns it
+  //      off again. If no second tap comes, a small hint says to double tap,
+  //      so a toddler's single tap stays on the board. ----
+  const DOUBLE_TAP_MS = 600;
+  const DOUBLE_TAP_MIN_MS = 50; // closer than this is one bouncy touch
+  const tapGates = [];
+  function doubleTapButton(btn, onOpen, hint) {
+    let armedAt = 0;
+    let timer = 0;
+    let hintTimer = 0;
+    function disarm() {
+      clearTimeout(timer);
+      timer = 0;
+      armedAt = 0;
+      btn.classList.remove("armed");
     }
+    function tap(e) {
+      e.preventDefault();
+      const now = Date.now();
+      const gap = now - armedAt;
+      if (armedAt && gap >= 0 && gap < DOUBLE_TAP_MIN_MS) return;
+      if (armedAt && gap >= 0 && gap <= DOUBLE_TAP_MS) {
+        disarm();
+        if (hint) hint.hidden = true;
+        onOpen();
+        return;
+      }
+      tapGates.forEach((g) => g.btn !== btn && g.disarm());
+      clearTimeout(timer);
+      armedAt = now;
+      btn.classList.add("armed");
+      timer = setTimeout(() => {
+        disarm();
+        if (!hint) return;
+        hint.hidden = false;
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(() => (hint.hidden = true), 1800);
+      }, DOUBLE_TAP_MS);
+    }
+    btn.addEventListener("pointerdown", tap);
+    btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    btn.addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && !e.repeat) tap(e);
+    });
+    tapGates.push({ btn, disarm });
   }
+  document.addEventListener(
+    "pointerdown",
+    (e) => tapGates.forEach((g) => !g.btn.contains(e.target) && g.disarm()),
+    true
+  );
+
+  // ---- Home: grown-ups only, on a double tap. ----
+  const homeBtn = document.getElementById("homeBtn");
   homeBtn.addEventListener("click", (e) => e.preventDefault()); // no one-tap way out
-  homeBtn.addEventListener("pointerdown", beginHomeHold);
-  homeBtn.addEventListener("pointerup", () => endHomeHold(true));
-  homeBtn.addEventListener("pointerleave", () => endHomeHold(false));
-  homeBtn.addEventListener("pointercancel", () => endHomeHold(false));
-  homeBtn.addEventListener("contextmenu", (e) => e.preventDefault());
-  homeBtn.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && !e.repeat) beginHomeHold(e);
-  });
-  homeBtn.addEventListener("keyup", () => endHomeHold(true));
+  doubleTapButton(homeBtn, () => {
+    if (board) board.stop();
+    window.location.href = homeBtn.getAttribute("href") || "./";
+  }, document.getElementById("homeHint"));
 
   // ---- Feedback modal ----
   const feedbackBtn = document.getElementById("feedbackBtn");
@@ -302,44 +325,36 @@
     feedbackModal.setAttribute("hidden", "");
   }
 
-  // Grown-ups only: the feedback form (with its email box) opens after a
-  // 3-second press and hold. A quick tap only shows a small hint.
-  const FEEDBACK_HOLD_MS = 3000;
-  const feedbackHint = document.getElementById("feedbackHint");
-  let feedbackHold = 0;
-  let feedbackHintTimer = 0;
-  function beginFeedbackHold(e) {
-    e.preventDefault();
-    if (feedbackHold) return;
-    feedbackBtn.classList.add("holding");
-    feedbackHold = setTimeout(() => {
-      feedbackHold = 0;
-      feedbackBtn.classList.remove("holding");
-      openFeedbackModal();
-    }, FEEDBACK_HOLD_MS);
-  }
-  function endFeedbackHold(showHint) {
-    if (!feedbackHold) return;
-    clearTimeout(feedbackHold);
-    feedbackHold = 0;
-    feedbackBtn.classList.remove("holding");
-    if (showHint && feedbackHint) {
-      feedbackHint.hidden = false;
-      clearTimeout(feedbackHintTimer);
-      feedbackHintTimer = setTimeout(() => (feedbackHint.hidden = true), 1800);
-    }
-  }
-  feedbackBtn.addEventListener("pointerdown", beginFeedbackHold);
-  feedbackBtn.addEventListener("pointerup", () => endFeedbackHold(true));
-  feedbackBtn.addEventListener("pointerleave", () => endFeedbackHold(false));
-  feedbackBtn.addEventListener("pointercancel", () => endFeedbackHold(false));
-  feedbackBtn.addEventListener("contextmenu", (e) => e.preventDefault());
-  feedbackBtn.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && !e.repeat) beginFeedbackHold(e);
-  });
-  feedbackBtn.addEventListener("keyup", () => endFeedbackHold(true));
+  // Grown-ups only: the feedback form (with its email box) opens on a
+  // double tap. A single tap only lights the button, then shows a hint.
+  doubleTapButton(feedbackBtn, openFeedbackModal, document.getElementById("feedbackHint"));
 
   feedbackClose.addEventListener("click", closeFeedbackModal);
+
+  // ---- Your voice for A to Z: grown-ups only, on a double tap. ----
+  const voiceBtn = document.getElementById("voiceBtn");
+  const voiceModal = document.getElementById("voiceModal");
+  const voiceRecordList = document.getElementById("voiceRecordList");
+
+  function openVoiceModal() {
+    voiceModal.classList.add("is-open");
+    voiceModal.removeAttribute("hidden");
+    voiceRecordList.textContent = "Loading…";
+    boardReady.then((b) => b && b.renderVoicePanel(voiceRecordList));
+  }
+
+  function closeVoiceModal() {
+    if (board) board.closeVoicePanel();
+    voiceModal.classList.remove("is-open");
+    voiceModal.setAttribute("hidden", "");
+  }
+
+  doubleTapButton(voiceBtn, openVoiceModal, document.getElementById("voiceHint"));
+  document.getElementById("voiceClose").addEventListener("click", closeVoiceModal);
+  document.getElementById("voiceDone").addEventListener("click", closeVoiceModal);
+  voiceModal.addEventListener("click", (e) => {
+    if (e.target === voiceModal) closeVoiceModal();
+  });
 
   feedbackModal.addEventListener("click", (e) => {
     if (e.target === feedbackModal) closeFeedbackModal();
@@ -1217,8 +1232,17 @@
     openStoriesModal();
   }
 
-  storiesBtn.addEventListener("pointerdown", openStoriesFromGesture);
-  if (storiesBarBtn) storiesBarBtn.addEventListener("pointerdown", openStoriesFromGesture);
+  if (STORIES_ENABLED) {
+    storiesBtn.addEventListener("pointerdown", openStoriesFromGesture);
+    if (storiesBarBtn) storiesBarBtn.addEventListener("pointerdown", openStoriesFromGesture);
+  } else {
+    // Rhymes is its own page, so leaving the board takes a grown-up's
+    // double tap, like 🏠. A toddler's single tap stays on the letters.
+    doubleTapButton(storiesBtn, openStoriesFromGesture, document.getElementById("rhymesBarHint"));
+    if (storiesBarBtn) {
+      doubleTapButton(storiesBarBtn, openStoriesFromGesture, document.getElementById("rhymesHint"));
+    }
+  }
   if (storiesSplashBtn) storiesSplashBtn.addEventListener("pointerdown", openStoriesFromGesture);
   storiesClose.addEventListener("click", requestCloseStoriesModal);
   storiesModal.addEventListener("click", (e) => {

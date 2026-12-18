@@ -28,7 +28,6 @@ import {
   isNearTarget,
   createSession,
   sessionPhase,
-  gateProgress,
   rankVoices,
   chooseVoice,
   narratorClipUrl,
@@ -37,8 +36,6 @@ import {
   FED_CHEER_MS,
   NARRATOR_RATE,
   NARRATOR_PITCH,
-  GATE_HOLD_MS,
-  MUTE_HOLD_MS,
   TURN_MAX_MS,
   friendLeavesAt,
   FRIEND_DUCK_MS,
@@ -74,7 +71,8 @@ import {
   cloudHintDue,
   cloudHintPrompt,
   CLOUD_HINT_MS
-} from "./logic.mjs?v=13";
+} from "./logic.mjs?v=14";
+import { doubleTapGate } from "./gate.mjs?v=1";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import { sceneryArt, skyArt } from "./scenery.mjs?v=1";
 import * as clips from "./voice-store.mjs";
@@ -1193,64 +1191,20 @@ function snore(el, id) {
   }, SNORE_MS);
 }
 
-/* ---------------- grown-up gate (press and hold) ---------------- */
+/* ---------------- grown-up buttons (double tap, see gate.mjs) ---------------- */
 
-function holdGate(btn, onOpen, holdMs = GATE_HOLD_MS, onShortPress = null) {
-  let startAt = 0;
-  let raf = 0;
-  const ring = btn.querySelector(".gate-ring");
-  const set = (p) => ring && ring.style.setProperty("--p", String(p));
-  const step = () => {
-    const p = gateProgress(Date.now() - startAt, holdMs);
-    set(p);
-    if (p >= 1) {
-      cancel();
-      onOpen();
-      return;
-    }
-    raf = requestAnimationFrame(step);
-  };
-  const begin = (e) => {
-    e.preventDefault();
-    if (raf) return;
-    startAt = Date.now();
-    btn.classList.add("holding");
-    raf = requestAnimationFrame(step);
-  };
-  const cancel = () => {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    btn.classList.remove("holding");
-    set(0);
-  };
-  // Let go before the ring is full: nothing happens, except an optional hint.
-  const release = () => {
-    const wasHolding = raf !== 0;
-    cancel();
-    if (wasHolding && onShortPress) onShortPress();
-  };
-  btn.addEventListener("pointerdown", begin);
-  btn.addEventListener("pointerup", release);
-  btn.addEventListener("pointerleave", cancel);
-  btn.addEventListener("pointercancel", cancel);
-  btn.addEventListener("contextmenu", (e) => e.preventDefault());
-  btn.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && !e.repeat) begin(e);
-  });
-  btn.addEventListener("keyup", release);
-}
-
-holdGate($("startGate"), openParent);
-holdGate($("voiceGate"), () => openGuided());
-holdGate($("meadowGate"), openParent, GATE_HOLD_MS, showGateHint);
-holdGate($("nightGate"), startPlay);
-holdGate($("nightHome"), goHome);
-holdGate($("homeGate"), goHome, GATE_HOLD_MS, showHomeHint);
+doubleTapGate($("startGate"), openParent);
+doubleTapGate($("voiceGate"), () => openGuided());
+doubleTapGate($("meadowGate"), openParent, showGateHint);
+doubleTapGate($("nightGate"), startPlay);
+doubleTapGate($("nightHome"), goHome);
+doubleTapGate($("homeGate"), goHome, showHomeHint);
 
 /*
  * The way home (A to Z, Rhymes & songs) is for grown-ups: it sits behind a
- * hold, in the grown-ups panel and on the sunset screen, never on a toddler's
- * tap. A quick tap on the settings button only says what holding it does.
+ * double tap, in the grown-ups panel and on the sunset screen, never on a
+ * toddler's single tap. A single tap on the settings button only says to
+ * double tap it.
  */
 const gateHint = $("gateHint");
 let gateHintTimer = 0;
@@ -1307,7 +1261,10 @@ function showPanelVoices(on) {
 }
 
 function updateVoicesCount() {
-  const n = clipKeys.size;
+  // Only Meadow Day's own lines: A to Z and Rhymes keep their recordings in
+  // the same on-phone store, and those shouldn't add to this count.
+  const own = new Set(voiceGroups().flatMap((g) => g.rows.map((r) => r.key)));
+  const n = [...clipKeys].filter((k) => own.has(k)).length;
   $("voicesCount").textContent = n ? `(${n} recorded)` : "(none yet)";
 }
 $("openVoices").addEventListener("click", () => showPanelVoices(true));
@@ -1920,7 +1877,7 @@ $("playGo").addEventListener("pointerdown", onPlay);
 $("playGo").addEventListener("click", onPlay);
 
 // A new family shouldn't have to guess where to tap: a tap anywhere on the
-// start screen starts play. Only the grown-ups button (hold to open) and the
+// start screen starts play. Only the grown-ups button (double tap to open) and the
 // friends (who say hello first) are left out.
 $("start").addEventListener("pointerdown", (e) => {
   if (e.target.closest(".gate-btn, .start-friend, #playBtn, #playGo, .intro-card, .start-more")) return;
@@ -1951,8 +1908,8 @@ for (const id of ["cow", "monkey", "elephant", "hen"]) {
 
 /*
  * Mute is for grown-ups: one stray tap from a toddler must not silence the
- * game, so it takes a press and hold (MUTE_HOLD_MS) with a filling ring.
- * A quick tap only shows a small "Hold to mute" hint.
+ * game, so it takes a double tap. A single tap only shows a small
+ * "Double tap to mute" hint.
  */
 const muteHint = $("muteHint");
 let muteHintTimer = 0;
@@ -1960,8 +1917,8 @@ function toggleMute() {
   muted = !muted;
   $("muteIcon").textContent = muted ? "🔇" : "🔊";
   $("muteBtn").setAttribute("aria-pressed", String(muted));
-  $("muteBtn").setAttribute("aria-label", muted ? "Grown-ups: press and hold to turn sound on" : "Grown-ups: press and hold to mute");
-  muteHint.textContent = muted ? "Hold to unmute" : "Hold to mute";
+  $("muteBtn").setAttribute("aria-label", muted ? "Grown-ups: double tap to turn sound on" : "Grown-ups: double tap to mute");
+  muteHint.textContent = muted ? "Double tap to unmute" : "Double tap to mute";
   if (master) master.gain.value = muted ? 0 : 0.8;
   if (muted) stopAllSound();
 }
@@ -1972,10 +1929,10 @@ function showMuteHint() {
   clearTimeout(muteHintTimer);
   muteHintTimer = setTimeout(() => (muteHint.hidden = true), 1600);
 }
-holdGate($("muteBtn"), () => {
+doubleTapGate($("muteBtn"), () => {
   muteHint.hidden = true;
   toggleMute();
-}, MUTE_HOLD_MS, showMuteHint);
+}, showMuteHint);
 
 // Pause sound when the app goes to the background.
 // The play clock waits too: a locked phone doesn't use up play time.
@@ -2159,7 +2116,7 @@ $("guidedMore").addEventListener("click", () => {
 /* ---------------- add to home screen (Android) ---------------- */
 
 // Chrome on Android offers its own install prompt; it waits behind the
-// grown-ups hold, in the panel, never on the child's screens.
+// grown-ups double tap, in the panel, never on the child's screens.
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();

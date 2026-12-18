@@ -4,9 +4,9 @@
  * no button for the home page during play.
  *
  * The way home is for grown-ups only: a toddler's tap must never leave the game.
- *  1. the grown-ups panel (behind the 3-second hold) opens with a big Home button,
- *  2. a quick tap on the settings button says what holding it does,
- *  3. the sunset screen has its own "Home: hold 3 sec" button,
+ *  1. the grown-ups panel (behind the double tap) opens with a big Home button,
+ *  2. a single tap on the settings button says to double tap it,
+ *  3. the sunset screen has its own "Home: double tap" button,
  *  4. nothing a toddler can tap in the meadow links away,
  *  5. phones get the new files.
  */
@@ -38,12 +38,12 @@ describe("1. the grown-ups panel opens with the way home", () => {
     assert.match(foot, /<a id="footHome" class="foot-link" href="\.\.\/">🏠 Home page<\/a>/);
   });
 
-  it("sits behind the 3-second hold, inside the grown-ups overlay", async () => {
+  it("sits behind the double tap, inside the grown-ups overlay", async () => {
     const html = await read("meadow/index.html");
     const overlay = between(html, '<div id="parent" class="parent-overlay" hidden>', 'id="guided"');
     assert.ok(overlay.includes('id="homeLink"') && overlay.includes('id="footHome"'));
     const app = await read("meadow/js/app.mjs");
-    assert.match(app, /holdGate\(\$\("meadowGate"\), openParent, GATE_HOLD_MS, showGateHint\)/);
+    assert.match(app, /doubleTapGate\(\$\("meadowGate"\), openParent, showGateHint\)/);
   });
 
   it("saves the panel's settings before leaving", async () => {
@@ -54,12 +54,12 @@ describe("1. the grown-ups panel opens with the way home", () => {
   });
 });
 
-describe("2. a quick tap on the settings button says what holding does", () => {
+describe("2. a single tap on the settings button says to double tap", () => {
   it("shows a short hint, and never opens anything on a tap", async () => {
     const html = await read("meadow/index.html");
     const bar = between(html, '<nav class="parent-bar" aria-label="Grown-up controls">', "</nav>");
-    assert.match(bar, /<span id="gateHint" class="hold-hint" role="status" hidden>Grown-ups: hold for settings &amp; home<\/span>/);
-    assert.match(bar, /id="meadowGate"[^>]*aria-label="Grown-ups: press and hold for 3 seconds for settings and the home page"/);
+    assert.match(bar, /<span id="gateHint" class="hold-hint" role="status" hidden>Grown-ups: double tap for settings &amp; home<\/span>/);
+    assert.match(bar, /id="meadowGate"[^>]*aria-label="Grown-ups: double tap for settings and the home page"/);
     const app = await read("meadow/js/app.mjs");
     const hint = between(app, "function showGateHint()", "\n}\n");
     assert.match(hint, /gateHint\.hidden = false/);
@@ -75,13 +75,13 @@ describe("2. a quick tap on the settings button says what holding does", () => {
 });
 
 describe("3. the sunset screen has its own way home", () => {
-  it("offers Play again and Home, each behind a 3-second hold", async () => {
+  it("offers Play again and Home, each behind a double tap", async () => {
     const html = await read("meadow/index.html");
     const night = between(html, '<section id="night"', "</section>");
-    assert.match(night, /<button id="nightGate" class="gate-btn gate-btn--night"[\s\S]*?Play again: hold 3 sec/);
-    assert.match(night, /<button id="nightHome" class="gate-btn gate-btn--night"[^>]*aria-label="Grown-ups: press and hold for 3 seconds to go to the home page"[\s\S]*?🏠 Home: hold 3 sec/);
+    assert.match(night, /<button id="nightGate" class="gate-btn gate-btn--night"[\s\S]*?Play again: double tap/);
+    assert.match(night, /<button id="nightHome" class="gate-btn gate-btn--night"[^>]*aria-label="Grown-ups: double tap to go to the home page"[\s\S]*?🏠 Home: double tap/);
     const app = await read("meadow/js/app.mjs");
-    assert.match(app, /holdGate\(\$\("nightHome"\), goHome\)/);
+    assert.match(app, /doubleTapGate\(\$\("nightHome"\), goHome\)/);
     const go = between(app, "function goHome()", "\n}\n");
     assert.match(go, /stopAllSound\(\)/);
     assert.match(go, /location\.href = "\.\.\/"/);

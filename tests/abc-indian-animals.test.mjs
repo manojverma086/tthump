@@ -182,12 +182,12 @@ describe("A to Z: the page", () => {
     assert.match(board, /speechSynthesis\.cancel\(\)/);
   });
 
-  it("goes home only after a grown-up's 3-second hold", async () => {
+  it("goes home only after a grown-up's double tap", async () => {
     const [html, src] = await Promise.all([read("index.html"), read("script.js")]);
-    assert.match(html, /<a id="homeBtn" class="parent-pill hold-pill" href="\.\/" aria-label="Home: grown-ups press and hold for 3 seconds">/);
-    assert.match(html, /<span id="homeHint" class="pill-hint[^"]*" role="status" hidden>/);
-    assert.match(src, /const HOME_HOLD_MS = 3000;/);
-    assert.match(src, /homeBtn\.addEventListener\("pointerdown", beginHomeHold\)/);
+    assert.match(html, /<a id="homeBtn" class="parent-pill tap-pill" href="\.\/" aria-label="Home: grown-ups double tap">/);
+    assert.match(html, /<span id="homeHint" class="pill-hint[^"]*" role="status" hidden>Double tap<\/span>/);
+    assert.match(src, /const DOUBLE_TAP_MS = 600;/);
+    assert.match(src, /doubleTapButton\(homeBtn, \(\) => \{/);
     assert.match(src, /homeBtn\.addEventListener\("click", \(e\) => e\.preventDefault\(\)\)/);
   });
 

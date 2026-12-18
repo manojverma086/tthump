@@ -64,6 +64,9 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   font-size: 20px;
   touch-action: none;
 }
+/* First tap of a double tap: the button lights up and its ring fills halfway. */
+.gate-btn { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.gate-btn.armed { transform: scale(1.08); box-shadow: 0 0 0 3px var(--berry), 0 0 14px var(--berry); }
 .gate-label { position: relative; z-index: 1; font-family: var(--emoji); }
 .gate-ring {
   --p: 0;
@@ -74,7 +77,13 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%);
   mask: radial-gradient(circle, transparent 54%, #000 56%);
 }
+/* The hint sits under the bar, so it never pushes the ⚙️ off a narrow phone. */
 .hold-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
   padding: 6px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.9);
@@ -272,7 +281,9 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   z-index: 20;
   display: grid;
   place-items: center;
+  place-items: safe center;
   padding: 64px 14px 16px;
+  overflow-y: auto;
   background: rgba(40, 24, 70, 0.55);
 }
 .start-card {
@@ -307,6 +318,25 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 .play-btn span { font-size: 0.8em; opacity: 0.85; }
 .grown-line { margin: 0; max-width: 36ch; font-size: 14px; font-weight: 700; line-height: 1.4; opacity: 0.85; }
 .grown-line span { display: block; margin-top: 4px; }
+
+/* Phone on its side: title on top, friends left, Play and the grown-up
+   line right, so the whole card fits without cutting off Play. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .start { padding: 12px 64px; }
+  .start-card {
+    width: min(100%, 700px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas: "title title" "art play" "art line";
+    align-items: center;
+    gap: 6px 18px;
+    padding: 14px 18px 16px;
+  }
+  .start-title { grid-area: title; font-size: 26px; }
+  .start-art { grid-area: art; }
+  .play-btn { grid-area: play; justify-self: center; min-height: 56px; font-size: 24px; }
+  .grown-line { grid-area: line; font-size: 13px; }
+}
 
 /* ---------------- grown-ups panel ---------------- */
 

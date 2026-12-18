@@ -40,18 +40,20 @@
      browser refuse any request to another site, so nothing leaves the phone. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="stylesheet" href="../meadow/characters.css?v=4">
-<link rel="stylesheet" href="rhymes.css?v=1">
+<link rel="stylesheet" href="rhymes.css?v=4">
+<link rel="stylesheet" href="../family-voice.css?v=1">
 </head>
 <body>
-  <!-- Grown-up controls: both are 3-second holds, so a toddler's tap can't
-       leave the page or change settings. A quick tap only shows the hint. -->
+  <!-- Grown-up controls: both need a double tap, so a toddler's tap can't
+       leave the page or change settings. A single tap only lights the button,
+       then shows the hint. -->
   <nav class="top-bar" aria-label="Grown-up controls">
-    <button id="homeGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds to go to the home page">
+    <button id="homeGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: double tap to go to the home page">
       <span class="gate-ring" aria-hidden="true"></span>
       <span class="gate-label" aria-hidden="true">🏠</span>
     </button>
-    <span id="holdHint" class="hold-hint" role="status" hidden>Grown-ups: hold 3 sec · 3 सेकंड दबाएँ</span>
-    <button id="grownGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: press and hold for 3 seconds for settings">
+    <span id="holdHint" class="hold-hint" role="status" hidden>Grown-ups: double tap · दो बार टैप करें</span>
+    <button id="grownGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: double tap for settings">
       <span class="gate-ring" aria-hidden="true"></span>
       <span class="gate-label" aria-hidden="true">⚙</span>
     </button>
@@ -85,7 +87,7 @@
 
   <!-- ============ GROWN-UPS ============ -->
   <div id="grownPanel" class="grown-overlay" role="dialog" aria-modal="true" aria-labelledby="grownTitle" hidden>
-    <div class="grown-card">
+    <div class="grown-card fv-card">
       <p id="grownTitle" class="grown-title">For grown-ups <span lang="hi">बड़ों के लिए</span></p>
       <p class="grown-text">Which rhymes come first? This is the same language choice as in Meadow Day.</p>
       <div class="lang-pick" role="radiogroup" aria-label="Rhymes first">
@@ -93,11 +95,14 @@
         <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="en">English first</button>
         <button type="button" class="lang-btn" role="radio" aria-checked="false" data-lang="both">Both · दोनों</button>
       </div>
-      <p class="grown-text">Rhymes play from the site's recordings where there is one, and in the phone's own voice otherwise. Nothing you do here leaves the phone.</p>
+      <p class="grown-text">Rhymes play in your own voice where you've sung one below, then from the site's recordings, and in the phone's own voice otherwise. Nothing you do here leaves the phone.</p>
+      <p class="grown-subtitle">Sing it in your voice <span lang="hi">अपनी आवाज़ में गाइए</span></p>
+      <p class="grown-text">Tap Record and sing the whole rhyme, up to 90 seconds. The words show while you sing. Tap Stop when you're done.</p>
+      <div id="rhymeRecordList" class="fv-list"></div>
       <button id="grownClose" class="big-btn big-btn--back" type="button">Done</button>
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=2"></script>
+  <script type="module" src="js/app.mjs?v=4"></script>
 </body>
 </html>

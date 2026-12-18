@@ -96,9 +96,13 @@ describe("the pages use the clips, with the phone's voice as fallback", () => {
   it("A to Z tries the Bulbul clip, then speaks", async () => {
     const board = await read("js/abc/board.mjs");
     assert.match(board, /fetch\("audio\/narrator\/abc\/manifest\.json"\)/);
-    assert.match(board, /abcClipUrl\(abcClips, line\.key\)/);
-    assert.match(board, /await speak\(line\.text, line\.lang, settings\)/);
-    assert.match(await read("script.js"), /import\("\.\/js\/abc\/board\.mjs\?v=2"\)/);
+    assert.match(board, /abcClipUrl\(abcClips, key\)/);
+    // Best first: the family's own take, then the Bulbul clip, then the phone's voice.
+    const family = board.indexOf("await sayFamily(ctx, master, line.clips, mine)");
+    const bulbul = board.indexOf("await sayBulbul(ctx, master, line.key, holder, mine)");
+    const phone = board.indexOf("await speak(line.text, line.lang, settings)");
+    assert.ok(family > 0 && bulbul > family && phone > bulbul, "family, then Bulbul, then phone");
+    assert.match(await read("script.js"), /import\("\.\/js\/abc\/board\.mjs\?v=4"\)/);
   });
 
   it("Rhymes tries the Bulbul clip, then speaks", async () => {
@@ -106,7 +110,12 @@ describe("the pages use the clips, with the phone's voice as fallback", () => {
     assert.match(app, /fetch\("\.\.\/audio\/narrator\/rhymes\/manifest\.json"\)/);
     assert.match(app, /rhymeClipUrl\(rhymeClips, rhymeLineKey\(r\.id, i, r\.lang\)\)/);
     assert.match(app, /if \(!sung\) await speakLine\(/);
-    assert.match(await read("rhymes/index.html"), /js\/app\.mjs\?v=2/);
+    // The family's take and the site's recording come before the line-by-line voice.
+    const family = app.indexOf("sung = await playFamily(r, lines, my)");
+    const site = app.indexOf("sung = await playRecording(r, lines, my)");
+    const voice = app.indexOf("await playVoice(r, lines, my)");
+    assert.ok(family > 0 && site > family && voice > site);
+    assert.match(await read("rhymes/index.html"), /js\/app\.mjs\?v=4/);
   });
 
   it("the clip maker and its workflow cover both new folders", async () => {
