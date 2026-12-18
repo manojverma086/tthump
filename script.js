@@ -1232,8 +1232,17 @@
     openStoriesModal();
   }
 
-  storiesBtn.addEventListener("pointerdown", openStoriesFromGesture);
-  if (storiesBarBtn) storiesBarBtn.addEventListener("pointerdown", openStoriesFromGesture);
+  if (STORIES_ENABLED) {
+    storiesBtn.addEventListener("pointerdown", openStoriesFromGesture);
+    if (storiesBarBtn) storiesBarBtn.addEventListener("pointerdown", openStoriesFromGesture);
+  } else {
+    // Rhymes is its own page, so leaving the board takes a grown-up's
+    // double tap, like 🏠. A toddler's single tap stays on the letters.
+    doubleTapButton(storiesBtn, openStoriesFromGesture, document.getElementById("rhymesBarHint"));
+    if (storiesBarBtn) {
+      doubleTapButton(storiesBarBtn, openStoriesFromGesture, document.getElementById("rhymesHint"));
+    }
+  }
   if (storiesSplashBtn) storiesSplashBtn.addEventListener("pointerdown", openStoriesFromGesture);
   storiesClose.addEventListener("click", requestCloseStoriesModal);
   storiesModal.addEventListener("click", (e) => {

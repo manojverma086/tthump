@@ -112,7 +112,9 @@
       <!-- Home needs a grown-up's double tap, so a toddler's tap stays on the board. -->
       <a id="homeBtn" class="parent-pill tap-pill" href="./" aria-label="Home: grown-ups double tap">🏠</a>
       <span id="homeHint" class="pill-hint pill-hint--home" role="status" hidden>Double tap</span>
-      <button id="storiesBarBtn" class="parent-pill parent-pill--rhymes" type="button" aria-haspopup="dialog" aria-controls="storiesModal" aria-label="Rhymes &amp; songs">🎵</button>
+      <!-- Rhymes opens its own page, so it also needs a grown-up's double tap. -->
+      <button id="storiesBarBtn" class="parent-pill parent-pill--rhymes tap-pill" type="button" aria-label="Rhymes &amp; songs: grown-ups double tap">🎵</button>
+      <span id="rhymesHint" class="pill-hint" role="status" hidden>Grown-ups: double tap</span>
       <!-- Feedback is for grown-ups: it opens only on a double tap, so a
            child's tap can't reach a form with an email box. -->
       <button id="feedbackBtn" class="parent-pill tap-pill" type="button" aria-label="Grown-ups: double tap to send feedback" aria-haspopup="dialog" aria-controls="feedbackModal">💬</button>
@@ -172,7 +174,8 @@
     <!-- Grass + the big chunky on-screen keyboard (works for taps too) -->
     <section class="grass">
       <div class="meadow-flowers" aria-hidden="true"></div>
-      <button id="storiesBtn" class="stories-launch stories-launch--meadow" type="button" aria-haspopup="dialog" aria-controls="storiesModal">
+      <span id="rhymesBarHint" class="pill-hint pill-hint--rhymes" role="status" hidden>Grown-ups: double tap</span>
+      <button id="storiesBtn" class="stories-launch stories-launch--meadow" type="button" aria-label="Rhymes &amp; songs: grown-ups double tap">
         <span class="stories-launch-icon" aria-hidden="true">🎵</span>
         <span class="stories-launch-text">Rhymes &amp; songs</span>
       </button>
