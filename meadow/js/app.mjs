@@ -1261,7 +1261,10 @@ function showPanelVoices(on) {
 }
 
 function updateVoicesCount() {
-  const n = clipKeys.size;
+  // Only Meadow Day's own lines: A to Z and Rhymes keep their recordings in
+  // the same on-phone store, and those shouldn't add to this count.
+  const own = new Set(voiceGroups().flatMap((g) => g.rows.map((r) => r.key)));
+  const n = [...clipKeys].filter((k) => own.has(k)).length;
   $("voicesCount").textContent = n ? `(${n} recorded)` : "(none yet)";
 }
 $("openVoices").addEventListener("click", () => showPanelVoices(true));
