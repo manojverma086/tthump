@@ -3,22 +3,30 @@
    script.js owns the page (start, mute, the keyboard keys) and loads
    this module. Here: the friend's picture and names, its sound, and
    the phone voice saying "C for Cow!" / "गाय!" in the family's
-   Meadow Day language. Nothing is downloaded from other sites and
-   nothing leaves the phone.
+   Meadow Day language, or the family's own recording of it where a
+   grown-up recorded one (js/family-voice.mjs). Nothing is downloaded
+   from other sites and nothing leaves the phone.
    ========================================================= */
 
-import { LETTERS, letterFor, bubbleText, spokenLines } from "./letters.mjs?v=1";
+import { LETTERS, letterFor, bubbleText, voiceLines, recordRows } from "./letters.mjs?v=2";
 import { artSVG } from "./art.mjs?v=1";
 import { abcCall } from "./sounds.mjs?v=1";
 import { callNotes, clipLevelGain, CALL_LEVEL } from "../../meadow/js/sounds.mjs?v=8";
 import { normalizeSettings, chooseVoice } from "../../meadow/js/logic.mjs?v=14";
 import { setState } from "../../meadow/js/characters.mjs?v=2";
+import { loadFamilyKeys, getFamilyClip, recordList, LINE_MAX_MS } from "../family-voice.mjs?v=1";
 
 export { LETTERS, letterFor, bubbleText };
 
 const SETTINGS_KEY = "meadowDay.settings"; // the same language pick as Meadow Day and Rhymes
 const SPEECH_LANG = { hi: "hi-IN", en: "en-IN" };
 const CLIP_MAX_SEC = 2.2;
+const FAMILY_MAX_SEC = LINE_MAX_MS / 1000;
+
+/* Family recordings on this phone: which keys exist, and decoded takes. */
+let familyKeys = new Set();
+const familyReady = loadFamilyKeys().then((k) => (familyKeys = k));
+const familyCache = new Map(); // key -> Promise<AudioBuffer>
 
 function loadSettings() {
   try {
@@ -98,7 +106,18 @@ function loadClip(ctx, url) {
   return clipCache.get(url);
 }
 
-function playClip(ctx, master, buf) {
+function loadFamilyClip(ctx, key) {
+  if (!familyCache.has(key)) {
+    const p = getFamilyClip(key)
+      .then((blob) => { if (!blob) throw new Error("no clip"); return blob.arrayBuffer(); })
+      .then((b) => ctx.decodeAudioData(b));
+    p.catch(() => familyCache.delete(key));
+    familyCache.set(key, p);
+  }
+  return familyCache.get(key);
+}
+
+function playClip(ctx, master, buf, maxSec = CLIP_MAX_SEC) {
   if (!levels.has(buf)) {
     let gain = 1;
     try { gain = clipLevelGain(buf.getChannelData(0), buf.sampleRate); } catch { /* as is */ }
@@ -110,7 +129,7 @@ function playClip(ctx, master, buf) {
   src.buffer = buf;
   src.connect(g);
   g.connect(master);
-  const len = Math.min(buf.duration, CLIP_MAX_SEC);
+  const len = Math.min(buf.duration, maxSec);
   const t = ctx.currentTime;
   g.gain.setValueAtTime(level, t);
   g.gain.setValueAtTime(level, t + Math.max(0, len - 0.12));
@@ -225,9 +244,60 @@ export async function play(letter, { ctx, master, muted, holder } = {}) {
   await wait(Math.round(seconds * 1000) + 150);
 
   const settings = loadSettings();
-  for (const line of spokenLines(item, settings.lang)) {
+  await familyReady;
+  for (const line of voiceLines(item, settings.lang, (k) => familyKeys.has(k))) {
     if (mine !== token) return;
     if (holder) setState(holder, "is-talk", 1200);
+    if (await sayFamily(ctx, master, line.clips, mine)) continue;
+    if (mine !== token) return;
     await speak(line.text, line.lang, settings);
   }
+}
+
+/** The family's own take of a line, if one is recorded and plays; else false. */
+async function sayFamily(ctx, master, keys, mine) {
+  for (const key of keys) {
+    try {
+      const buf = await loadFamilyClip(ctx, key);
+      if (mine !== token) return true;
+      const sec = playClip(ctx, master, buf, FAMILY_MAX_SEC);
+      await wait(Math.round(sec * 1000) + 120);
+      return true;
+    } catch {
+      /* try the next one, then the phone voice */
+    }
+  }
+  return false;
+}
+
+/* ---------------- grown-ups: record your voice for A to Z ---------------- */
+
+let panel = null;
+
+/**
+ * Draw the record list into `container` (the grown-ups' voice panel,
+ * which opens only on a double tap). Each letter has its English line
+ * and its Hindi name.
+ */
+export async function renderVoicePanel(container) {
+  stop();
+  await familyReady;
+  const rows = recordRows().map((r) => ({
+    ...r,
+    iconHTML: artFor(r.letter),
+    label: r.lang === "hi" ? `${r.label} (Hindi)` : r.label
+  }));
+  panel = recordList(container, {
+    rows,
+    maxMs: LINE_MAX_MS,
+    keys: familyKeys,
+    onBusy: () => stop(),
+    onChange: (key) => familyCache.delete(key)
+  });
+  panel.render();
+}
+
+/** The grown-ups' panel closed: end a take that is still recording. */
+export function closeVoicePanel() {
+  if (panel) panel.stop();
 }

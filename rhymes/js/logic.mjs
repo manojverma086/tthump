@@ -83,3 +83,18 @@ export function nextRhyme(list, id) {
   const i = list.findIndex((r) => r.id === id);
   return list[(i + 1) % list.length];
 }
+
+/** Where a family's own take of a rhyme is kept on the phone (js/family-voice.mjs). */
+export function rhymeClipKey(rhyme) {
+  return `rhyme:${rhyme.lang}:${rhyme.id}`;
+}
+
+/**
+ * What a rhyme plays from, best first: the family's own take, then the
+ * site's recording, then the phone's voice line by line.
+ */
+export function rhymeSource(rhyme, has = () => false) {
+  if (has(rhymeClipKey(rhyme))) return "family";
+  if (rhyme.audio) return "site";
+  return "voice";
+}

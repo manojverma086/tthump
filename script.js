@@ -16,7 +16,7 @@
 
   // The board's letters, pictures and sounds (js/abc/board.mjs).
   let board = null;
-  const boardReady = import("./js/abc/board.mjs?v=2")
+  const boardReady = import("./js/abc/board.mjs?v=3")
     .then((m) => {
       board = m;
       labelKeys();
@@ -137,6 +137,7 @@
   function shouldIgnoreKeyboardPlay(e) {
     if (feedbackModal.classList.contains("is-open")) return true;
     if (storiesModal.classList.contains("is-open")) return true;
+    if (voiceModal.classList.contains("is-open")) return true;
     const el = e.target;
     if (!el || !el.tagName) return false;
     const tag = el.tagName;
@@ -329,6 +330,31 @@
   doubleTapButton(feedbackBtn, openFeedbackModal, document.getElementById("feedbackHint"));
 
   feedbackClose.addEventListener("click", closeFeedbackModal);
+
+  // ---- Your voice for A to Z: grown-ups only, on a double tap. ----
+  const voiceBtn = document.getElementById("voiceBtn");
+  const voiceModal = document.getElementById("voiceModal");
+  const voiceRecordList = document.getElementById("voiceRecordList");
+
+  function openVoiceModal() {
+    voiceModal.classList.add("is-open");
+    voiceModal.removeAttribute("hidden");
+    voiceRecordList.textContent = "Loading…";
+    boardReady.then((b) => b && b.renderVoicePanel(voiceRecordList));
+  }
+
+  function closeVoiceModal() {
+    if (board) board.closeVoicePanel();
+    voiceModal.classList.remove("is-open");
+    voiceModal.setAttribute("hidden", "");
+  }
+
+  doubleTapButton(voiceBtn, openVoiceModal, document.getElementById("voiceHint"));
+  document.getElementById("voiceClose").addEventListener("click", closeVoiceModal);
+  document.getElementById("voiceDone").addEventListener("click", closeVoiceModal);
+  voiceModal.addEventListener("click", (e) => {
+    if (e.target === voiceModal) closeVoiceModal();
+  });
 
   feedbackModal.addEventListener("click", (e) => {
     if (e.target === feedbackModal) closeFeedbackModal();
