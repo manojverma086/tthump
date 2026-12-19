@@ -91,14 +91,14 @@ function tapTimer() {
       const t = e.target;
       const what = t && t.nodeType === 1 ? (t.id ? "#" + t.id : t.tagName.toLowerCase() + (t.className && typeof t.className === "string" ? "." + t.className.trim().split(/\s+/)[0] : "")) : "?";
       // The first frame drawn after the page's own tap handlers have run.
-      requestAnimationFrame(() => setTimeout(() => window.__taps.push({ what, ms: performance.now() - t0 }), 0));
+      requestAnimationFrame(() => setTimeout(() => window.__reportTap && window.__reportTap(what, performance.now() - t0), 0));
     },
     { capture: true, passive: true }
   );
   try {
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) {
-        if (e.interactionId) window.__events.push({ name: e.name, duration: e.duration });
+        if (e.interactionId && window.__reportEvent) window.__reportEvent(e.name, e.duration);
       }
     }).observe({ type: "event", durationThreshold: 16, buffered: true });
   } catch {
@@ -134,6 +134,7 @@ async function doubleTap(page, selector, wait = 1200) {
     LOG.push(`  ${selector}: no double tap, not visible`);
     return;
   }
+  LOG.push(`  double tap ${selector}`);
   await tapEl(page, el);
   await sleep(150);
   await tapEl(page, el);
@@ -174,6 +175,7 @@ async function tapAll(page, selector, max, gap = 700) {
       LOG.push(`  ${selector}: none visible (${els.length} in page)`);
       break;
     }
+    LOG.push(`  tap ${selector}`);
     if (await tapEl(page, visible[i % visible.length])) n++;
     else LOG.push(`  ${selector}: tap failed`);
     await sleep(gap);
@@ -287,6 +289,10 @@ async function checkPage(browser, origin, spec) {
     if (!u.startsWith(origin)) return; // outside requests are listed on their own
     problems.push(`request failed: ${u.replace(origin, "")} (${r.failure()?.errorText})`);
   });
+  const tapList = [];
+  const events = [];
+  await context.exposeBinding("__reportTap", (_src, what, ms) => tapList.push({ what, ms }));
+  await context.exposeBinding("__reportEvent", (_src, name, duration) => events.push({ name, duration }));
   await page.addInitScript(tapTimer);
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOWDOWN });
@@ -299,9 +305,7 @@ async function checkPage(browser, origin, spec) {
   await sleep(1500);
   await spec.play(page);
   await sleep(1500);
-  const tapList = await page.evaluate(() => window.__taps || []);
   const taps = tapList.map((t) => t.ms);
-  const events = await page.evaluate(() => window.__events || []);
   await context.close();
   return {
     name: spec.name,
