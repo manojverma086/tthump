@@ -23,6 +23,8 @@ export const VISITOR_KEY = "meadowDay.visitor";
 export const VISITOR_ARRIVE_MS = 1200;
 /** How long the grown-up's line about the visitor stays before the moment's own line returns. */
 export const VISITOR_TIP_MS = 6000;
+/** A tap sooner than this after the last sound still moves, but makes no new sound, so a toddler mashing it never piles sounds up. */
+export const VISITOR_REST_MS = 500;
 
 /**
  * Six friends who are not in the hiding game, so each visit brings someone new.
@@ -152,9 +154,69 @@ export function visitorPrompt(id, mode) {
   const langs = mode === "hi" ? ["hi"] : mode === "en" ? ["en"] : ["hi", "en"];
   return langs.map((l) =>
     l === "hi"
-      ? { lang: "hi", text: `${v.came.hi} Hello bolo!`, deva: `${v.came.deva} हैलो बोलो!` }
+      ? { lang: "hi", text: `${v.came.hi} Namaste bolo!`, deva: `${v.came.deva} नमस्ते बोलो!` }
       : { lang: "en", text: `${v.came.en} Say hello!` }
   );
+}
+
+/** Does this tap get a sound? Not when the last one was under VISITOR_REST_MS ago. */
+export function visitorSoundDue(lastSoundAt, now, restMs = VISITOR_REST_MS) {
+  if (!Number.isFinite(now)) return false;
+  if (!Number.isFinite(lastSoundAt) || lastSoundAt <= 0) return true;
+  return now - lastSoundAt >= restMs;
+}
+
+/**
+ * The tap count that picks the language in "Both": a name and its line
+ * (taps 1 and 2, 3 and 4...) share one language, so a run of taps gives
+ * the Hindi name and line, then the English ones, never half of each.
+ */
+export function visitorTurn(tapCount) {
+  return Math.max(0, Math.floor((tapCount - 1) / 2));
+}
+
+/* ---------------- where it stands ---------------- */
+
+/** Its size, as a share of the screen's shorter side, within these limits (px). */
+export const VISITOR_SHARE = 0.21;
+export const VISITOR_MIN_PX = 56;
+export const VISITOR_MAX_PX = 124;
+/** How far its feet tuck down over the top of the hiding places (px). */
+export const VISITOR_TUCK_PX = 6;
+/** Room kept at the screen's edge (px). */
+export const VISITOR_EDGE_PX = 8;
+
+/**
+ * Where the visitor stands, in page pixels: on top of the hiding places, never
+ * over them, so it can't hide a spot or catch a tap meant for one.
+ *   groundTop: the top of the hiding places (or of the grass)
+ *   rightCeiling / leftCeiling: the lowest thing above it on that side
+ *     (the sun on the right, the grown-up buttons on the left)
+ *   landscape: sideways phone (the game buttons stand at the right edge)
+ * Portrait: the right of the hill, or the left if the sun leaves no room.
+ * Sideways: the left of the hill, clear of the kite and the hungry friend.
+ * Returns { left, top, size, side }, or null if the numbers are missing.
+ */
+export function visitorPlace({ groundTop, rightCeiling = 0, leftCeiling = 0, viewWidth, viewHeight, landscape = false }) {
+  if (![groundTop, rightCeiling, leftCeiling, viewWidth, viewHeight].every(Number.isFinite) || viewWidth <= 0 || viewHeight <= 0) return null;
+  const wanted = Math.min(VISITOR_MAX_PX, Math.max(VISITOR_MIN_PX, Math.min(viewWidth, viewHeight) * VISITOR_SHARE));
+  const feet = groundTop + VISITOR_TUCK_PX;
+  const x = {
+    right: (size) => viewWidth - size - Math.max(VISITOR_EDGE_PX, viewWidth * 0.04),
+    left: (size) => Math.max(VISITOR_EDGE_PX, viewWidth * (landscape ? 0.18 : 0.24)),
+    middle: (size) => (viewWidth - size) / 2
+  };
+  const ceiling = { right: rightCeiling, left: leftCeiling };
+  for (const side of landscape ? ["left"] : ["right", "left"]) {
+    const room = feet - ceiling[side];
+    if (room >= VISITOR_MIN_PX) {
+      const size = Math.round(Math.min(wanted, room));
+      return { left: Math.round(x[side](size)), top: Math.round(feet - size), size, side };
+    }
+  }
+  // A very small screen: small, in the middle of the sky above the hiding places.
+  const size = VISITOR_MIN_PX;
+  return { left: Math.round(x.middle(size)), top: Math.round(Math.max(0, feet - size)), size, side: "middle" };
 }
 
 /* ---------------- sounds, made in code ---------------- */

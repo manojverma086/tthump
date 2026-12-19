@@ -1145,7 +1145,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* ---------- today's visitor (js/visitors.mjs, Dec 19, 2026) ---------- */
 
-/* A different friend stands on the hill each visit. It sits above the open
+/* A different friend stands on the hill each visit. js/app.mjs placeVisitor
+   stands it on top of the hiding places (visitorPlace in visitors.mjs), never
+   over one; the numbers here are only the start. It sits above the open
    meadow so a tap reaches it, but below a found friend, who stands in front. */
 .visitor {
   position: absolute;
@@ -1274,7 +1276,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (orientation: landscape) and (max-height: 620px) {
   .visitor {
     right: auto;
-    left: max(24%, env(safe-area-inset-left));
+    left: max(18%, env(safe-area-inset-left));
     bottom: 47%;
     width: clamp(64px, 20vh, 100px);
     height: clamp(64px, 20vh, 100px);

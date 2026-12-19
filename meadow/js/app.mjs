@@ -80,6 +80,9 @@ import {
   VISITOR_ARRIVE_MS,
   VISITOR_TIP_MS,
   visitorById,
+  visitorSoundDue,
+  visitorTurn,
+  visitorPlace,
   nextVisitor,
   visitorArt,
   visitorMove,
@@ -107,7 +110,8 @@ import {
   popNotes,
   dripNotes,
   rainbowNotes,
-  kiteNotes
+  kiteNotes,
+  notesLength
 } from "./sounds.mjs?v=8";
 
 const SETTINGS_KEY = "meadowDay.settings";
@@ -300,16 +304,22 @@ async function playLine(line) {
  * With `who` (a character holder), that animal moves its mouth while the lines play.
  */
 let talker = null;
+// The token of the say() still running (or -1), so a tap that only wants to
+// talk when all is quiet can tell a line is coming, even while it loads.
+let sayingToken = -1;
+const sayInFlight = () => sayingToken === playToken;
 async function say(lines, who) {
   stopAllSound();
   if (talker && talker !== who) talker.classList.remove("is-talk");
   talker = who || null;
   const token = playToken;
+  sayingToken = token;
   if (who) setState(who, "is-talk");
   for (const line of lines) {
     if (token !== playToken) return false;
     await playLine(line);
   }
+  if (sayingToken === token) sayingToken = -1;
   if (who && token === playToken) who.classList.remove("is-talk");
   return token === playToken;
 }
@@ -1081,6 +1091,7 @@ function setScene(name) {
   feed.busySince = null;
   if (name === "peek") hideNextAnimal(true);
   else newDiner();
+  placeVisitor();
 }
 $("toPeek").addEventListener("click", () => { ensureAudio(); if (activeScene !== "peek") setScene("peek"); });
 $("toFeed").addEventListener("click", () => { ensureAudio(); if (activeScene !== "feed") setScene("feed"); });
@@ -1883,15 +1894,47 @@ document.addEventListener("touchmove", (e) => {
 const visitorEl = $("visitor");
 const VISITOR_MOVES = ["is-dance", "is-hop", "is-leap", "is-waddle", "is-flick", "is-peek", "is-bounce"];
 const VISITOR_MOVE_MS = 1100;
-const visitor = { id: null, taps: 0, arriveTimer: 0, tipTimer: 0, moveTimer: 0 };
+// How long the arrival waits for a line that is still being said (then it comes anyway).
+const VISITOR_WAIT_TRIES = 15;
+const VISITOR_WAIT_MS = 400;
+const visitor = { id: null, taps: 0, arriveTimer: 0, tipTimer: 0, moveTimer: 0, lastSoundAt: 0, groundTop: NaN };
+let visitorMemory = null; // the same bag, kept here too when the browser won't store it
 
 function pickVisitor() {
-  let saved = null;
-  try { saved = localStorage.getItem(VISITOR_KEY); } catch { /* private mode */ }
+  let saved = visitorMemory;
+  try { saved = localStorage.getItem(VISITOR_KEY) || visitorMemory; } catch { /* private mode */ }
   const { id, state } = nextVisitor(saved);
+  visitorMemory = state;
   try { localStorage.setItem(VISITOR_KEY, JSON.stringify(state)); } catch { /* private mode */ }
   return id;
 }
+
+/** Stand on top of the hiding places (visitorPlace), clear of every spot. */
+function placeVisitor() {
+  if (visitorEl.hidden) return;
+  const spots = spotsEl.getBoundingClientRect();
+  // The hiding places have no box while Feed is showing: keep where they were.
+  if (spots.height > 0) visitor.groundTop = spots.top;
+  const ground = Number.isFinite(visitor.groundTop) ? visitor.groundTop : grassEl.getBoundingClientRect().top;
+  const plan = visitorPlace({
+    groundTop: ground,
+    rightCeiling: sunEl.getBoundingClientRect().bottom + 4,
+    leftCeiling: meadowEl.querySelector(".parent-bar").getBoundingClientRect().bottom + 4,
+    viewWidth: window.innerWidth,
+    viewHeight: window.innerHeight,
+    landscape: window.innerWidth > window.innerHeight
+  });
+  if (!plan) return;
+  Object.assign(visitorEl.style, {
+    left: plan.left + "px",
+    top: plan.top + "px",
+    right: "auto",
+    bottom: "auto",
+    width: plan.size + "px",
+    height: plan.size + "px"
+  });
+}
+window.addEventListener("resize", placeVisitor);
 
 function welcomeVisitor() {
   clearTimeout(visitor.arriveTimer);
@@ -1900,50 +1943,91 @@ function welcomeVisitor() {
   const v = visitorById[pickVisitor()];
   visitor.id = v.id;
   visitor.taps = 0;
+  visitor.lastSoundAt = 0;
   visitorEl.className = "visitor";
   visitorEl.dataset.visitor = v.id;
   visitorEl.setAttribute("aria-label", `${v.en}, ${v.hi}`);
   visitorEl.innerHTML = visitorArt(v.id);
   visitorEl.hidden = true;
-  // It walks in just after play starts, with a little "ta-da".
-  visitor.arriveTimer = setTimeout(() => {
-    if (!screens.meadow.classList.contains("is-active")) return;
-    visitorEl.hidden = false;
-    replay(visitorEl, "is-arriving");
-    playNotes(arriveNotes());
-    // The grown-up's line says who came, then goes back to the moment's line.
-    const line = $("coplay");
-    showCoplay(visitorPrompt(v.id, settings.lang));
-    const shown = line.innerHTML;
-    visitor.tipTimer = setTimeout(() => {
-      if (line.innerHTML === shown) refreshCoplay();
-    }, VISITOR_TIP_MS);
-  }, VISITOR_ARRIVE_MS);
+  visitor.arriveTimer = setTimeout(() => visitorArrives(0), VISITOR_ARRIVE_MS);
 }
 
-/** Nothing else is talking or in the middle of a moment, so the narrator can name the visitor. */
-function narratorQuiet() {
-  if (muted || isBusy(peek) || isBusy(feed) || peek.talking || liveSources.size > 0) return false;
+/** Nothing is being said or played right now (or about to be). */
+function nothingTalking() {
+  if (sayInFlight() || liveSources.size > 0) return false;
   const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
   return !(synth && (synth.speaking || synth.pending));
 }
 
-visitorEl.addEventListener("pointerdown", (e) => {
-  e.preventDefault();
+/** Nothing else is talking or in the middle of a moment, so the narrator can name the visitor. */
+function narratorQuiet() {
+  return !muted && !isBusy(peek) && !isBusy(feed) && !peek.talking && nothingTalking();
+}
+
+/**
+ * It walks in with a little "ta-da" once "Who is hiding?" has been said, and
+ * not while the grown-ups panel or the recorder is open or the phone is away.
+ */
+function visitorArrives(tries) {
+  if (!screens.meadow.classList.contains("is-active") || !visitor.id) return;
+  const away = document.hidden || !parentEl.hidden || !guidedEl.hidden;
+  if (away || (tries < VISITOR_WAIT_TRIES && !nothingTalking())) {
+    visitor.arriveTimer = setTimeout(() => visitorArrives(away ? tries : tries + 1), VISITOR_WAIT_MS);
+    return;
+  }
+  const v = visitorById[visitor.id];
+  visitorEl.hidden = false;
+  placeVisitor();
+  replay(visitorEl, "is-arriving");
+  playNotes(arriveNotes());
+  // The grown-up's line says who came, then goes back to the moment's line.
+  const line = $("coplay");
+  showCoplay(visitorPrompt(v.id, settings.lang));
+  const shown = line.innerHTML;
+  visitor.tipTimer = setTimeout(() => {
+    if (line.innerHTML === shown) refreshCoplay();
+  }, VISITOR_TIP_MS);
+}
+
+// After walking in it goes back to its gentle idle breathing.
+visitorEl.addEventListener("animationend", (e) => {
+  if (e.target === visitorEl && e.animationName === "visitor-arrive") visitorEl.classList.remove("is-arriving");
+});
+
+function tapVisitor() {
   ensureAudio();
-  if (!visitor.id) return;
+  if (!visitor.id || visitorEl.hidden) return;
   visitor.taps++;
-  // Every tap answers at once: a move, its own sound and a sparkle.
+  // Every tap answers at once: a move and a sparkle...
   visitorEl.classList.remove("is-arriving", ...VISITOR_MOVES);
   replay(visitorEl, "is-" + visitorMove(visitor.id, visitor.taps));
   clearTimeout(visitor.moveTimer);
   visitor.moveTimer = setTimeout(() => visitorEl.classList.remove(...VISITOR_MOVES), VISITOR_MOVE_MS);
-  playNotes(visitorNotes(visitor.id));
   const r = visitorEl.getBoundingClientRect();
   sparkle(r.left + r.width / 2, r.top + r.height * 0.15);
-  // Its name, then its line, only when nothing else is talking, so a tap
-  // here never cuts off the hiding or feeding game.
-  if (narratorQuiet()) say(visitorSpeech(visitor.id, visitor.taps, turnLangs()));
+  // ...and its own sound, unless the last one was a moment ago (fast taps never pile up).
+  const now = Date.now();
+  if (!visitorSoundDue(visitor.lastSoundAt, now)) return;
+  visitor.lastSoundAt = now;
+  const notes = visitorNotes(visitor.id);
+  playNotes(notes);
+  // Its name, then its line, after its sound, and only when nothing else is
+  // talking, so a tap here never cuts off the hiding or feeding game. A name
+  // and its line share one language in "Both".
+  if (narratorQuiet()) {
+    const ls = turnLanguages(settings.lang, visitorTurn(visitor.taps));
+    say([{ pause: Math.round(notesLength(notes) * 1000) }, ...visitorSpeech(visitor.id, visitor.taps, ls)]);
+  }
+}
+visitorEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  tapVisitor();
+});
+visitorEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    tapVisitor();
+  }
 });
 
 /* ---------------- start ---------------- */

@@ -15,7 +15,13 @@ import {
   VISITOR_IDS,
   VISITOR_KEY,
   VISITOR_ARRIVE_MS,
+  VISITOR_REST_MS,
+  VISITOR_MIN_PX,
+  VISITOR_TUCK_PX,
   nextVisitor,
+  visitorSoundDue,
+  visitorTurn,
+  visitorPlace,
   parseVisitorState,
   visitorMove,
   visitorSpeech,
@@ -140,6 +146,75 @@ describe("what a tap does", () => {
   });
 });
 
+describe("fast taps and languages", () => {
+  it("a tap soon after the last sound moves but makes no new sound", () => {
+    assert.equal(visitorSoundDue(0, 1000), true);
+    assert.equal(visitorSoundDue(1000, 1000 + VISITOR_REST_MS - 1), false);
+    assert.equal(visitorSoundDue(1000, 1000 + VISITOR_REST_MS), true);
+    assert.equal(visitorSoundDue(NaN, 5000), true);
+    assert.equal(visitorSoundDue(1000, NaN), false);
+    // A toddler mashing it 10 times a second for 3 seconds hears at most 6 sounds.
+    let last = 0;
+    let sounds = 0;
+    for (let t = 1; t <= 3000; t += 100) if (visitorSoundDue(last, t)) { last = t; sounds++; }
+    assert.ok(sounds <= Math.ceil(3000 / VISITOR_REST_MS), `${sounds} sounds`);
+  });
+
+  it("a name and its line share one language", () => {
+    assert.equal(visitorTurn(1), visitorTurn(2));
+    assert.equal(visitorTurn(3), visitorTurn(4));
+    assert.notEqual(visitorTurn(2), visitorTurn(3));
+    assert.equal(visitorTurn(0), 0);
+  });
+
+  it("the grown-up's Hindi line says namaste", () => {
+    assert.match(visitorPrompt("peacock", "hi")[0].deva, /नमस्ते/);
+  });
+});
+
+describe("where the visitor stands", () => {
+  // Rough page numbers for real phones: the top of the hiding places, the
+  // bottom of the sun and of the grown-up buttons.
+  const phones = [
+    { name: "320x568", viewWidth: 320, viewHeight: 568, groundTop: 138, rightCeiling: 119, leftCeiling: 58 },
+    { name: "360x640", viewWidth: 360, viewHeight: 640, groundTop: 286, rightCeiling: 125, leftCeiling: 58 },
+    { name: "360x740", viewWidth: 360, viewHeight: 740, groundTop: 386, rightCeiling: 133, leftCeiling: 58 },
+    { name: "412x915", viewWidth: 412, viewHeight: 915, groundTop: 540, rightCeiling: 147, leftCeiling: 58 },
+    { name: "640x360 sideways", viewWidth: 640, viewHeight: 360, groundTop: 246, rightCeiling: 103, leftCeiling: 58, landscape: true },
+    { name: "740x360 sideways", viewWidth: 740, viewHeight: 360, groundTop: 240, rightCeiling: 103, leftCeiling: 58, landscape: true }
+  ];
+  for (const p of phones) {
+    it(`on ${p.name}: on the screen, big enough, never over a hiding place`, () => {
+      const at = visitorPlace(p);
+      assert.ok(at, "placed");
+      assert.ok(at.size >= VISITOR_MIN_PX, `size ${at.size}`);
+      assert.ok(at.left >= 0 && at.left + at.size <= p.viewWidth, `x ${at.left}`);
+      assert.ok(at.top >= 0, `top ${at.top}`);
+      // Its feet at most tuck onto the top edge of the hiding places.
+      assert.ok(at.top + at.size <= p.groundTop + VISITOR_TUCK_PX, `bottom ${at.top + at.size}`);
+      if (at.side === "right") assert.ok(at.top >= p.rightCeiling, "under the sun");
+      if (at.side === "left") assert.ok(at.top >= p.leftCeiling, "under the grown-up buttons");
+    });
+  }
+
+  it("stands on the right in portrait, and on the left sideways (the game buttons are on the right)", () => {
+    assert.equal(visitorPlace(phones[1]).side, "right");
+    const side = visitorPlace(phones[4]);
+    assert.equal(side.side, "left");
+    // Clear of the kite (left ~7% to ~15%) and of the hungry friend in the middle.
+    assert.ok(side.left >= 0.16 * 640 && side.left + side.size <= 0.33 * 640, `x ${side.left} to ${side.left + side.size}`);
+  });
+
+  it("moves to the left when the sun leaves no room on the right", () => {
+    assert.equal(visitorPlace(phones[0]).side, "left");
+  });
+
+  it("gives up cleanly with missing numbers", () => {
+    assert.equal(visitorPlace({ groundTop: NaN, viewWidth: 360, viewHeight: 640 }), null);
+    assert.equal(visitorPlace({ groundTop: 300, viewWidth: 0, viewHeight: 640 }), null);
+  });
+});
+
 describe("visitor sounds stay soft", () => {
   const all = [...VISITORS.map((v) => [v.id, visitorNotes(v.id)]), ["arrive", arriveNotes()]];
   for (const [name, notes] of all) {
@@ -187,12 +262,48 @@ describe("the visitor in the page", () => {
     const section = app.slice(app.indexOf("/* ---------------- today's visitor"), app.indexOf("/* ---------------- start ----------------"));
     assert.match(section, /nextVisitor\(saved\)/);
     assert.match(section, /localStorage\.setItem\(VISITOR_KEY/);
+    // Private mode: the bag is also kept in memory, so no friend comes twice in a row.
+    assert.match(section, /visitorMemory = state/);
     assert.match(section, /visitorEl\.addEventListener\("pointerdown"/);
-    // Sound and move come straight from the tap; speech only when the game is quiet.
-    const tap = section.slice(section.indexOf('visitorEl.addEventListener("pointerdown"'));
-    assert.ok(tap.indexOf("playNotes(visitorNotes(") < tap.indexOf("narratorQuiet()"));
-    assert.match(tap, /if \(narratorQuiet\(\)\) say\(visitorSpeech\(/);
+    assert.match(section, /visitorEl\.addEventListener\("keydown"/);
+    // Move and sparkle come straight from the tap, before anything that can wait.
+    const tap = section.slice(section.indexOf("function tapVisitor("), section.indexOf('visitorEl.addEventListener("pointerdown"'));
+    assert.ok(tap.indexOf("replay(visitorEl") < tap.indexOf("visitorSoundDue("));
+    assert.ok(tap.indexOf("sparkle(") < tap.indexOf("visitorSoundDue("));
+    assert.ok(tap.indexOf("playNotes(notes)") < tap.indexOf("narratorQuiet()"));
+    // Speech only when the game is quiet, after the friend's own sound.
+    assert.match(tap, /if \(narratorQuiet\(\)\)/);
+    assert.match(tap, /\{ pause: Math\.round\(notesLength\(notes\) \* 1000\) \}/);
+    assert.match(tap, /visitorTurn\(visitor\.taps\)/);
     assert.ok(VISITOR_ARRIVE_MS > 0 && VISITOR_ARRIVE_MS <= 3000);
+  });
+
+  it("never talks over the game, even while a line is still loading", async () => {
+    const app = await read("meadow/js/app.mjs");
+    const sayFn = app.slice(app.indexOf("async function say("), app.indexOf("// One moment of play"));
+    assert.match(sayFn, /sayingToken = token/);
+    assert.match(sayFn, /if \(sayingToken === token\) sayingToken = -1/);
+    const section = app.slice(app.indexOf("/* ---------------- today's visitor"), app.indexOf("/* ---------------- start ----------------"));
+    const quiet = section.slice(section.indexOf("function nothingTalking("), section.indexOf("function visitorArrives("));
+    assert.match(quiet, /sayInFlight\(\)/);
+    assert.match(quiet, /isBusy\(peek\)/);
+    assert.match(quiet, /isBusy\(feed\)/);
+    assert.match(quiet, /peek\.talking/);
+    assert.match(quiet, /!muted/);
+  });
+
+  it("arrives after the opening line, never behind the grown-ups panel, and stands clear of the spots", async () => {
+    const app = await read("meadow/js/app.mjs");
+    const section = app.slice(app.indexOf("/* ---------------- today's visitor"), app.indexOf("/* ---------------- start ----------------"));
+    const arrive = section.slice(section.indexOf("function visitorArrives("), section.indexOf("// After walking in"));
+    assert.match(arrive, /!parentEl\.hidden/);
+    assert.match(arrive, /!guidedEl\.hidden/);
+    assert.match(arrive, /document\.hidden/);
+    assert.match(arrive, /nothingTalking\(\)/);
+    assert.match(arrive, /placeVisitor\(\)/);
+    assert.match(section, /window\.addEventListener\("resize", placeVisitor\)/);
+    const scene = app.slice(app.indexOf("function setScene("), app.indexOf("/* ---------------- session + sunset"));
+    assert.match(scene, /placeVisitor\(\)/);
   });
 
   it("sends nothing off the phone and plays no files", async () => {
