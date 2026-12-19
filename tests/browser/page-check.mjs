@@ -1,0 +1,300 @@
+/* =========================================================
+   Browser check: console errors and tap speed on a slow phone.
+
+   Opens Home, Meadow Day, Rhymes, A to Z and Dhol in headless Chromium
+   at a phone size with a 4x CPU slowdown (Chrome's "slow phone"
+   setting), plays each one with real taps, and reports:
+     - every console error or warning, uncaught error, failed or 4xx/5xx
+       request on the page, and
+     - how long each tap takes to show its reaction (the next frame after
+       the tap, and the browser's own Event Timing figure).
+
+   Only the site's own files are served, from this folder. Any request to
+   another address is blocked and reported, so the check also proves the
+   game talks to nobody else.
+
+   Needs Playwright with Chromium (not a dependency of the game itself):
+     npm install --no-save playwright && npx playwright install chromium
+     node tests/browser/page-check.mjs [--json out.json] [--md out.md]
+   Exit code 1 when a page logs an error or warning, makes an outside
+   request, or a tap takes 100 ms or more to react.
+   ========================================================= */
+
+import http from "node:http";
+import { readFile, stat, writeFile, appendFile } from "node:fs/promises";
+import { extname, join, normalize, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = normalize(join(dirname(fileURLToPath(import.meta.url)), "..", ".."));
+const CPU_SLOWDOWN = 4;
+const TAP_LIMIT_MS = 100;
+
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".ico": "image/x-icon",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml"
+};
+
+/** A tiny static file server for the repo, like GitHub Pages serves it. */
+export function startServer(root = ROOT) {
+  const server = http.createServer(async (req, res) => {
+    try {
+      let path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+      let file = normalize(join(root, path));
+      if (!file.startsWith(root)) throw new Error("outside");
+      let info = await stat(file).catch(() => null);
+      if (info && info.isDirectory()) {
+        if (!path.endsWith("/")) {
+          res.writeHead(301, { Location: path + "/" });
+          return res.end();
+        }
+        file = join(file, "index.html");
+        info = await stat(file).catch(() => null);
+      }
+      if (!info) {
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        return res.end("Not found");
+      }
+      const body = await readFile(file);
+      res.writeHead(200, {
+        "Content-Type": TYPES[extname(file).toLowerCase()] || "application/octet-stream",
+        "Cache-Control": "no-cache"
+      });
+      res.end(body);
+    } catch {
+      res.writeHead(400);
+      res.end();
+    }
+  });
+  return new Promise((resolve) => server.listen(0, () => resolve(server)));
+}
+
+/* Runs in the page before its own scripts: times every tap. */
+function tapTimer() {
+  window.__taps = [];
+  window.__events = [];
+  addEventListener(
+    "pointerdown",
+    (e) => {
+      const t0 = e.timeStamp;
+      // The first frame drawn after the page's own tap handlers have run.
+      requestAnimationFrame(() => setTimeout(() => window.__taps.push(performance.now() - t0), 0));
+    },
+    { capture: true, passive: true }
+  );
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.interactionId) window.__events.push({ name: e.name, duration: e.duration });
+      }
+    }).observe({ type: "event", durationThreshold: 16, buffered: true });
+  } catch {
+    /* Event Timing not available */
+  }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function tapEl(page, handle) {
+  try {
+    await handle.scrollIntoViewIfNeeded({ timeout: 1000 });
+    const box = await handle.boundingBox();
+    if (!box || box.width < 2 || box.height < 2) return false;
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function tapAll(page, selector, max, gap = 700) {
+  let n = 0;
+  for (let i = 0; i < max; i++) {
+    const els = await page.$$(selector);
+    const visible = [];
+    for (const el of els) if (await el.isVisible().catch(() => false)) visible.push(el);
+    if (!visible.length) break;
+    if (await tapEl(page, visible[i % visible.length])) n++;
+    await sleep(gap);
+  }
+  return n;
+}
+
+/* How each page is played. Taps go where a child taps. */
+const PAGES = [
+  {
+    name: "Home",
+    url: "/",
+    async play() {}
+  },
+  {
+    name: "A to Z",
+    url: "/",
+    async play(page) {
+      await tapAll(page, "#startBtn", 1, 1200);
+      await tapAll(page, "#keyboard .key", 10, 800);
+    }
+  },
+  {
+    name: "Meadow Day",
+    url: "/meadow/",
+    async play(page) {
+      await tapAll(page, "#playGo", 1, 2500);
+      for (let round = 0; round < 3; round++) {
+        await tapAll(page, "#spots .spot", 4, 900);
+        await tapAll(page, "#tray .food", 2, 900);
+        await tapAll(page, "#wand", 1, 900);
+        await tapAll(page, "#visitor", 1, 900);
+      }
+    }
+  },
+  {
+    name: "Rhymes",
+    url: "/rhymes/",
+    async play(page) {
+      await page.waitForSelector(".rhyme-card", { timeout: 5000 }).catch(() => {});
+      await tapAll(page, ".rhyme-card", 1, 2000);
+      await tapAll(page, "#friend", 2, 800);
+      await tapAll(page, "#prop", 2, 800);
+      await tapAll(page, "#backBtn", 1, 1200);
+      await tapAll(page, ".rhyme-card:nth-child(2)", 1, 2000);
+      await tapAll(page, "#friend", 2, 800);
+    }
+  },
+  {
+    name: "Dhol",
+    url: "/dhol/",
+    async play(page) {
+      await tapAll(page, "#playBtn", 1, 1500);
+      await tapAll(page, "#dhol", 6, 400);
+      await tapAll(page, "#manjira", 3, 400);
+      await tapAll(page, "#dancers .dancer", 3, 600);
+    }
+  }
+];
+
+function stats(list) {
+  if (!list.length) return { count: 0, median: 0, max: 0 };
+  const s = [...list].sort((a, b) => a - b);
+  return { count: s.length, median: Math.round(s[Math.floor(s.length / 2)]), max: Math.round(s[s.length - 1]) };
+}
+
+async function checkPage(browser, origin, spec) {
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 860 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+    locale: "en-IN",
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 11; Redmi 9A) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+  });
+  const problems = [];
+  const outside = [];
+  await context.route("**/*", (route) => {
+    const u = route.request().url();
+    if (u.startsWith(origin) || u.startsWith("data:") || u.startsWith("blob:")) return route.continue();
+    outside.push(u);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  page.on("console", (msg) => {
+    const type = msg.type();
+    if (type !== "error" && type !== "warning") return;
+    const loc = msg.location();
+    const where = loc && loc.url ? ` (${loc.url.replace(origin, "")}:${loc.lineNumber + 1})` : "";
+    problems.push(`console ${type}: ${msg.text()}${where}`);
+  });
+  page.on("pageerror", (err) => problems.push(`uncaught: ${err.message}`));
+  page.on("response", (r) => {
+    if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url().replace(origin, "")}`);
+  });
+  page.on("requestfailed", (r) => {
+    const u = r.url();
+    if (!u.startsWith(origin)) return; // outside requests are listed on their own
+    problems.push(`request failed: ${u.replace(origin, "")} (${r.failure()?.errorText})`);
+  });
+  await page.addInitScript(tapTimer);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOWDOWN });
+
+  await page.goto(origin + spec.url, { waitUntil: "load" });
+  await sleep(1500);
+  await spec.play(page);
+  await sleep(1500);
+  const taps = await page.evaluate(() => window.__taps || []);
+  const events = await page.evaluate(() => window.__events || []);
+  await context.close();
+  return {
+    name: spec.name,
+    problems: [...new Set(problems)],
+    outside: [...new Set(outside)],
+    taps: stats(taps),
+    eventTiming: stats(events.map((e) => e.duration)),
+    slowTaps: taps.filter((t) => t >= TAP_LIMIT_MS).map(Math.round)
+  };
+}
+
+function markdown(results) {
+  const lines = [
+    `## Browser check (headless Chromium, ${CPU_SLOWDOWN}x CPU slowdown, phone size)`,
+    "",
+    "| Page | Taps | Median to next frame | Slowest to next frame | Slowest Event Timing | Console problems | Outside requests |",
+    "| --- | --- | --- | --- | --- | --- | --- |"
+  ];
+  for (const r of results) {
+    lines.push(
+      `| ${r.name} | ${r.taps.count} | ${r.taps.median} ms | ${r.taps.max} ms | ${r.eventTiming.count ? r.eventTiming.max + " ms" : "under 16 ms"} | ${r.problems.length} | ${r.outside.length} |`
+    );
+  }
+  for (const r of results) {
+    if (!r.problems.length && !r.outside.length && !r.slowTaps.length) continue;
+    lines.push("", `### ${r.name}`);
+    for (const p of r.problems) lines.push(`- ${p.replace(/\n/g, " ").slice(0, 400)}`);
+    for (const u of r.outside) lines.push(`- outside request blocked: ${u}`);
+    if (r.slowTaps.length) lines.push(`- taps at ${TAP_LIMIT_MS} ms or more: ${r.slowTaps.join(", ")} ms`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const out = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
+  const { chromium } = await import("playwright");
+  const server = await startServer();
+  const origin = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch({ args: ["--autoplay-policy=user-gesture-required"] });
+  const results = [];
+  try {
+    for (const spec of PAGES) results.push(await checkPage(browser, origin, spec));
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  const md = markdown(results);
+  process.stdout.write(md);
+  process.stdout.write("\nJSON " + JSON.stringify(results) + "\n");
+  if (out("--json")) await writeFile(out("--json"), JSON.stringify(results, null, 2));
+  if (out("--md")) await writeFile(out("--md"), md);
+  if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, md);
+  const bad = results.some((r) => r.problems.length || r.outside.length || r.slowTaps.length || !r.taps.count && r.name !== "Home");
+  process.exitCode = bad ? 1 : 0;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === normalize(process.argv[1])) {
+  main().catch((err) => {
+    console.error(err);
+    process.exitCode = 2;
+  });
+}

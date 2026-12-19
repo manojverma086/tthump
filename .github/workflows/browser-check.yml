@@ -1,0 +1,25 @@
+name: Browser check
+
+# Opens every page in headless Chromium at phone size with a 4x CPU
+# slowdown, plays it with taps, and fails on any console error or
+# warning, any request to another site, or a tap that takes 100 ms or
+# more to react. Playwright is only used here, never by the game.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --no-save playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser/page-check.mjs
