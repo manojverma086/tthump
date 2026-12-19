@@ -41,8 +41,9 @@
      a child's play should not be tracked. The policy below makes the
      browser refuse any request to another site, so nothing leaves the phone. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-<link rel="stylesheet" href="meadow.css?v=16">
+<link rel="stylesheet" href="meadow.css?v=17">
 <link rel="stylesheet" href="characters.css?v=4">
+<link rel="stylesheet" href="top-bar.css?v=2">
 </head>
 <body class="phase-day">
 
@@ -108,7 +109,7 @@
     <!-- The grown-up's part, in the empty sky: one short line per moment. -->
     <p id="coplay" class="coplay" aria-live="polite" hidden></p>
 
-    <nav class="parent-bar" aria-label="Grown-up controls">
+    <nav class="parent-bar tr-bar" aria-label="Grown-up controls">
       <!-- The home page (A to Z, Rhymes & songs), always in view like on the other
            pages. It needs a double tap, so a toddler's tap can't leave the game;
            a single tap only lights it and then shows a hint saying to double tap. -->
@@ -124,7 +125,7 @@
            the game. A single tap only shows a hint saying to double tap. -->
       <button id="meadowGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: double tap for settings and the home page">
         <span class="gate-ring" aria-hidden="true"></span>
-        <span class="gate-label">⚙︎</span>
+        <span class="gate-label" aria-hidden="true">⚙</span>
       </button>
       <span id="muteHint" class="hold-hint" role="status" hidden>Double tap to mute</span>
       <span id="gateHint" class="hold-hint" role="status" hidden>Grown-ups: double tap for settings &amp; home</span>
@@ -169,7 +170,7 @@
     <div class="night-gates">
       <button id="nightGate" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: double tap to play again">
         <span class="gate-ring" aria-hidden="true"></span>
-        <span class="gate-label">Play again: double tap</span>
+        <span class="gate-label">🔁 Play again: double tap</span>
       </button>
       <button id="nightHome" class="gate-btn gate-btn--night" type="button" aria-label="Grown-ups: double tap to go to the home page">
         <span class="gate-ring" aria-hidden="true"></span>
