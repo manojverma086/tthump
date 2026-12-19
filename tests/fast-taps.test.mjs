@@ -246,7 +246,7 @@ describe("the browser check", () => {
     }
   });
 
-  it("blocks and reports any request to another site, and fails on console problems or a slow tap", async () => {
+  it("blocks and reports any request to another site, fails on console problems and flags a slow tap", async () => {
     const src = await read("tests/browser/page-check.mjs");
     assert.match(src, /outside\.push\(u\);\s*return route\.abort\(\);/);
     assert.match(src, /Emulation\.setCPUThrottlingRate", \{ rate: CPU_SLOWDOWN \}/);
@@ -254,6 +254,7 @@ describe("the browser check", () => {
     assert.match(src, /const TAP_LIMIT_MS = 100;/);
     assert.match(src, /type !== "error" && type !== "warning"/);
     assert.match(src, /page\.on\("pageerror"/);
+    assert.match(src, /::warning title=Slow tap/);
     for (const name of ["Home", "A to Z", "Meadow Day", "Rhymes", "Dhol"]) assert.match(src, new RegExp(`name: "${name}"`));
   });
 

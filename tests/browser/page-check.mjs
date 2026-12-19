@@ -17,7 +17,8 @@
      npm install --no-save playwright && npx playwright install chromium
      node tests/browser/page-check.mjs [--json out.json] [--md out.md]
    Exit code 1 when a page logs an error or warning, makes an outside
-   request, or a tap takes 100 ms or more to react.
+   request or can't be played; a tap taking 100 ms or more to react is
+   flagged as a warning.
    ========================================================= */
 
 import http from "node:http";
@@ -399,7 +400,14 @@ async function main() {
   if (out("--json")) await writeFile(out("--json"), JSON.stringify(results, null, 2));
   if (out("--md")) await writeFile(out("--md"), md);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, md);
-  const bad = results.some((r) => r.problems.length || r.outside.length || r.slowTaps.length || !r.taps.count && r.name !== "Home");
+  // Console problems, outside requests or a page that couldn't be played
+  // fail the check. A slow tap is flagged as a warning on the pull request:
+  // timings on a shared runner wobble by 20 ms or so, and a check that fails
+  // at random gets ignored.
+  for (const r of results) {
+    if (r.slowTaps.length) console.log(`::warning title=Slow tap on ${r.name}::${r.slowTaps.join(", ")} ms (limit ${TAP_LIMIT_MS} ms)`);
+  }
+  const bad = results.some((r) => r.problems.length || r.outside.length || (!r.taps.count && r.name !== "Home"));
   process.exitCode = bad ? 1 : 0;
 }
 

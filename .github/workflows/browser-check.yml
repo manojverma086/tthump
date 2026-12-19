@@ -2,8 +2,9 @@ name: Browser check
 
 # Opens every page in headless Chromium at phone size with a 4x CPU
 # slowdown, plays it with taps, and fails on any console error or
-# warning, any request to another site, or a tap that takes 100 ms or
-# more to react. Playwright is only used here, never by the game.
+# warning or any request to another site. A tap that takes 100 ms or
+# more to react shows as a warning. Playwright is only used here, never
+# by the game.
 
 on:
   pull_request:
