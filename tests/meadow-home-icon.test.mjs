@@ -25,7 +25,7 @@ const between = (src, from, to) => {
   return src.slice(start, src.indexOf(to, start));
 };
 const bar = async () =>
-  between(await read("meadow/index.html"), '<nav class="parent-bar" aria-label="Grown-up controls">', "</nav>");
+  between(await read("meadow/index.html"), '<nav class="parent-bar tr-bar" aria-label="Grown-up controls">', "</nav>");
 
 describe("1. a home icon at the top of Meadow Day", () => {
   it("puts a 🏠 button first in the grown-up bar at the top", async () => {

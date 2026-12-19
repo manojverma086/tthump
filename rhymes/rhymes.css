@@ -33,19 +33,9 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 
 /* ---------------- grown-up controls ---------------- */
 
-.top-bar {
-  position: fixed;
-  top: max(10px, env(safe-area-inset-top));
-  left: 10px;
-  right: 10px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
-}
-.top-bar > * { pointer-events: auto; }
+/* Where the bar sits and how its buttons look: ../meadow/top-bar.css,
+   the same on all four pages. */
+.top-bar { z-index: 10; }
 .gate-btn {
   position: relative;
   display: inline-flex;
@@ -103,7 +93,7 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   line-height: 1.1;
   text-shadow: 0 2px 0 rgba(255, 255, 255, 0.6);
 }
-.list-title-hi { display: block; font-size: 0.6em; font-weight: 700; opacity: 0.85; }
+.list-title-hi { display: block; font-size: 0.6em; font-weight: 800; }
 
 .cards {
   display: grid;
@@ -127,6 +117,11 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 .rhyme-card-art .prop { width: 100%; height: 100%; animation: prop-sway 3.6s ease-in-out infinite; }
 .rhyme-card:nth-child(2n) .prop { animation-delay: -1.4s; }
 .rhyme-card-name { font-size: clamp(16px, 4.4vw, 20px); font-weight: 800; line-height: 1.15; text-align: center; }
+/* Hindi titles read as clearly as English ones (Dec 19): full strength, and a
+   little larger, because Devanagari looks smaller than English at the same size.
+   The bold Devanagari font list (--tr-hindi-font) is in ../meadow/top-bar.css. */
+.rhyme-card[lang|="hi"] { font-family: var(--tr-hindi-font, inherit); }
+.rhyme-card[lang|="hi"] .rhyme-card-name { font-size: clamp(17px, 4.8vw, 22px); line-height: 1.3; }
 
 .loading { text-align: center; font-weight: 700; opacity: 0.7; }
 .grown-line {
@@ -156,6 +151,7 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
     linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 75%, #fff3d6 100%);
 }
 .play-title { margin: 0; font-size: clamp(20px, 5.5vw, 28px); font-weight: 800; text-align: center; }
+.play-title[lang|="hi"] { font-size: clamp(22px, 6vw, 30px); line-height: 1.3; }
 .play-stage {
   flex: 1;
   min-height: 0;
@@ -201,7 +197,7 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(61, 46, 92, 0.16); }
 .big-btn--again { background: var(--sun); box-shadow: 0 5px 0 var(--sun-edge); }
 .big-btn--next { background: #b8f0c6; }
-.big-btn span { font-size: 0.85em; opacity: 0.8; }
+.big-btn span { font-size: 0.9em; }
 
 /* Phone on its side. The list shows four cards to a row instead of two
    giant ones, and a rhyme puts the dancing friend on the left with the
@@ -212,6 +208,7 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .rhyme-card-art { width: clamp(64px, 22vh, 100px); height: clamp(64px, 22vh, 100px); }
   .rhyme-card-name { font-size: 16px; }
+  .rhyme-card[lang|="hi"] .rhyme-card-name { font-size: 17px; }
 
   .play {
     display: grid;
@@ -223,6 +220,7 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
     padding: calc(max(10px, env(safe-area-inset-top)) + 4px) max(64px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(64px, env(safe-area-inset-left));
   }
   .play-title { grid-area: title; font-size: 22px; }
+  .play-title[lang|="hi"] { font-size: 24px; }
   .play-stage { grid-area: stage; height: 100%; max-width: none; }
   .friend { width: min(58%, 58vh); }
   .prop-holder { width: min(38%, 36vh); margin-top: 8vh; }

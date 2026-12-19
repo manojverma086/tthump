@@ -57,7 +57,7 @@ describe("1. the grown-ups panel opens with the way home", () => {
 describe("2. a single tap on the settings button says to double tap", () => {
   it("shows a short hint, and never opens anything on a tap", async () => {
     const html = await read("meadow/index.html");
-    const bar = between(html, '<nav class="parent-bar" aria-label="Grown-up controls">', "</nav>");
+    const bar = between(html, '<nav class="parent-bar tr-bar" aria-label="Grown-up controls">', "</nav>");
     assert.match(bar, /<span id="gateHint" class="hold-hint" role="status" hidden>Grown-ups: double tap for settings &amp; home<\/span>/);
     assert.match(bar, /id="meadowGate"[^>]*aria-label="Grown-ups: double tap for settings and the home page"/);
     const app = await read("meadow/js/app.mjs");
