@@ -401,8 +401,8 @@ button { font-family: inherit; border: none; cursor: pointer; }
   .play-areas { --tile-art: clamp(48px, 15vh, 72px); grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(96vw, 860px); gap: 10px; }
   .play-tile { min-height: clamp(130px, 48vh, 210px); border-radius: 22px; }
   .play-tile-abc span { border-radius: 11px; }
-  .play-tile-name { font-size: clamp(14px, 4.4vh, 20px); }
-  .play-tile-line { font-size: 13px; }
+  .play-tile-name { font-size: clamp(14px, 4.2vh, 18px); }
+  .play-tile-line { font-size: clamp(11px, 3.4vh, 13px); }
   .splash-about { padding: 8px 18px; }
 }
 
@@ -958,14 +958,18 @@ a.parent-pill { text-decoration: none; color: inherit; }
   pointer-events: none;
 }
 
-.stage-is-live .parent-pill:not(#muteBtn) {
-  visibility: hidden;
-  pointer-events: none;
+/* While a rhyme plays full screen, only 🔊 stays, in the 🏠 spot, and
+   the rhyme's title and Stop button keep clear of it. */
+.stage-is-live .tr-bar > .parent-pill:not(#muteBtn) {
+  display: none;
 }
 
 .stage-is-live .parent-bar {
   z-index: 32;
-  pointer-events: auto;
+}
+
+@media (max-width: 760px) {
+  .stage-is-live .theater-header { padding-left: 52px; box-sizing: border-box; }
 }
 
 .stage-is-live .show .animal-card,

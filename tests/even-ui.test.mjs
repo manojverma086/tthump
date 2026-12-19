@@ -70,10 +70,15 @@ describe("1. one grown-up bar on every page", () => {
     });
 
     it(`${page.name}: its own stylesheet no longer places the bar somewhere else`, async () => {
-      const css = await read(page.css);
+      const css = (await read(page.css)).replace(/\/\*[\s\S]*?\*\//g, "");
       const sel = (await bar(page)).match(/<nav class="([^ "]+)/)[1];
-      const body = rule(css, `.${sel}`);
-      assert.doesNotMatch(body, /\b(position|top|left|right|justify-content|gap|display)\s*:/, body);
+      // Every rule, media queries included, whose selector ends on the bar itself.
+      const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, s]) => s.split(",").some((one) => new RegExp(`\\.(${sel}|tr-bar)\\s*$`).test(one.trim())));
+      assert.ok(rules.length >= 1, `${page.name} has a .${sel} rule`);
+      for (const [, s, body] of rules) {
+        assert.doesNotMatch(body, /\b(position|top|left|right|justify-content|gap|display)\s*:/, `${s.trim()} {${body}}`);
+      }
     });
 
     it(`${page.name}: hints sit under the bar and start hidden`, async () => {
@@ -109,6 +114,18 @@ describe("1. one grown-up bar on every page", () => {
   it("A to Z: the small 🎵 still hides on wide screens, where the big Rhymes bar shows", async () => {
     const css = await read("style.css");
     assert.match(css, /@media \(min-width: 721px\) \{[\s\S]*?\.tr-bar > \.parent-pill--rhymes \{\s*display: none;/);
+  });
+
+  it("A to Z: while a rhyme plays full screen, only 🔊 shows, in the 🏠 spot, clear of the title and Stop", async () => {
+    const css = await read("style.css");
+    assert.match(css, /\.stage-is-live \.tr-bar > \.parent-pill:not\(#muteBtn\) \{\s*display: none;/);
+    assert.doesNotMatch(rule(css, ".stage-is-live .parent-bar"), /pointer-events/);
+    assert.match(css, /@media \(max-width: 760px\) \{\s*\.stage-is-live \.theater-header \{ padding-left: 52px;/);
+  });
+
+  it("Dhol: the start card on a sideways phone leaves room for both buttons on the left", async () => {
+    const css = await read("dhol/dhol.css");
+    assert.match(css, /\.start \{ padding: 12px 64px 12px calc\(max\(10px, env\(safe-area-inset-left\)\) \+ 106px\); \}/);
   });
 
   it("A to Z: the little sun stays on the right, away from the bar", async () => {
@@ -194,9 +211,11 @@ describe("3. the home tiles match", () => {
 describe("4. Hindi titles as clear as English ones", () => {
   it("Hindi gets Devanagari fonts with a real bold, without outweighing a page's own fonts", async () => {
     const css = await read("meadow/top-bar.css");
-    const hi = rule(css, ':where([lang|="hi"])');
-    assert.match(hi, /"Noto Sans Devanagari"/);
-    assert.match(hi, /"Kohinoor Devanagari"/);
+    assert.match(css, /--tr-hindi-font: [^;]*"Kohinoor Devanagari", "Noto Sans Devanagari"/);
+    assert.match(rule(css, ':where([lang|="hi"])'), /font-family: var\(--tr-hindi-font\)/);
+    assert.match(rule(css, ':where(button)[lang|="hi"]'), /font-family: var\(--tr-hindi-font\)/);
+    const rhymes = await read("rhymes/rhymes.css");
+    assert.match(rhymes, /\.rhyme-card\[lang\|="hi"\] \{ font-family: var\(--tr-hindi-font, inherit\); \}/);
   });
 
   it("Rhymes: Hindi titles are full strength and a little larger", async () => {
@@ -249,14 +268,21 @@ describe("6. nothing new talks to the internet; phones get the new files", () =>
     for (const page of PAGES) {
       const html = await read(page.html);
       assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'self';/);
-      assert.match(html, new RegExp(`<link rel="stylesheet" href="${page.sheet.replace(/\./g, "\\.")}\\?v=1">`));
+      assert.match(html, new RegExp(`<link rel="stylesheet" href="${page.sheet.replace(/\./g, "\\.")}\\?v=\\d+">`));
     }
+  });
+
+  it("all four pages ask for the same version of the shared file", async () => {
+    const versions = new Set();
+    for (const page of PAGES) versions.add((await read(page.html)).match(/top-bar\.css\?v=(\d+)/)[1]);
+    assert.equal(versions.size, 1, [...versions].join(", "));
   });
 
   it("Meadow Day's offline copy has the shared file and the new versions", async () => {
     const [sw, meadow] = await Promise.all([read("meadow/sw.js"), read("meadow/index.html")]);
-    assert.ok(sw.includes('"./top-bar.css?v=1"'));
-    assert.ok(+sw.match(/meadow-day-v(\d+)/)[1] >= 27);
+    const bar = meadow.match(/href="top-bar\.css\?v=(\d+)"/)[1];
+    assert.ok(sw.includes(`"./top-bar.css?v=${bar}"`), "offline copy matches the page");
+    assert.ok(+sw.match(/meadow-day-v(\d+)/)[1] >= 28);
     const v = meadow.match(/meadow\.css\?v=(\d+)/)[1];
     assert.ok(+v >= 17);
     assert.ok(sw.includes(`"./meadow.css?v=${v}"`));
@@ -264,9 +290,9 @@ describe("6. nothing new talks to the internet; phones get the new files", () =>
 
   it("the other pages ask for their new stylesheets", async () => {
     const [home, rhymes, dhol] = await Promise.all([read("index.html"), read("rhymes/index.html"), read("dhol/index.html")]);
-    assert.ok(+home.match(/style\.css\?v=(\d+)/)[1] >= 18);
+    assert.ok(+home.match(/style\.css\?v=(\d+)/)[1] >= 19);
     assert.ok(+home.match(/script\.js\?v=(\d+)/)[1] >= 18);
     assert.ok(+rhymes.match(/rhymes\.css\?v=(\d+)/)[1] >= 5);
-    assert.ok(+dhol.match(/dhol\.css\?v=(\d+)/)[1] >= 4);
+    assert.ok(+dhol.match(/dhol\.css\?v=(\d+)/)[1] >= 5);
   });
 });

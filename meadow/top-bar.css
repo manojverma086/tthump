@@ -13,6 +13,11 @@
    older button styles without !important.
    ========================================================= */
 
+:root {
+  /* Rounded Latin first, then Devanagari fonts that have a real bold. */
+  --tr-hindi-font: ui-rounded, "SF Pro Rounded", "Nunito", "Kohinoor Devanagari", "Noto Sans Devanagari", "Mukta", "Hind", "Nirmala UI", "Mangal", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
 .tr-bar {
   --tr-size: 44px;
   --tr-gap: 8px;
@@ -97,7 +102,8 @@
   left: 0;
   right: auto;
   transform: none;
-  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * max(10px, env(safe-area-inset-left)));
   margin: 0;
   padding: 6px 12px;
   border-radius: 999px;
@@ -118,5 +124,10 @@
    as clearly as the English next to it. :where() keeps this at zero
    weight, so a page's own font choices (like emoji) still win. */
 :where([lang|="hi"]) {
-  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Kohinoor Devanagari", "Noto Sans Devanagari", "Mukta", "Hind", "Nirmala UI", "Mangal", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--tr-hindi-font);
+}
+/* Buttons set "font-family: inherit" on some pages, which outweighs the
+   rule above, so Hindi buttons get the fonts here too. */
+:where(button)[lang|="hi"] {
+  font-family: var(--tr-hindi-font);
 }

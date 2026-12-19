@@ -312,7 +312,8 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 /* Phone on its side: title on top, friends left, Play and the grown-up
    line right, so the whole card fits without cutting off Play. */
 @media (orientation: landscape) and (max-height: 560px) {
-  .start { padding: 12px 64px; }
+  /* Room on the left for the 🏠 and ⚙ grown-up buttons. */
+  .start { padding: 12px 64px 12px calc(max(10px, env(safe-area-inset-left)) + 106px); }
   .start-card {
     width: min(100%, 700px);
     display: grid;
