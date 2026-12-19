@@ -57,8 +57,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://formspree.io http://127.0.0.1:8787 http://127.0.0.1:8788; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io">
 <!-- Bump ASSET_VERSION after CSS/JS changes (Cloudflare caches static files). -->
 <link rel="stylesheet" href="meadow/characters.css?v=4">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 <link rel="stylesheet" href="family-voice.css?v=1">
+<link rel="stylesheet" href="meadow/top-bar.css?v=1">
 </head>
 <body>
 
@@ -79,8 +80,9 @@
       <a id="meadowDayLink" class="play-tile play-tile--meadow meadow-day-launch" href="meadow/">
         <span class="play-tile-art" data-friends="cow dog" aria-hidden="true"></span>
         <span class="play-tile-name">Meadow Day</span>
-        <span class="play-tile-line">A meadow your child plays with you, in Hindi and English, in your family's own voices.</span>
-        <span class="play-tile-line play-tile-line--hi" lang="hi">हिंदी और अंग्रेज़ी में, आपके परिवार की आवाज़ में।</span>
+        <span class="play-tile-line play-tile-line--hi" lang="hi">मैदान में एक दिन</span>
+        <!-- The longer line is for screen readers; on screen the tile matches the other three. -->
+        <span class="sr-only">A meadow your child plays with you, in Hindi and English, in your family's own voices.</span>
       </a>
       <a id="rhymesLink" class="play-tile play-tile--rhymes" href="rhymes/">
         <span class="play-tile-art" data-friends="elephant" data-props="moon" aria-hidden="true"></span>
@@ -108,7 +110,7 @@
     <h1 class="sr-only">Tap and Roar — an animal letter sound board for toddlers</h1>
 
     <!-- Parent controls — top edge, away from toddler tap zone -->
-    <nav class="parent-bar" aria-label="Parent controls">
+    <nav class="parent-bar tr-bar" aria-label="Parent controls">
       <!-- Home needs a grown-up's double tap, so a toddler's tap stays on the board. -->
       <a id="homeBtn" class="parent-pill tap-pill" href="./" aria-label="Home: grown-ups double tap">🏠</a>
       <span id="homeHint" class="pill-hint pill-hint--home" role="status" hidden>Double tap</span>
@@ -123,7 +125,9 @@
            child's tap can't turn the microphone on. -->
       <button id="voiceBtn" class="parent-pill tap-pill" type="button" aria-label="Grown-ups: double tap to record your voice" aria-haspopup="dialog" aria-controls="voiceModal">🎙</button>
       <span id="voiceHint" class="pill-hint" role="status" hidden>Grown-ups: double tap</span>
-      <button id="muteBtn" class="parent-pill" aria-label="Mute sounds" aria-pressed="false">🔊</button>
+      <!-- Mute needs a grown-up's double tap too, like in Meadow Day. -->
+      <button id="muteBtn" class="parent-pill tap-pill" type="button" aria-label="Grown-ups: double tap to mute" aria-pressed="false">🔊</button>
+      <span id="muteHint" class="pill-hint" role="status" hidden>Grown-ups: double tap</span>
     </nav>
 
     <!-- Sky layer: sun, drifting clouds, and a shooting-star letter -->
@@ -349,7 +353,7 @@
   <script src="js/story-audio.js?v=9"></script>
   <script src="js/sarvam-tts.js?v=9"></script>
   <script src="js/stories.js?v=9"></script>
-  <script src="script.js?v=17"></script>
+  <script src="script.js?v=18"></script>
   <script type="module" src="js/home-art.mjs?v=2"></script>
 </body>
 </html>

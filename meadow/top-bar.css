@@ -1,0 +1,122 @@
+/* =========================================================
+   The grown-up bar, the same on every page (Dec 19, 2026).
+   Meadow Day, Rhymes & songs, Dhol dance party and A to Z each load
+   this file after their own stylesheet, and their top <nav> carries
+   the class "tr-bar". So on all four pages:
+     - the bar sits in the top-left corner, at the same spot,
+     - 🏠 comes first, then that page's other grown-up buttons,
+     - every button is the same 44px round white button,
+     - a hint ("Grown-ups: double tap") shows just under the bar
+       and never pushes a button out of place.
+   How a button opens (a double tap) stays in each page's own code.
+   The selectors start with .tr-bar so they win over each page's
+   older button styles without !important.
+   ========================================================= */
+
+.tr-bar {
+  --tr-size: 44px;
+  --tr-gap: 8px;
+  --tr-ink: #3d2e5c;
+  --tr-glow: #ff5f8f;
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  right: auto;
+  bottom: auto;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--tr-gap);
+  width: auto;
+  margin: 0;
+  padding: 0;
+  transform: none;
+  pointer-events: none;
+}
+.tr-bar > * { pointer-events: auto; }
+/* A button or hint a page hides stays hidden. */
+.tr-bar > [hidden] { display: none !important; }
+
+/* Every top button: one size, one shape, one look. */
+.tr-bar > button,
+.tr-bar > a {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tr-size);
+  min-width: var(--tr-size);
+  height: var(--tr-size);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 2px 8px rgba(61, 46, 92, 0.14);
+  color: var(--tr-ink);
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 1;
+  text-decoration: none;
+  opacity: 1;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.tr-bar > button:active,
+.tr-bar > a:active { transform: scale(0.94); }
+
+/* First tap of a double tap: the button lights up (and its ring, if it has one, fills halfway). */
+.tr-bar > button.armed,
+.tr-bar > a.armed {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px var(--tr-glow), 0 0 14px var(--tr-glow);
+}
+.tr-bar > * > .gate-ring {
+  position: absolute;
+  inset: 4px;
+  width: auto;
+  height: auto;
+}
+.tr-bar > * > .gate-label {
+  position: relative;
+  z-index: 1;
+  font-family: inherit;
+}
+
+/* Hints: one place, one look, under the bar's left edge. */
+.tr-bar > [role="status"] {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: auto;
+  transform: none;
+  max-width: calc(100vw - 24px);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--tr-ink);
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.tr-bar > [role="status"][hidden] { display: none; }
+
+/* Hindi words: Devanagari fonts that have a real bold, so Hindi reads
+   as clearly as the English next to it. :where() keeps this at zero
+   weight, so a page's own font choices (like emoji) still win. */
+:where([lang|="hi"]) {
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", "Kohinoor Devanagari", "Noto Sans Devanagari", "Mukta", "Hind", "Nirmala UI", "Mangal", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}

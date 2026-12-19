@@ -250,14 +250,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .phase-evening .sun-disc { top: 46%; background: radial-gradient(circle, #ffd08a, #ff8c42); }
 .phase-evening .grass { filter: saturate(0.8) brightness(0.9); }
 
-.parent-bar {
-  position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  left: 10px;
-  display: flex;
-  gap: 8px;
-  z-index: 5;
-}
+/* Where the bar sits and how its buttons look: top-bar.css, the same on all four pages. */
+.parent-bar { z-index: 5; }
 .pill {
   min-width: 44px;
   height: 44px;
@@ -543,8 +537,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   pointer-events: none;
 }
 .hold-hint[hidden] { display: none; }
-.gate-btn--night { background: rgba(255, 255, 255, 0.15); color: var(--cream); }
+/* The two sunset buttons match: same width, height, look and pattern
+   (a picture, then the words), side by side or one above the other. */
 .night-gates { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
+.gate-btn--night {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: min(270px, 88vw);
+  height: 52px;
+  justify-content: center;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.15);
+  color: var(--cream);
+  font-size: 15px;
+  font-weight: 800;
+}
+.gate-btn--night .gate-ring { position: absolute; left: 11px; top: 11px; }
+.gate-btn--night .gate-label { position: relative; z-index: 1; padding-left: 28px; white-space: nowrap; }
 .gate-ring {
   --p: 0;
   width: 30px;

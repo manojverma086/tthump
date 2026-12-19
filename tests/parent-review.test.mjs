@@ -209,7 +209,7 @@ describe("3. A to Z and rhymes are safe for small fingers", () => {
 
   it("has a Home button on the A to Z page", async () => {
     const html = await read("index.html");
-    assert.match(between(html, '<nav class="parent-bar"', "</nav>"), /<a id="homeBtn" class="parent-pill[^"]*" href="\.\/" aria-label="Home[^"]*">/);
+    assert.match(between(html, '<nav class="parent-bar tr-bar"', "</nav>"), /<a id="homeBtn" class="parent-pill[^"]*" href="\.\/" aria-label="Home[^"]*">/);
   });
 
   it("tells a phone the truth about who reads the story", async () => {

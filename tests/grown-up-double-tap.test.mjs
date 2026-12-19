@@ -199,7 +199,8 @@ describe("4. every page uses it", () => {
     for (const css of ["meadow/meadow.css", "dhol/dhol.css", "rhymes/rhymes.css"]) {
       assert.match(await read(css), /\.gate-btn\.armed \{/, css);
     }
-    assert.match(await read("style.css"), /\.tap-pill\.armed \{/);
+    // A to Z's top buttons light up through the shared grown-up bar (Dec 19).
+    assert.match(await read("meadow/top-bar.css"), /\.tr-bar > button\.armed/);
     assert.doesNotMatch(await read("style.css"), /hold-pill|holdFill/);
     const about = await read("about/index.html");
     assert.doesNotMatch(about, /3 seconds/);

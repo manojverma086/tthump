@@ -239,8 +239,11 @@ button { font-family: inherit; border: none; cursor: pointer; }
   z-index: 1;
 }
 
-/* Play areas: a few big tiles, each its own page. The first one runs
-   the full width while there is an odd number of tiles. */
+/* Play areas: four tiles, each its own page, all built the same way
+   (Dec 19): every row is the same height, and inside every tile the
+   picture box, the name (room for two lines) and the Hindi name sit at
+   the same heights, so the four tiles match on a small phone, a tablet
+   and a phone on its side. */
 .home-ask {
   margin: 0;
   z-index: 1;
@@ -249,23 +252,30 @@ button { font-family: inherit; border: none; cursor: pointer; }
   color: var(--ink);
   text-align: center;
 }
-.home-ask span { font-weight: 700; opacity: 0.8; }
+.home-ask span { font-weight: 800; }
 
 .play-areas {
+  --tile-art: clamp(64px, 19vw, 96px);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 12px;
   width: min(94vw, 460px);
   z-index: 1;
 }
 
 .play-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  justify-items: center;
+  align-items: end;
+  row-gap: 4px;
+  width: 100%;
+  height: 100%;
   min-height: clamp(150px, 24vh, 200px);
+  margin: 0;
   padding: 10px 10px 14px;
   border-radius: 26px;
   border: 3px solid rgba(255, 255, 255, 0.85);
@@ -280,41 +290,43 @@ button { font-family: inherit; border: none; cursor: pointer; }
   transform: translateY(4px);
   box-shadow: 0 4px 0 rgba(61, 46, 92, 0.16), 0 8px 16px rgba(61, 46, 92, 0.12);
 }
-.play-tile--wide { grid-column: 1 / -1; }
 .play-tile--meadow { color: var(--cream); }
 .play-tile--rhymes { background: linear-gradient(180deg, #c9a6f7 0%, #ffd9ec 100%); }
 .play-tile--abc { background: linear-gradient(180deg, #fff3c4 0%, #ffd9a8 100%); }
 .play-tile--dhol { background: linear-gradient(180deg, #8a4fb8 0%, #ff9fb3 100%); color: var(--cream); }
+/* Light words on the two darker tiles get the same soft shadow. */
+.play-tile--meadow .play-tile-name,
+.play-tile--dhol .play-tile-name { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15); }
 
+/* The picture box: the same height in every tile, pictures resting on its floor. */
 .play-tile-art {
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 4px;
-  flex: 1;
   width: 100%;
+  height: var(--tile-art);
   min-height: 0;
 }
 .tile-friend, .tile-prop {
   display: block;
-  width: clamp(64px, 19vw, 96px);
-  height: clamp(64px, 19vw, 96px);
+  width: var(--tile-art);
+  height: var(--tile-art);
 }
-.play-tile--wide .tile-friend { width: clamp(70px, 21vw, 104px); height: clamp(70px, 21vw, 104px); }
-.tile-prop { width: clamp(48px, 14vw, 70px); height: clamp(48px, 14vw, 70px); align-self: flex-start; }
+.tile-prop { width: calc(var(--tile-art) * 0.72); height: calc(var(--tile-art) * 0.72); align-self: flex-start; }
 .tile-prop .prop { width: 100%; height: 100%; animation: tile-sway 3.4s ease-in-out infinite; }
-.tile-dhol { display: block; width: clamp(70px, 21vw, 104px); align-self: flex-end; }
+.tile-dhol { display: block; width: calc(var(--tile-art) * 1.08); align-self: flex-end; }
 .tile-dhol .dhol-art { display: block; width: 100%; height: auto; animation: tile-drum 0.9s ease-in-out infinite; transform-origin: 50% 100%; }
 .tile-friend:nth-child(2) .ch { animation-delay: -1s; }
 
-.play-tile-abc { align-items: center; gap: 6px; }
+.play-tile-abc { align-items: flex-end; gap: 6px; padding-bottom: 4px; box-sizing: border-box; }
 .play-tile-abc span {
   display: grid;
   place-items: center;
-  width: clamp(36px, 11vw, 50px);
-  height: clamp(36px, 11vw, 50px);
+  width: calc(var(--tile-art) * 0.52);
+  height: calc(var(--tile-art) * 0.52);
   border-radius: 14px;
-  font-size: clamp(22px, 7vw, 30px);
+  font-size: calc(var(--tile-art) * 0.31);
   font-weight: 800;
   color: #fff;
   box-shadow: 0 4px 0 rgba(61, 46, 92, 0.18);
@@ -324,23 +336,31 @@ button { font-family: inherit; border: none; cursor: pointer; }
 .play-tile-abc span:nth-child(2) { background: var(--key-3); animation-delay: -0.8s; }
 .play-tile-abc span:nth-child(3) { background: var(--key-2); animation-delay: -1.6s; }
 
+/* The name: one size on every tile, with room for two lines, so a
+   one-line name and a two-line name end at the same height. */
 .play-tile-name {
-  font-size: clamp(17px, 4.6vw, 22px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 2.2em;
+  font-size: clamp(15px, 4.4vw, 22px);
   font-weight: 800;
   line-height: 1.1;
+  text-wrap: balance;
 }
-.play-tile--meadow .play-tile-line { font-size: clamp(12px, 3.1vw, 14px); }
-.play-tile--meadow .play-tile-name {
-  font-size: clamp(24px, 6.6vw, 32px);
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
-}
+/* The Hindi name: one line, at full strength, the same on every tile. */
 .play-tile-line {
-  font-size: clamp(13px, 3.4vw, 15px);
-  font-weight: 700;
-  line-height: 1.25;
-  max-width: 36ch;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 1.3em;
+  font-size: clamp(12px, 3.6vw, 15px);
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.play-tile-line--hi { opacity: 0.85; }
 
 @keyframes tile-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) translateY(-3px); } }
 @keyframes tile-drum { 0%, 60%, 100% { transform: scale(1, 1); } 70% { transform: scale(1.07, 0.92); } 85% { transform: scale(0.98, 1.03); } }
@@ -360,7 +380,6 @@ button { font-family: inherit; border: none; cursor: pointer; }
 /* Short phones: drop the extras so everything fits without scrolling. */
 @media (max-height: 700px) {
   .splash--home .splash-title { display: none; }
-  .play-tile--meadow .play-tile-line { display: none; }
   .play-tile { min-height: 128px; }
 }
 
@@ -379,13 +398,10 @@ button { font-family: inherit; border: none; cursor: pointer; }
 @media (orientation: landscape) and (max-height: 560px) {
   .splash--home { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
   .home-ask { display: block; font-size: 18px; }
-  .play-areas { grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(96vw, 860px); gap: 10px; }
+  .play-areas { --tile-art: clamp(48px, 15vh, 72px); grid-template-columns: repeat(4, minmax(0, 1fr)); width: min(96vw, 860px); gap: 10px; }
   .play-tile { min-height: clamp(130px, 48vh, 210px); border-radius: 22px; }
-  .tile-friend { width: clamp(48px, 15vh, 72px); height: clamp(48px, 15vh, 72px); }
-  .tile-prop { width: clamp(36px, 11vh, 54px); height: clamp(36px, 11vh, 54px); }
-  .tile-dhol { width: clamp(54px, 16vh, 80px); }
-  .play-tile-abc span { width: clamp(30px, 9vh, 42px); height: clamp(30px, 9vh, 42px); font-size: clamp(18px, 5.5vh, 26px); border-radius: 11px; }
-  .play-tile-name, .play-tile--meadow .play-tile-name { font-size: clamp(16px, 5vh, 22px); }
+  .play-tile-abc span { border-radius: 11px; }
+  .play-tile-name { font-size: clamp(14px, 4.4vh, 20px); }
   .play-tile-line { font-size: 13px; }
   .splash-about { padding: 8px 18px; }
 }
@@ -418,43 +434,11 @@ button { font-family: inherit; border: none; cursor: pointer; }
   min-height: 0;
 }
 
-.parent-bar {
-  position: fixed;
-  top: max(8px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
-  z-index: 10;
-  display: flex;
-  gap: 6px;
-}
-
-.parent-pill {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.82);
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 8px rgba(61, 46, 92, 0.12);
-  backdrop-filter: blur(4px);
-  opacity: 0.7;
-  transition: opacity 0.2s ease, transform 0.1s ease;
-}
-
-.parent-pill:hover,
-.parent-pill:focus-visible { opacity: 1; }
-
-.parent-pill:active { transform: scale(0.92); }
+/* The grown-up bar's place, size and look come from meadow/top-bar.css,
+   the same on all four pages. Only what is A to Z's own stays here. */
+.parent-bar { z-index: 10; }
 a.parent-pill { text-decoration: none; color: inherit; }
 
-/* Grown-up buttons open on a double tap; the first tap lights them up. */
-.tap-pill { position: relative; touch-action: none; }
-.tap-pill.armed {
-  opacity: 1;
-  transform: scale(1.1);
-  box-shadow: 0 0 0 3px var(--berry, #ff5f8f), 0 0 14px var(--berry, #ff5f8f);
-}
 /* Hints sit just under the bar, so showing one never shifts the buttons. */
 .pill-hint {
   position: absolute;
@@ -470,18 +454,7 @@ a.parent-pill { text-decoration: none; color: inherit; }
 }
 .feedback-note { margin: 8px 0 0; font-size: 12px; line-height: 1.35; opacity: 0.75; }
 
-.parent-pill--rhymes {
-  font-size: 16px;
-  opacity: 0.92;
-}
-
 @media (max-width: 720px) {
-  .parent-bar {
-    left: max(10px, env(safe-area-inset-left));
-    right: auto;
-  }
-  .pill-hint { left: 0; right: auto; }
-
   /* Meadow button overlaps the letter grid on short phones — use top bar 🎵 instead.
      (Two classes, so the later .stories-launch rule can't switch it back on.) */
   .stories-launch.stories-launch--meadow {
@@ -502,7 +475,9 @@ a.parent-pill { text-decoration: none; color: inherit; }
 }
 
 @media (min-width: 721px) {
-  .parent-pill--rhymes {
+  /* Wide screens have the big Rhymes bar instead. (.tr-bar > … so the
+     shared top-bar.css can't switch it back on.) */
+  .tr-bar > .parent-pill--rhymes {
     display: none;
   }
 }
@@ -1190,12 +1165,11 @@ a.parent-pill { text-decoration: none; color: inherit; }
 @media (orientation: landscape) and (max-height: 560px) {
   .stage.is-active { grid-template-rows: minmax(0, 0.5fr) minmax(0, 1fr) auto; }
   .stories-launch.stories-launch--meadow { display: none; }
-  .parent-pill--rhymes { display: flex; }
+  .tr-bar > .parent-pill--rhymes { display: inline-flex; }
   .grass { padding-top: 10px; }
   .keyboard { max-width: calc(13 * 44px + 12 * 8px); gap: 8px; }
   .key { width: 44px; height: 44px; font-size: 22px; border-radius: 13px; }
   .animal-art { width: clamp(70px, 24vh, 110px); }
-  .little-sun { right: auto; left: 24px; }
 }
 
 /* The big Rhymes bar (tablets and computers) needs a grown-up's double tap too. */

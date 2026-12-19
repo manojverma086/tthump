@@ -125,13 +125,16 @@
   startBtn.addEventListener("pointerdown", startExperience);
   startBtn.addEventListener("click", startExperience);
 
-  muteBtn.addEventListener("click", () => {
+  // Mute is a grown-up button, as in Meadow Day: it changes on a double
+  // tap (set up below with the other grown-up buttons), so a toddler's
+  // poke can't silence the board.
+  function toggleMute() {
     muted = !muted;
     muteBtn.textContent = muted ? "🔇" : "🔊";
     muteBtn.setAttribute("aria-pressed", String(muted));
     if (masterGain) masterGain.gain.value = muted ? 0 : MASTER_LEVEL;
     if (muted && board) board.stop(); // the phone voice too
-  });
+  }
 
   // ---- Physical keyboard support. Ignore keys while typing in forms/modals. ----
   function shouldIgnoreKeyboardPlay(e) {
@@ -305,6 +308,9 @@
     if (board) board.stop();
     window.location.href = homeBtn.getAttribute("href") || "./";
   }, document.getElementById("homeHint"));
+
+  // ---- Mute: grown-ups only, on a double tap, like Meadow Day. ----
+  doubleTapButton(muteBtn, toggleMute, document.getElementById("muteHint"));
 
   // ---- Feedback modal ----
   const feedbackBtn = document.getElementById("feedbackBtn");
