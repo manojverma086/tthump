@@ -1979,6 +1979,7 @@ function placeVisitor() {
     width: plan.size + "px",
     height: plan.size + "px"
   });
+  happeningInTheWay(); // a happening resting where the visitor now stands fades away
 }
 window.addEventListener("resize", placeVisitor);
 
@@ -2141,7 +2142,10 @@ function happeningLayout() {
   // The grown-up's line: its words change with each moment and can run to
   // several lines, so keep its whole width and a few lines' height clear.
   const tip = $("coplay");
-  if (!tip.hidden) add(centredStrip(tip.getBoundingClientRect().top, 110, 460));
+  if (!tip.hidden) {
+    add(centredStrip(tip.getBoundingClientRect().top, 110, 460));
+    add(screenBox(tip)); // and the line itself, should it ever run longer
+  }
   // Today's visitor, with room for its leaps and hops.
   add(grow(layoutBox(visitorEl), 0.5, 0.15, 0.05, 0.45));
   if (activeScene === "peek") {
@@ -2166,7 +2170,7 @@ function happeningLayout() {
     add(screenBox(trayEl));
     add(centredStrip(feedCaption.getBoundingClientRect().top, 40, 360));
   }
-  add(screenBox(wandEl));
+  add(layoutBox(wandEl)); // from the layout: its blowing wiggle mustn't count
   add(screenBox(meadowEl.querySelector(".scene-switch")));
   // Best kept clear too, so their own taps still work: the sun, the kite and the clouds.
   const prefer = [screenBox(sunEl), screenBox(kiteEl.querySelector(".kite-body")), ...skyClouds.map(screenBox)].filter(Boolean);
@@ -2279,13 +2283,18 @@ function tapHappening(el) {
   if (el !== happening.el || happening.fading) return;
   happening.taps++;
   happening.lastTapAt = playedMs;
-  // Drifting away? It comes back to play (not when it is fading because something now stands there).
-  if (happening.leaving && !happening.fading && happening.move) {
+  // Drifting away? It comes back to play (not when it is fading because
+  // something now stands there, and not in the evening, when it heads home).
+  const evening = !session || sessionPhase(session, Date.now()) !== "day";
+  if (happening.leaving && !happening.fading && !evening && happening.move) {
     happening.leaving = false;
     happening.move.reverse();
   }
   // Every tap answers at once: its happy move and a sparkle...
-  if (typeof happening.art.animate === "function") happening.art.animate(tapFrames(happening.id), { duration: 700, easing: "ease-out", composite: "add" });
+  if (typeof happening.art.animate === "function") {
+    const frames = calmMotion() ? [{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }] : tapFrames(happening.id);
+    happening.art.animate(frames, { duration: 700, easing: "ease-out", composite: "add" });
+  }
   const r = el.getBoundingClientRect();
   sparkle(r.left + r.width / 2, r.top + r.height * 0.2);
   // ...and its own sound, unless the last one was a moment ago (fast taps never pile up).

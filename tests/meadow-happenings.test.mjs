@@ -461,7 +461,7 @@ describe("in the page", () => {
     const app = await read("meadow/js/app.mjs");
     const section = sectionOf(app);
     const layout = section.slice(section.indexOf("function happeningLayout("), section.indexOf("function maybeHappening("));
-    for (const re of [/\.parent-bar/, /layoutBox\(visitorEl\)/, /dinerEl\.parentElement/, /layoutBox\(dinerEl\)/, /layoutBox\(wishEl\)/, /spotEls\(\)/, /liftPlanFor\(el, peeker\)\.box/, /peekCaption/, /feedCaption/, /screenBox\(trayEl\)/, /\.scene-switch/, /screenBox\(wandEl\)/]) assert.match(layout, re);
+    for (const re of [/\.parent-bar/, /layoutBox\(visitorEl\)/, /dinerEl\.parentElement/, /layoutBox\(dinerEl\)/, /layoutBox\(wishEl\)/, /spotEls\(\)/, /liftPlanFor\(el, peeker\)\.box/, /peekCaption/, /feedCaption/, /screenBox\(trayEl\)/, /\.scene-switch/, /layoutBox\(wandEl\)/]) assert.match(layout, re);
     // The found friend's lift uses the same plan as the page uses to lift it.
     assert.match(app, /function liftFriend\(spotEl\) \{[\s\S]*?liftPlanFor\(spotEl, peeker\)/);
     // A fading one stops where it is, can't be tapped, and isn't faded twice.
