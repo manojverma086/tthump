@@ -1897,7 +1897,7 @@ const VISITOR_MOVE_MS = 1100;
 // How long the arrival waits for a line that is still being said (then it comes anyway).
 const VISITOR_WAIT_TRIES = 15;
 const VISITOR_WAIT_MS = 400;
-const visitor = { id: null, taps: 0, arriveTimer: 0, tipTimer: 0, moveTimer: 0, lastSoundAt: 0, groundTop: NaN };
+const visitor = { id: null, taps: 0, arriveTimer: 0, tipTimer: 0, moveTimer: 0, lastSoundAt: 0 };
 let visitorMemory = null; // the same bag, kept here too when the browser won't store it
 
 function pickVisitor() {
@@ -1909,20 +1909,26 @@ function pickVisitor() {
   return id;
 }
 
-/** Stand on top of the hiding places (visitorPlace), clear of every spot. */
+/**
+ * Stand on the hill (visitorPlace): in Peekaboo on top of the hiding places,
+ * in Feed on the grass, clear of the hungry friend and its wish bubble.
+ */
 function placeVisitor() {
   if (visitorEl.hidden) return;
+  const box = (el) => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  };
   const spots = spotsEl.getBoundingClientRect();
-  // The hiding places have no box while Feed is showing: keep where they were.
-  if (spots.height > 0) visitor.groundTop = spots.top;
-  const ground = Number.isFinite(visitor.groundTop) ? visitor.groundTop : grassEl.getBoundingClientRect().top;
+  const feeding = activeScene === "feed" || !(spots.height > 0);
   const plan = visitorPlace({
-    groundTop: ground,
+    groundTop: feeding ? grassEl.getBoundingClientRect().top : spots.top,
     rightCeiling: sunEl.getBoundingClientRect().bottom + 4,
     leftCeiling: meadowEl.querySelector(".parent-bar").getBoundingClientRect().bottom + 4,
     viewWidth: window.innerWidth,
     viewHeight: window.innerHeight,
-    landscape: window.innerWidth > window.innerHeight
+    landscape: window.innerWidth > window.innerHeight,
+    avoid: feeding ? [box(dinerEl), box(wishEl)] : []
   });
   if (!plan) return;
   Object.assign(visitorEl.style, {

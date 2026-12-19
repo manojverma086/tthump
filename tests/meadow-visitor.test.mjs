@@ -209,6 +209,27 @@ describe("where the visitor stands", () => {
     assert.equal(visitorPlace(phones[0]).side, "left");
   });
 
+  it("in Feed, never covers the hungry friend or its wish bubble", () => {
+    // Rough boxes from meadow.css on real phones, with the grass top as the ground.
+    const feeds = [
+      { name: "360x640", viewWidth: 360, viewHeight: 640, groundTop: 352, rightCeiling: 125, leftCeiling: 58,
+        diner: { left: 100, top: 208, right: 260, bottom: 368 }, wish: { left: 264, top: 178, right: 334, bottom: 254 } },
+      { name: "412x915", viewWidth: 412, viewHeight: 915, groundTop: 503, rightCeiling: 147, leftCeiling: 58,
+        diner: { left: 123, top: 485, right: 288, bottom: 650 }, wish: { left: 290, top: 455, right: 364, bottom: 535 } },
+      { name: "640x360 sideways", viewWidth: 640, viewHeight: 360, groundTop: 180, rightCeiling: 103, leftCeiling: 58, landscape: true,
+        diner: { left: 259, top: 60, right: 381, bottom: 182 }, wish: { left: 360, top: 14, right: 430, bottom: 90 } }
+    ];
+    for (const f of feeds) {
+      const at = visitorPlace({ ...f, avoid: [f.diner, f.wish] });
+      const me = { left: at.left, top: at.top, right: at.left + at.size, bottom: at.top + at.size };
+      for (const r of [f.diner, f.wish]) {
+        const hit = me.left < r.right && r.left < me.right && me.top < r.bottom && r.top < me.bottom;
+        assert.ok(!hit, `${f.name}: visitor ${JSON.stringify(me)} covers ${JSON.stringify(r)}`);
+      }
+      assert.ok(at.size >= VISITOR_MIN_PX && at.top >= 0 && me.right <= f.viewWidth, f.name);
+    }
+  });
+
   it("gives up cleanly with missing numbers", () => {
     assert.equal(visitorPlace({ groundTop: NaN, viewWidth: 360, viewHeight: 640 }), null);
     assert.equal(visitorPlace({ groundTop: 300, viewWidth: 0, viewHeight: 640 }), null);
@@ -304,6 +325,8 @@ describe("the visitor in the page", () => {
     assert.match(section, /window\.addEventListener\("resize", placeVisitor\)/);
     const scene = app.slice(app.indexOf("function setScene("), app.indexOf("/* ---------------- session + sunset"));
     assert.match(scene, /placeVisitor\(\)/);
+    const place = section.slice(section.indexOf("function placeVisitor("), section.indexOf('window.addEventListener("resize", placeVisitor)'));
+    assert.match(place, /avoid: feeding \? \[box\(dinerEl\), box\(wishEl\)\]/);
   });
 
   it("sends nothing off the phone and plays no files", async () => {
