@@ -15,6 +15,30 @@ import { doubleTapStep, DOUBLE_TAP_MS } from "./logic.mjs?v=14";
 const gates = new Set();
 let watching = false;
 
+/*
+ * The second tap opens a panel on pointerdown, and the same finger sends a
+ * click when it lifts. That click lands on the panel that just opened: in
+ * Meadow Day the "Home page" button sits right under ⚙, so a grown-up's
+ * double tap for settings went to the home page instead. The one click that
+ * follows the opening tap is dropped.
+ */
+export const CLICK_AFTER_OPEN_MS = 700;
+export function dropFollowingClick(doc, ms = CLICK_AFTER_OPEN_MS) {
+  if (!doc || !doc.addEventListener || !doc.removeEventListener) return;
+  let timer = 0;
+  const off = () => {
+    clearTimeout(timer);
+    doc.removeEventListener("click", drop, true);
+  };
+  const drop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    off();
+  };
+  doc.addEventListener("click", drop, true);
+  timer = setTimeout(off, ms);
+}
+
 /** Any touch that isn't on a lit button turns every lit button off. */
 function watchOtherTaps(doc) {
   if (watching || !doc || !doc.addEventListener) return;
@@ -59,6 +83,7 @@ export function doubleTapGate(btn, onOpen, onSingleTap = null, opts = {}) {
     if (step === "wait") return;
     if (step === "open") {
       disarm();
+      if (e && e.type === "pointerdown") dropFollowingClick(doc);
       onOpen();
       return;
     }

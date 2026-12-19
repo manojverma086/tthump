@@ -10,7 +10,7 @@
    ========================================================= */
 
 import { normalizeSettings, chooseVoice } from "../../meadow/js/logic.mjs?v=14";
-import { doubleTapGate } from "../../meadow/js/gate.mjs?v=1";
+import { doubleTapGate } from "../../meadow/js/gate.mjs?v=2";
 import { characterSVG, setState, tapMove } from "../../meadow/js/characters.mjs?v=2";
 import { propSVG } from "./props.mjs?v=1";
 import { buildPlaylist, lyricLines, lineStarts, lineAt, nextRhyme, rhymeClipKey, rhymeSource, SPEECH_LANG, rhymeLineKey, rhymeClipUrl } from "./logic.mjs?v=3";

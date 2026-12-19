@@ -95,6 +95,22 @@ function tapTimer() {
     },
     { capture: true, passive: true }
   );
+  // For a tap that changes the whole screen: when the new screen is drawn.
+  addEventListener(
+    "pointerdown",
+    (e) => {
+      const ready = window.__screenReady;
+      if (!ready) return;
+      window.__screenReady = null;
+      const t0 = e.timeStamp;
+      const loop = () => {
+        if (ready()) setTimeout(() => window.__reportScreen && window.__reportScreen(performance.now() - t0), 0);
+        else if (performance.now() - t0 < 5000) requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    },
+    { capture: true, passive: true }
+  );
   try {
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) {
@@ -125,6 +141,13 @@ async function tapEl(page, handle) {
 }
 
 const LOG = [];
+
+/* The next tap changes the screen: time until `readyExpr` is true and drawn. */
+async function expectScreen(page, readyExpr) {
+  await page.evaluate((src) => {
+    window.__screenReady = new Function("return " + src);
+  }, readyExpr);
+}
 const TRACES = [];
 
 /* A grown-up's double tap: two taps 150 ms apart. */
@@ -194,6 +217,7 @@ const PAGES = [
     name: "A to Z",
     url: "/",
     async play(page) {
+      await expectScreen(page, "!document.getElementById('splash')");
       await tracedTap(page, "#startBtn", "A to Z start tap");
       await tracedTap(page, "#keyboard .key", "A to Z first letter");
       await tapAll(page, "#keyboard .key", 10, 800);
@@ -208,6 +232,7 @@ const PAGES = [
     name: "Meadow Day",
     url: "/meadow/",
     async play(page) {
+      await expectScreen(page, "!document.getElementById('meadow').hidden && document.querySelectorAll('#spots .spot').length > 0");
       await tracedTap(page, "#playGo", "Meadow play tap", 2500);
       for (let round = 0; round < 3; round++) {
         await tapAll(page, "#spots .spot", 4, 900);
@@ -225,6 +250,7 @@ const PAGES = [
     url: "/rhymes/",
     async play(page) {
       await page.waitForSelector(".rhyme-card", { timeout: 5000 }).catch(() => {});
+      await expectScreen(page, "!document.getElementById('play').hidden");
       await tracedTap(page, ".rhyme-card", "Rhymes first card", 2000);
       await tapAll(page, "#friend", 2, 800);
       await tapAll(page, "#prop", 2, 800);
@@ -291,6 +317,8 @@ async function checkPage(browser, origin, spec) {
   });
   const tapList = [];
   const events = [];
+  const screens = [];
+  await context.exposeBinding("__reportScreen", (_src, ms) => screens.push(Math.round(ms)));
   await context.exposeBinding("__reportTap", (_src, what, ms) => tapList.push({ what, ms }));
   await context.exposeBinding("__reportEvent", (_src, name, duration) => events.push({ name, duration }));
   await page.addInitScript(tapTimer);
@@ -313,6 +341,7 @@ async function checkPage(browser, origin, spec) {
     outside: [...new Set(outside)],
     taps: stats(taps),
     eventTiming: stats(events.map((e) => e.duration)),
+    screens,
     slowTaps: tapList.filter((t) => t.ms >= TAP_LIMIT_MS).map((t) => `${t.what} ${Math.round(t.ms)}`),
     every: tapList.map((t) => `${t.what} ${Math.round(t.ms)}`)
   };
@@ -329,6 +358,11 @@ function markdown(results) {
     lines.push(
       `| ${r.name} | ${r.taps.count} | ${r.taps.median} ms | ${r.taps.max} ms | ${r.eventTiming.count ? r.eventTiming.max + " ms" : "under 16 ms"} | ${r.problems.length} | ${r.outside.length} |`
     );
+  }
+  const drawn = results.filter((r) => r.screens.length);
+  if (drawn.length) {
+    lines.push("", "New screen drawn after a tap that changes the whole screen (the tap itself reacts first, as above):");
+    for (const r of drawn) lines.push(`- ${r.name}: ${r.screens.join(", ")} ms`);
   }
   for (const r of results) {
     if (!r.problems.length && !r.outside.length && !r.slowTaps.length) continue;

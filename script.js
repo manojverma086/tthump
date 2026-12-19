@@ -282,6 +282,24 @@
   //      off again. If no second tap comes, a small hint says to double tap,
   //      so a toddler's single tap stays on the board. ----
   const DOUBLE_TAP_MS = 600;
+  // The opening tap's own click (sent when the finger lifts) would land on
+  // the panel that just opened, on whatever sits under the finger, such as
+  // the panel's dark edge that closes it. That one click is dropped, as in
+  // meadow/js/gate.mjs.
+  function dropFollowingClick() {
+    let timer = 0;
+    const off = () => {
+      clearTimeout(timer);
+      document.removeEventListener("click", drop, true);
+    };
+    const drop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      off();
+    };
+    document.addEventListener("click", drop, true);
+    timer = setTimeout(off, 700);
+  }
   const DOUBLE_TAP_MIN_MS = 50; // closer than this is one bouncy touch
   const tapGates = [];
   function doubleTapButton(btn, onOpen, hint) {
@@ -302,6 +320,7 @@
       if (armedAt && gap >= 0 && gap <= DOUBLE_TAP_MS) {
         disarm();
         if (hint) hint.hidden = true;
+        if (e.type === "pointerdown") dropFollowingClick();
         onOpen();
         return;
       }

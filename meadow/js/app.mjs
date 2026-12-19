@@ -72,7 +72,7 @@ import {
   cloudHintPrompt,
   CLOUD_HINT_MS
 } from "./logic.mjs?v=14";
-import { doubleTapGate } from "./gate.mjs?v=1";
+import { doubleTapGate } from "./gate.mjs?v=2";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import { sceneryArt, skyArt } from "./scenery.mjs?v=1";
 import {
@@ -2387,7 +2387,19 @@ function onPlay(e) {
   e.preventDefault();
   if (starting) return;
   starting = true;
-  startPlay();
+  // Sound unlocks only inside the tap itself. Drawing the meadow is the
+  // biggest piece of work on the page, so the Play button shows its press
+  // first and the meadow comes on the next frame: the tap reacts at once
+  // even on a slow phone.
+  ensureAudio();
+  const go = $("playGo");
+  go.classList.add("is-pressed");
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      go.classList.remove("is-pressed");
+      startPlay();
+    }, 0)
+  );
   setTimeout(() => (starting = false), 500);
 }
 playBtn.addEventListener("pointerdown", onPlay);
