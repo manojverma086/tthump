@@ -284,21 +284,30 @@
   const DOUBLE_TAP_MS = 600;
   // The opening tap's own click (sent when the finger lifts) would land on
   // the panel that just opened, on whatever sits under the finger, such as
-  // the panel's dark edge that closes it. That one click is dropped, as in
-  // meadow/js/gate.mjs.
+  // the panel's dark edge that closes it. That one click is dropped: the
+  // wait runs from when the finger lifts, and ends if the touch is
+  // cancelled. Kept in step with meadow/js/gate.mjs dropFollowingClick.
   function dropFollowingClick() {
     let timer = 0;
     const off = () => {
       clearTimeout(timer);
       document.removeEventListener("click", drop, true);
+      document.removeEventListener("pointerup", lifted, true);
+      document.removeEventListener("pointercancel", off, true);
     };
     const drop = (e) => {
       e.preventDefault();
       e.stopPropagation();
       off();
     };
+    const lifted = () => {
+      clearTimeout(timer);
+      timer = setTimeout(off, 400);
+    };
     document.addEventListener("click", drop, true);
-    timer = setTimeout(off, 700);
+    document.addEventListener("pointerup", lifted, true);
+    document.addEventListener("pointercancel", off, true);
+    timer = setTimeout(off, 3000);
   }
   const DOUBLE_TAP_MIN_MS = 50; // closer than this is one bouncy touch
   const tapGates = [];

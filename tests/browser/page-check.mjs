@@ -23,7 +23,7 @@
 
 import http from "node:http";
 import { readFile, stat, writeFile, appendFile } from "node:fs/promises";
-import { extname, join, normalize, dirname } from "node:path";
+import { extname, join, normalize, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = normalize(join(dirname(fileURLToPath(import.meta.url)), "..", ".."));
@@ -53,7 +53,7 @@ export function startServer(root = ROOT) {
     try {
       let path = decodeURIComponent(new URL(req.url, "http://x").pathname);
       let file = normalize(join(root, path));
-      if (!file.startsWith(root)) throw new Error("outside");
+      if (file !== root && !file.startsWith(root + sep)) throw new Error("outside");
       let info = await stat(file).catch(() => null);
       if (info && info.isDirectory()) {
         if (!path.endsWith("/")) {

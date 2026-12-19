@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { doubleTapGate, dropFollowingClick, CLICK_AFTER_OPEN_MS } from "../meadow/js/gate.mjs";
+import { doubleTapGate, dropFollowingClick, CLICK_AFTER_OPEN_MS, LONGEST_HOLD_MS } from "../meadow/js/gate.mjs";
 import { startServer } from "./browser/page-check.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -130,14 +130,16 @@ describe("Meadow Day Play: reacts first, then draws the meadow", () => {
 
 /* A page stand-in that keeps real listeners, for the click after a double tap. */
 function fakePage() {
-  const listeners = new Set();
+  const listeners = new Map();
   return {
-    get count() { return listeners.size; },
-    addEventListener(t, fn) { if (t === "click") listeners.add(fn); },
-    removeEventListener(t, fn) { if (t === "click") listeners.delete(fn); },
-    dispatchEvent(e) { for (const fn of [...listeners]) fn(e); return !e.defaultPrevented; }
+    get count() { return [...listeners.values()].reduce((n, set) => n + set.size, 0); },
+    addEventListener(t, fn) { (listeners.get(t) || listeners.set(t, new Set()).get(t)).add(fn); },
+    removeEventListener(t, fn) { listeners.get(t)?.delete(fn); },
+    dispatchEvent(e) { for (const fn of [...(listeners.get(e.type) || [])]) fn(e); return !e.defaultPrevented; }
   };
 }
+const lift = (page) => page.dispatchEvent(new Event("pointerup"));
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 const click = (target) => {
   const e = new Event("click", { cancelable: true });
   target.dispatchEvent(e);
@@ -160,15 +162,17 @@ describe("a grown-up's double tap doesn't press the panel it opens", () => {
     let opened = 0;
     const btn = new Button();
     doubleTapGate(btn, () => opened++, null, { doc: page, now: () => clock });
+    const before = page.count; // the gate's own watch for taps elsewhere
     btn.dispatchEvent(new Event("pointerdown", { cancelable: true }));
     clock += 250;
     btn.dispatchEvent(new Event("pointerdown", { cancelable: true }));
     assert.equal(opened, 1);
+    lift(page);
     const first = click(page);
     assert.equal(first.defaultPrevented, true, "the lifting finger's click is dropped");
     const next = click(page);
     assert.equal(next.defaultPrevented, false, "the grown-up's next tap in the panel works");
-    assert.equal(page.count, 0);
+    assert.equal(page.count, before);
   });
 
   it("only for a finger: Enter on a keyboard opens with nothing dropped", () => {
@@ -176,6 +180,7 @@ describe("a grown-up's double tap doesn't press the panel it opens", () => {
     let clock = 9_000;
     const btn = new Button();
     doubleTapGate(btn, () => {}, null, { doc: page, now: () => clock });
+    const before = page.count;
     const key = () => {
       const e = new Event("keydown", { cancelable: true });
       Object.defineProperty(e, "key", { value: "Enter" });
@@ -184,24 +189,59 @@ describe("a grown-up's double tap doesn't press the panel it opens", () => {
     key();
     clock += 250;
     key();
+    assert.equal(page.count, before);
+    assert.equal(click(page).defaultPrevented, false);
+  });
+
+  it("waits for the finger to lift, however long it's held", async () => {
+    const page = fakePage();
+    dropFollowingClick(page, 20, 1000);
+    await sleepMs(60); // held down longer than the wait after lifting
+    lift(page);
+    assert.equal(click(page).defaultPrevented, true);
+    assert.equal(page.count, 0);
+  });
+
+  it("stops waiting soon after the lift if no click comes", async () => {
+    const page = fakePage();
+    dropFollowingClick(page, 20, 1000);
+    lift(page);
+    await sleepMs(50);
+    assert.equal(page.count, 0);
+    assert.equal(click(page).defaultPrevented, false);
+    assert.ok(CLICK_AFTER_OPEN_MS >= 300 && CLICK_AFTER_OPEN_MS <= 1000);
+    assert.ok(LONGEST_HOLD_MS >= 2000);
+  });
+
+  it("a cancelled touch sends no click, so the grown-up's next tap still works", () => {
+    const page = fakePage();
+    dropFollowingClick(page);
+    page.dispatchEvent(new Event("pointercancel"));
     assert.equal(page.count, 0);
     assert.equal(click(page).defaultPrevented, false);
   });
 
-  it("stops waiting for that click after a short while", async () => {
+  it("gives up after the longest hold even if no lift is seen", async () => {
     const page = fakePage();
-    dropFollowingClick(page, 20);
-    assert.equal(page.count, 1);
-    await new Promise((r) => setTimeout(r, 40));
+    dropFollowingClick(page, 20, 30);
+    await sleepMs(60);
     assert.equal(page.count, 0);
-    assert.equal(click(page).defaultPrevented, false);
-    assert.ok(CLICK_AFTER_OPEN_MS >= 400 && CLICK_AFTER_OPEN_MS <= 1000);
   });
 
   it("A to Z's grown-up buttons drop it too", async () => {
     const js = await read("script.js");
     const fn = between(js, "function doubleTapButton(", "\n  }\n");
     assert.match(fn, /if \(e\.type === "pointerdown"\) dropFollowingClick\(\);\s*onOpen\(\);/);
+  });
+
+  it("A to Z's copy waits for the lift and the cancel, like Meadow Day's", async () => {
+    const js = await read("script.js");
+    const fn = between(js, "function dropFollowingClick()", "\n  }\n");
+    for (const t of ["click", "pointerup", "pointercancel"]) assert.match(fn, new RegExp(`addEventListener\\("${t}"`));
+    assert.match(fn, /setTimeout\(off, 400\)/);
+    assert.match(fn, /setTimeout\(off, 3000\)/);
+    assert.equal(CLICK_AFTER_OPEN_MS, 400);
+    assert.equal(LONGEST_HOLD_MS, 3000);
   });
 });
 
@@ -224,6 +264,18 @@ describe("phones get the new files", () => {
     assert.ok(sw.includes(`"./meadow.css?v=${meadow.match(/meadow\.css\?v=(\d+)/)[1]}"`));
     assert.ok(+rhymes.match(/js\/app\.mjs\?v=(\d+)/)[1] >= 5);
     assert.ok(+dhol.match(/js\/app\.mjs\?v=(\d+)/)[1] >= 3);
+  });
+});
+
+describe("Meadow Day offline copy", () => {
+  it("every file the service worker caches is really there", async () => {
+    const sw = await read("meadow/sw.js");
+    const list = JSON.parse(sw.slice(sw.indexOf("[", sw.indexOf("const FILES")), sw.indexOf("];", sw.indexOf("const FILES")) + 1));
+    assert.ok(list.length > 10);
+    for (const f of list) {
+      const file = f === "./" ? "meadow/index.html" : path.join("meadow", f.split("?")[0]);
+      await assert.doesNotReject(readFile(path.join(root, file)), f);
+    }
   });
 });
 

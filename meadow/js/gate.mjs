@@ -20,23 +20,34 @@ let watching = false;
  * click when it lifts. That click lands on the panel that just opened: in
  * Meadow Day the "Home page" button sits right under ⚙, so a grown-up's
  * double tap for settings went to the home page instead. The one click that
- * follows the opening tap is dropped.
+ * follows the opening tap is dropped. The finger may stay down a while, so
+ * the wait runs from when it lifts; a cancelled touch sends no click, so the
+ * wait ends there.
  */
-export const CLICK_AFTER_OPEN_MS = 700;
-export function dropFollowingClick(doc, ms = CLICK_AFTER_OPEN_MS) {
+export const CLICK_AFTER_OPEN_MS = 400; // after the finger lifts
+export const LONGEST_HOLD_MS = 3000; // stop waiting even if no lift is seen
+export function dropFollowingClick(doc, ms = CLICK_AFTER_OPEN_MS, longest = LONGEST_HOLD_MS) {
   if (!doc || !doc.addEventListener || !doc.removeEventListener) return;
   let timer = 0;
   const off = () => {
     clearTimeout(timer);
     doc.removeEventListener("click", drop, true);
+    doc.removeEventListener("pointerup", lifted, true);
+    doc.removeEventListener("pointercancel", off, true);
   };
   const drop = (e) => {
     e.preventDefault();
     e.stopPropagation();
     off();
   };
+  const lifted = () => {
+    clearTimeout(timer);
+    timer = setTimeout(off, ms);
+  };
   doc.addEventListener("click", drop, true);
-  timer = setTimeout(off, ms);
+  doc.addEventListener("pointerup", lifted, true);
+  doc.addEventListener("pointercancel", off, true);
+  timer = setTimeout(off, longest);
 }
 
 /** Any touch that isn't on a lit button turns every lit button off. */

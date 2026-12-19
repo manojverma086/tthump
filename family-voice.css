@@ -36,7 +36,7 @@
   grid-template-columns: 38px 1fr auto auto auto;
   align-items: center;
   gap: 6px;
-  padding: 5px 0;
+  padding: 5px 3px; /* side room for the focus ring, which the skip would clip */
   border-top: 1px solid rgba(61, 46, 92, 0.1);
 }
 .fv-icon {
