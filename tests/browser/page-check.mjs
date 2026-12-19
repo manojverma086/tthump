@@ -88,8 +88,10 @@ function tapTimer() {
     "pointerdown",
     (e) => {
       const t0 = e.timeStamp;
+      const t = e.target;
+      const what = t && t.nodeType === 1 ? (t.id ? "#" + t.id : t.tagName.toLowerCase() + (t.className && typeof t.className === "string" ? "." + t.className.trim().split(/\s+/)[0] : "")) : "?";
       // The first frame drawn after the page's own tap handlers have run.
-      requestAnimationFrame(() => setTimeout(() => window.__taps.push(performance.now() - t0), 0));
+      requestAnimationFrame(() => setTimeout(() => window.__taps.push({ what, ms: performance.now() - t0 }), 0));
     },
     { capture: true, passive: true }
   );
@@ -118,14 +120,19 @@ async function tapEl(page, handle) {
   }
 }
 
+const LOG = [];
 async function tapAll(page, selector, max, gap = 700) {
   let n = 0;
   for (let i = 0; i < max; i++) {
     const els = await page.$$(selector);
     const visible = [];
     for (const el of els) if (await el.isVisible().catch(() => false)) visible.push(el);
-    if (!visible.length) break;
+    if (!visible.length) {
+      LOG.push(`  ${selector}: none visible (${els.length} in page)`);
+      break;
+    }
     if (await tapEl(page, visible[i % visible.length])) n++;
+    else LOG.push(`  ${selector}: tap failed`);
     await sleep(gap);
   }
   return n;
@@ -229,11 +236,16 @@ async function checkPage(browser, origin, spec) {
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOWDOWN });
 
+  page.on("framenavigated", (f) => {
+    if (f === page.mainFrame()) LOG.push(`  navigated: ${f.url().replace(origin, "")}`);
+  });
+  LOG.push(spec.name);
   await page.goto(origin + spec.url, { waitUntil: "load" });
   await sleep(1500);
   await spec.play(page);
   await sleep(1500);
-  const taps = await page.evaluate(() => window.__taps || []);
+  const tapList = await page.evaluate(() => window.__taps || []);
+  const taps = tapList.map((t) => t.ms);
   const events = await page.evaluate(() => window.__events || []);
   await context.close();
   return {
@@ -242,7 +254,8 @@ async function checkPage(browser, origin, spec) {
     outside: [...new Set(outside)],
     taps: stats(taps),
     eventTiming: stats(events.map((e) => e.duration)),
-    slowTaps: taps.filter((t) => t >= TAP_LIMIT_MS).map(Math.round)
+    slowTaps: tapList.filter((t) => t.ms >= TAP_LIMIT_MS).map((t) => `${t.what} ${Math.round(t.ms)}`),
+    every: tapList.map((t) => `${t.what} ${Math.round(t.ms)}`)
   };
 }
 
@@ -263,7 +276,7 @@ function markdown(results) {
     lines.push("", `### ${r.name}`);
     for (const p of r.problems) lines.push(`- ${p.replace(/\n/g, " ").slice(0, 400)}`);
     for (const u of r.outside) lines.push(`- outside request blocked: ${u}`);
-    if (r.slowTaps.length) lines.push(`- taps at ${TAP_LIMIT_MS} ms or more: ${r.slowTaps.join(", ")} ms`);
+    if (r.slowTaps.length) lines.push(`- taps at ${TAP_LIMIT_MS} ms or more: ${r.slowTaps.join(", ")} (ms)`);
   }
   return lines.join("\n") + "\n";
 }
@@ -284,6 +297,10 @@ async function main() {
   }
   const md = markdown(results);
   process.stdout.write(md);
+  if (args.includes("--verbose")) {
+    process.stdout.write("\n" + LOG.join("\n") + "\n");
+    for (const r of results) process.stdout.write(`${r.name} taps: ${r.every.join(", ")}\n`);
+  }
   process.stdout.write("\nJSON " + JSON.stringify(results) + "\n");
   if (out("--json")) await writeFile(out("--json"), JSON.stringify(results, null, 2));
   if (out("--md")) await writeFile(out("--md"), md);

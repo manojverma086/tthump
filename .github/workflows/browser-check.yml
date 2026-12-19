@@ -22,4 +22,4 @@ jobs:
           node-version: "20"
       - run: npm install --no-save playwright@1.49.1
       - run: npx playwright install --with-deps chromium
-      - run: node tests/browser/page-check.mjs
+      - run: node tests/browser/page-check.mjs --verbose
