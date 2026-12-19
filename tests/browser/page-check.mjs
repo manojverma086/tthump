@@ -110,7 +110,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function tapEl(page, handle) {
   try {
-    await handle.scrollIntoViewIfNeeded({ timeout: 1000 });
+    // Buttons that pulse never count as "stable", so scroll with plain DOM.
+    await handle.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.bottom > innerHeight || r.top < 0) el.scrollIntoView({ block: "center" });
+    });
     const box = await handle.boundingBox();
     if (!box || box.width < 2 || box.height < 2) return false;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -121,6 +125,45 @@ async function tapEl(page, handle) {
 }
 
 const LOG = [];
+const TRACES = [];
+
+/* A grown-up's double tap: two taps 150 ms apart. */
+async function doubleTap(page, selector, wait = 1200) {
+  const el = await page.$(selector);
+  if (!el || !(await el.isVisible().catch(() => false))) {
+    LOG.push(`  ${selector}: no double tap, not visible`);
+    return;
+  }
+  await tapEl(page, el);
+  await sleep(150);
+  await tapEl(page, el);
+  await sleep(wait);
+}
+
+/* Records what the browser spent its time on during one tap. */
+async function tracedTap(page, selector, label, wait = 1500) {
+  const browser = page.context().browser();
+  await browser.startTracing(page, { categories: ["devtools.timeline", "disabled-by-default-devtools.timeline"] });
+  await tapAll(page, selector, 1, wait);
+  const buf = await browser.stopTracing();
+  try {
+    const { traceEvents } = JSON.parse(buf.toString());
+    const totals = {};
+    for (const e of traceEvents) {
+      if (e.ph !== "X" || !e.dur) continue;
+      const key = e.name === "FunctionCall" || e.name === "EvaluateScript" || e.name === "v8.compile" ? e.name : e.name;
+      totals[key] = (totals[key] || 0) + e.dur / 1000;
+    }
+    const top = Object.entries(totals)
+      .filter(([n]) => /^(FunctionCall|EventDispatch|UpdateLayoutTree|Layout|Paint|PrePaint|Layerize|Commit|ParseHTML|EvaluateScript|v8\.compile|TimerFire|FireAnimationFrame|HitTest|RunMicrotasks|PaintImage|Decode|RasterTask|ScheduleStyleRecalculation|IntersectionObserverController::computeIntersections|UpdateLayerTree|CompositeLayers|ParseAuthorStyleSheet|InvalidateLayout|MajorGC|MinorGC|V8.GC_SCAVENGER|BlinkGC.AtomicPhase)$/.test(n))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12)
+      .map(([n, ms]) => `${n} ${Math.round(ms)}ms`);
+    TRACES.push(`${label}: ${top.join(", ")}`);
+  } catch (err) {
+    TRACES.push(`${label}: trace unreadable (${err.message})`);
+  }
+}
 async function tapAll(page, selector, max, gap = 700) {
   let n = 0;
   for (let i = 0; i < max; i++) {
@@ -149,21 +192,30 @@ const PAGES = [
     name: "A to Z",
     url: "/",
     async play(page) {
-      await tapAll(page, "#startBtn", 1, 1200);
+      await tracedTap(page, "#startBtn", "A to Z start tap");
+      await tracedTap(page, "#keyboard .key", "A to Z first letter");
       await tapAll(page, "#keyboard .key", 10, 800);
+      await doubleTap(page, "#feedbackBtn");
+      await page.keyboard.press("Escape");
+      await doubleTap(page, "#voiceBtn");
+      await page.keyboard.press("Escape");
+      await doubleTap(page, "#muteBtn");
     }
   },
   {
     name: "Meadow Day",
     url: "/meadow/",
     async play(page) {
-      await tapAll(page, "#playGo", 1, 2500);
+      await tracedTap(page, "#playGo", "Meadow play tap", 2500);
       for (let round = 0; round < 3; round++) {
         await tapAll(page, "#spots .spot", 4, 900);
         await tapAll(page, "#tray .food", 2, 900);
         await tapAll(page, "#wand", 1, 900);
         await tapAll(page, "#visitor", 1, 900);
       }
+      await doubleTap(page, "#muteBtn");
+      await doubleTap(page, "#muteBtn");
+      await doubleTap(page, "#meadowGate");
     }
   },
   {
@@ -171,12 +223,13 @@ const PAGES = [
     url: "/rhymes/",
     async play(page) {
       await page.waitForSelector(".rhyme-card", { timeout: 5000 }).catch(() => {});
-      await tapAll(page, ".rhyme-card", 1, 2000);
+      await tracedTap(page, ".rhyme-card", "Rhymes first card", 2000);
       await tapAll(page, "#friend", 2, 800);
       await tapAll(page, "#prop", 2, 800);
       await tapAll(page, "#backBtn", 1, 1200);
       await tapAll(page, ".rhyme-card:nth-child(2)", 1, 2000);
       await tapAll(page, "#friend", 2, 800);
+      await doubleTap(page, "#grownGate");
     }
   },
   {
@@ -187,6 +240,8 @@ const PAGES = [
       await tapAll(page, "#dhol", 6, 400);
       await tapAll(page, "#manjira", 3, 400);
       await tapAll(page, "#dancers .dancer", 3, 600);
+      await doubleTap(page, "#grownGate");
+      await tapAll(page, "#grownClose", 1, 800);
     }
   }
 ];
@@ -300,6 +355,7 @@ async function main() {
   if (args.includes("--verbose")) {
     process.stdout.write("\n" + LOG.join("\n") + "\n");
     for (const r of results) process.stdout.write(`${r.name} taps: ${r.every.join(", ")}\n`);
+    process.stdout.write("\n" + TRACES.join("\n") + "\n");
   }
   process.stdout.write("\nJSON " + JSON.stringify(results) + "\n");
   if (out("--json")) await writeFile(out("--json"), JSON.stringify(results, null, 2));
