@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { ANIMALS } from "../meadow/js/data.mjs";
 import { VISITOR_IDS } from "../meadow/js/visitors.mjs";
 import {
+  happeningById,
   HAPPENINGS,
   HAPPENING_IDS,
   HAPPENING_KEY,
@@ -31,6 +32,11 @@ import {
   happeningGap,
   happeningDue,
   happeningLeavesAt,
+  nextHappeningAt,
+  HAPPENING_QUIET_MS,
+  HAPPENING_DROP,
+  HAPPENING_SIDE,
+  happeningReachBox,
   happeningSoundDue,
   parseHappeningState,
   happeningOrder,
@@ -188,6 +194,16 @@ describe("when it comes and goes (timing)", () => {
     assert.ok(Number.isNaN(happeningLeavesAt(undefined)));
   });
 
+  it("the next comes about a minute after the last one came, with a quiet spell after one leaves", () => {
+    for (let s = 1; s < 20; s++) {
+      const at = nextHappeningAt(60000, 80000, seeded(s));
+      assert.ok(at >= 60000 + HAPPENING_GAP_MIN_MS && at <= 60000 + HAPPENING_GAP_MAX_MS, `${at}`);
+    }
+    // One that stayed a long time (tapped a lot): the next still waits a quiet spell after it leaves.
+    assert.equal(nextHappeningAt(60000, 140000, seeded(1)), 140000 + HAPPENING_QUIET_MS);
+    assert.equal(nextHappeningAt(NaN, 30000), 30000 + HAPPENING_QUIET_MS);
+  });
+
   it("fast taps never pile up sounds", () => {
     assert.ok(HAPPENING_REST_MS >= 300 && HAPPENING_REST_MS <= 800);
     assert.equal(happeningSoundDue(0, 1000), true);
@@ -312,9 +328,48 @@ describe("where it goes (overlap rules)", () => {
     assert.equal(happeningStillClear(null, []), false);
   });
 
-  it("its path starts just off its own side of the screen", () => {
-    assert.deepEqual(happeningSweep({ left: 50, top: 100, size: 60, from: "left" }, 390), { left: -60, top: 100, right: 110, bottom: 160 });
-    assert.deepEqual(happeningSweep({ left: 300, top: 100, size: 60, from: "right" }, 390), { left: 300, top: 100, right: 450, bottom: 160 });
+  it("its path starts just off its own side of the screen, and is as tall as its highest hop", () => {
+    const reach = happeningById.ball.reach;
+    const l = happeningSweep({ id: "ball", left: 50, top: 100, size: 100, from: "left" }, 390);
+    assert.deepEqual(l, { left: -100, top: 100 - 100 * reach, right: 150 + 100 * HAPPENING_SIDE, bottom: 200 + 100 * HAPPENING_DROP });
+    const r = happeningSweep({ id: "ball", left: 200, top: 100, size: 100, from: "right" }, 390);
+    assert.equal(r.left, 200 - 100 * HAPPENING_SIDE);
+    assert.equal(r.right, 490);
+    assert.equal(happeningSweep(null, 390), null);
+  });
+
+  it("no move, on the way in, at rest or on a tap, carries the drawing past the room its path keeps", () => {
+    // Every translate in every keyframe, as a share of its size: up to `reach` above, a little below and to the sides.
+    const pct = (t, axis) => {
+      const out = [];
+      for (const m of t.matchAll(/translate(Y|X)?\(([^)]*)\)/g)) {
+        const parts = m[2].split(",").map((x) => x.trim());
+        const xy = m[1] === "Y" ? [null, parts[0]] : m[1] === "X" ? [parts[0], null] : [parts[0], parts[1] ?? "0"];
+        const v = xy[axis === "x" ? 0 : 1];
+        if (v && v.endsWith("%")) out.push(parseFloat(v) / 100);
+      }
+      return out;
+    };
+    for (const h of HAPPENINGS) {
+      assert.ok(h.reach > 0 && h.reach < 0.5, h.id);
+      const frames = [...arriveFrames(h.id, -300), ...idleFrames(h.id), ...tapFrames(h.id), ...leaveFrames(h.id, 300)];
+      for (const f of frames) {
+        for (const y of pct(f.transform, "y")) {
+          assert.ok(y >= -h.reach, `${h.id} rises ${y} past its reach ${h.reach}`);
+          assert.ok(y <= HAPPENING_DROP, `${h.id} drops ${y}`);
+        }
+        for (const x of pct(f.transform, "x")) assert.ok(Math.abs(x) <= HAPPENING_SIDE, `${h.id} sways ${x}`);
+      }
+    }
+  });
+
+  it("its whole reach, hops included, stays under the grown-up buttons", () => {
+    for (let s = 1; s <= 100; s++) {
+      for (const id of HAPPENING_IDS) {
+        const p = happeningPlace(id, OPEN, seeded(s));
+        if (p) assert.ok(happeningReachBox(p).top >= OPEN.top - 0.5, `${id} seed ${s}`);
+      }
+    }
   });
 });
 
@@ -395,16 +450,29 @@ describe("in the page", () => {
     const section = sectionOf(await read("meadow/js/app.mjs"));
     const maybe = section.slice(section.indexOf("function maybeHappening("), section.indexOf("function happeningArrives("));
     for (const re of [/isBusy\(peek\)/, /isBusy\(feed\)/, /is-raining/, /!parentEl\.hidden/, /!guidedEl\.hidden/, /document\.hidden/, /if \(happening\.el\)/, /HAPPENING_RETRY_MS/]) assert.match(maybe, re);
+    // Nothing new once the sunset is near, and one already here heads home; while it rests it keeps checking it covers nobody.
+    assert.match(maybe, /sessionPhase\(session, Date\.now\(\)\) !== "day"/);
+    assert.match(maybe, /evening \|\| playedMs >= happeningLeavesAt/);
+    assert.match(maybe, /const away = evening/);
+    assert.match(maybe, /happeningInTheWay\(\)/);
   });
 
   it("keeps clear of the animals, the wish bubble, the visitor and the grown-up buttons", async () => {
-    const section = sectionOf(await read("meadow/js/app.mjs"));
-    const layout = section.slice(section.indexOf("function happeningLayout("), section.indexOf("function maybeHappening("));
-    for (const re of [/\.parent-bar/, /screenBox\(visitorEl\)/, /screenBox\(dinerEl\)/, /screenBox\(wishEl\)/, /spotEls\(\)/, /\.peeker/, /screenBox\(trayEl\)/, /\.scene-switch/, /screenBox\(wandEl\)/]) assert.match(layout, re);
     const app = await read("meadow/js/app.mjs");
+    const section = sectionOf(app);
+    const layout = section.slice(section.indexOf("function happeningLayout("), section.indexOf("function maybeHappening("));
+    for (const re of [/\.parent-bar/, /layoutBox\(visitorEl\)/, /dinerEl\.parentElement/, /layoutBox\(dinerEl\)/, /layoutBox\(wishEl\)/, /spotEls\(\)/, /liftPlanFor\(el, peeker\)\.box/, /peekCaption/, /feedCaption/, /screenBox\(trayEl\)/, /\.scene-switch/, /screenBox\(wandEl\)/]) assert.match(layout, re);
+    // The found friend's lift uses the same plan as the page uses to lift it.
+    assert.match(app, /function liftFriend\(spotEl\) \{[\s\S]*?liftPlanFor\(spotEl, peeker\)/);
+    // A fading one stops where it is, can't be tapped, and isn't faded twice.
+    const fade = section.slice(section.indexOf("function happeningInTheWay("), section.indexOf('window.addEventListener("resize", happeningInTheWay)'));
+    assert.match(fade, /if \(!el \|\| happening\.fading\) return;/);
+    assert.match(fade, /pointerEvents = "none"/);
+    assert.match(fade, /happening\.move\.pause\(\)/);
     const scene = app.slice(app.indexOf("function setScene("), app.indexOf("/* ---------------- session + sunset"));
     assert.match(scene, /placeVisitor\(\);\s*happeningInTheWay\(\)/);
     assert.match(section, /window\.addEventListener\("resize", happeningInTheWay\)/);
+    assert.match(section, /zIndex: "2"/, "a found friend (z 3) always stays in front");
   });
 
   it("every tap answers at once, talks only when all is quiet, and a tap on the way out brings it back", async () => {

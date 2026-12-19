@@ -66,6 +66,18 @@ export function happeningDue({ playedMs, dueAt, onScreen = false, busy = false, 
   return playedMs >= dueAt;
 }
 
+/** After one leaves, the next never comes sooner than this, so the meadow has quiet moments too. */
+export const HAPPENING_QUIET_MS = 15000;
+
+/**
+ * Play time the next one is due at: about a minute after the last one
+ * came (not after it left), and never right after one has gone.
+ */
+export function nextHappeningAt(arrivedAt, playedMs, rng = Math.random) {
+  const after = Number.isFinite(playedMs) ? playedMs + HAPPENING_QUIET_MS : HAPPENING_FIRST_MS;
+  return Number.isFinite(arrivedAt) ? Math.max(arrivedAt + happeningGap(rng), after) : after;
+}
+
 /**
  * Play time it drifts away at: a while after it came, and never sooner
  * than a little while after the last tap.
@@ -92,31 +104,31 @@ export function happeningSoundDue(lastSoundAt, now, restMs = HAPPENING_REST_MS) 
  */
 export const HAPPENINGS = [
   {
-    id: "balloon", where: ["sky"],
+    id: "balloon", where: ["sky"], reach: 0.18,
     hi: "Gubbara", deva: "गुब्बारा", en: "Balloon",
     line: { hi: "Laal gubbara upar ud raha hai!", deva: "लाल गुब्बारा ऊपर उड़ रहा है!", en: "The red balloon floats up high!" },
-    prompt: { hi: "Dekho, gubbara aaya! Saath mein dikhao.", deva: "देखो, गुब्बारा आया! साथ में दिखाओ।", en: "Look, a balloon! Point to it together." }
+    prompt: { hi: "Dekho, gubbara aaya! Saath mein gubbare ki taraf ishaara karo.", deva: "देखो, गुब्बारा आया! साथ में गुब्बारे की तरफ़ इशारा करो।", en: "Look, a balloon! Point to it together." }
   },
   {
-    id: "butterflies", where: ["sky", "ground"],
-    hi: "Titli", deva: "तितली", en: "Butterflies",
-    line: { hi: "Titli udti hai, phur phur!", deva: "तितली उड़ती है, फुर फुर!", en: "Butterflies go flutter flutter!" },
-    prompt: { hi: "Titliyan aayi! Haath hilao, phur phur.", deva: "तितलियाँ आईं! हाथ हिलाओ, फुर फुर।", en: "Butterflies! Flap your hands together." }
+    id: "butterflies", where: ["sky", "ground"], reach: 0.2,
+    hi: "Titliyan", deva: "तितलियाँ", en: "Butterflies",
+    line: { hi: "Titliyan udti hain, phur phur!", deva: "तितलियाँ उड़ती हैं, फुर फुर!", en: "Butterflies go flutter flutter!" },
+    prompt: { hi: "Titliyan aayin! Haath hilao, phur phur.", deva: "तितलियाँ आईं! हाथ हिलाओ, फुर फुर।", en: "Butterflies! Flap your hands together." }
   },
   {
-    id: "ball", where: ["ground"],
+    id: "ball", where: ["ground"], reach: 0.32,
     hi: "Gend", deva: "गेंद", en: "Ball",
-    line: { hi: "Gend uchhal rahi hai, tap tap!", deva: "गेंद उछल रही है, टप टप!", en: "The ball goes bounce, bounce!" },
+    line: { hi: "Gend uchhal rahi hai, dhap dhap!", deva: "गेंद उछल रही है, धप धप!", en: "The ball goes bounce, bounce!" },
     prompt: { hi: "Gend aayi! Poochho: gend kahan hai?", deva: "गेंद आई! पूछो: गेंद कहाँ है?", en: "A ball! Ask: where is the ball?" }
   },
   {
-    id: "bird", where: ["ground", "sky"],
+    id: "bird", where: ["ground", "sky"], reach: 0.24,
     hi: "Chidiya", deva: "चिड़िया", en: "Bird",
-    line: { hi: "Chidiya kehti hai, chee chee!", deva: "चिड़िया कहती है, चीं चीं!", en: "The little bird says tweet tweet!" },
-    prompt: { hi: "Chidiya aayi! Saath mein bolo: chee chee.", deva: "चिड़िया आई! साथ में बोलो: चीं चीं।", en: "A little bird! Say tweet tweet together." }
+    line: { hi: "Chidiya boli, choon choon!", deva: "चिड़िया बोली, चूँ चूँ!", en: "The little bird says tweet tweet!" },
+    prompt: { hi: "Chidiya aayi! Saath mein bolo: choon choon.", deva: "चिड़िया आई! साथ में बोलो: चूँ चूँ।", en: "A little bird! Say tweet tweet together." }
   },
   {
-    id: "plane", where: ["sky"],
+    id: "plane", where: ["sky"], reach: 0.16,
     hi: "Hawai jahaz", deva: "हवाई जहाज़", en: "Aeroplane",
     line: { hi: "Hawai jahaz upar udta hai, zoom!", deva: "हवाई जहाज़ ऊपर उड़ता है, ज़ूम!", en: "The plane goes zoom, way up high!" },
     prompt: { hi: "Hawai jahaz! Haath faila ke udo.", deva: "हवाई जहाज़! हाथ फैला के उड़ो।", en: "A plane! Spread your arms and fly together." }
@@ -196,17 +208,38 @@ export function boxesOverlap(a, b) {
 const isBox = (r) => r && ["left", "top", "right", "bottom"].every((k) => Number.isFinite(r[k])) && r.right > r.left && r.bottom > r.top;
 const pad = (r, p) => ({ left: r.left - p, top: r.top - p, right: r.right + p, bottom: r.bottom + p });
 
+/** How far its moves may carry the drawing past its box, as a share of its size: down and to the sides (up is each one's `reach`). */
+export const HAPPENING_DROP = 0.08;
+export const HAPPENING_SIDE = 0.08;
+
+/**
+ * The box it can reach while it rests: its own box, with room above for
+ * its hops and bounces (`reach`) and a little below and to the sides.
+ */
+export function happeningReachBox(plan) {
+  if (!plan || ![plan.left, plan.top, plan.size].every(Number.isFinite)) return null;
+  const h = happeningById[plan.id] || { reach: 0.25 };
+  const { left, top, size } = plan;
+  return {
+    left: left - size * HAPPENING_SIDE,
+    top: top - size * h.reach,
+    right: left + size * (1 + HAPPENING_SIDE),
+    bottom: top + size * (1 + HAPPENING_DROP)
+  };
+}
+
 /**
  * The whole strip it travels through: from just off its side of the
- * screen to where it rests, at its height. If this strip is clear, it
- * never passes over anything on its way in or out.
+ * screen to where it rests, as high as its hops reach. If this strip is
+ * clear, it never passes over anything on its way in, at rest or on its
+ * way out, however it wiggles.
  */
 export function happeningSweep(plan, viewWidth) {
-  if (!plan) return null;
-  const { left, top, size, from } = plan;
-  return from === "right"
-    ? { left, top, right: viewWidth + size, bottom: top + size }
-    : { left: -size, top, right: left + size, bottom: top + size };
+  const r = happeningReachBox(plan);
+  if (!r) return null;
+  return plan.from === "right"
+    ? { ...r, right: viewWidth + plan.size }
+    : { ...r, left: -plan.size };
 }
 
 /**
@@ -221,7 +254,7 @@ export function happeningSweep(plan, viewWidth) {
  *       today's visitor, the grown-up buttons, the hiding places, the tray...)
  *     prefer: boxes best kept clear too (the sun, the kite, the clouds);
  *       only given up when nothing else fits
- * Returns { left, top, size, from: "left" | "right", where }, or null when
+ * Returns { id, left, top, size, from: "left" | "right", where }, or null when
  * nothing fits right now (then it simply comes a little later).
  */
 export function happeningPlace(id, layout = {}, rng = Math.random) {
@@ -242,7 +275,9 @@ export function happeningPlace(id, layout = {}, rng = Math.random) {
   const spots = [0.14, 0.3, 0.5, 0.7, 0.86];
   for (const boxes of [[...strict, ...soft], strict]) {
     for (const where of h.where) {
-      const [b0, b1] = bands[where];
+      // Room above for its hops, so even its highest bounce stays under the grown-up buttons.
+      const b0 = bands[where][0] + Math.ceil(size * h.reach);
+      const b1 = bands[where][1];
       if (!(b1 - b0 >= size)) continue;
       const tops = [];
       for (let t = b0; t + size <= b1; t += step) tops.push(Math.round(t));
@@ -251,7 +286,7 @@ export function happeningPlace(id, layout = {}, rng = Math.random) {
         for (const f of spots) {
           const left = Math.round(Math.min(viewWidth - size - HAPPENING_EDGE_PX, Math.max(HAPPENING_EDGE_PX, f * viewWidth - size / 2)));
           const near = left + size / 2 < viewWidth / 2 ? "left" : "right";
-          tries.push({ left, top: t, size, from: near, where }, { left, top: t, size, from: near === "left" ? "right" : "left", where });
+          tries.push({ id, left, top: t, size, from: near, where }, { id, left, top: t, size, from: near === "left" ? "right" : "left", where });
         }
       }
       // Shuffled, so it turns up in a different place each time.
@@ -388,11 +423,11 @@ export function tapFrames(id) {
     case "balloon":
       return [{ transform: "scale(1) translateY(0)" }, { transform: "scale(1.15, 0.9) translateY(4%)" }, { transform: "scale(0.95, 1.08) translateY(-16%)" }, { transform: "scale(1) translateY(0)" }];
     case "butterflies":
-      return [{ transform: "translate(0, 0) rotate(0deg)" }, { transform: "translate(6%, -18%) rotate(8deg)" }, { transform: "translate(-6%, -10%) rotate(-8deg)" }, { transform: "translate(0, 0) rotate(0deg)" }];
+      return [{ transform: "translate(0, 0) rotate(0deg)" }, { transform: "translate(5%, -16%) rotate(8deg)" }, { transform: "translate(-5%, -10%) rotate(-8deg)" }, { transform: "translate(0, 0) rotate(0deg)" }];
     case "ball":
-      return [{ transform: "translateY(0) scale(1, 1)" }, { transform: "translateY(0) scale(1.15, 0.85)" }, { transform: "translateY(-45%) scale(0.95, 1.05)" }, { transform: "translateY(0) scale(1.1, 0.9)" }, { transform: "translateY(0) scale(1, 1)" }];
+      return [{ transform: "translateY(0) scale(1, 1)" }, { transform: "translateY(0) scale(1.15, 0.85)" }, { transform: "translateY(-30%) scale(0.95, 1.05)" }, { transform: "translateY(0) scale(1.1, 0.9)" }, { transform: "translateY(0) scale(1, 1)" }];
     case "bird":
-      return [{ transform: "translateY(0)" }, { transform: "translateY(-22%)" }, { transform: "translateY(0)" }, { transform: "translateY(-12%)" }, { transform: "translateY(0)" }];
+      return [{ transform: "translateY(0)" }, { transform: "translateY(-20%)" }, { transform: "translateY(0)" }, { transform: "translateY(-12%)" }, { transform: "translateY(0)" }];
     case "plane":
       return [{ transform: "rotate(0deg) translateY(0)" }, { transform: "rotate(-14deg) translateY(-12%)" }, { transform: "rotate(10deg) translateY(-6%)" }, { transform: "rotate(0deg) translateY(0)" }];
     default:
