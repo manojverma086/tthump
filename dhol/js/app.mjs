@@ -7,7 +7,7 @@
    the phone.
    ========================================================= */
 
-import { doubleTapGate } from "../../meadow/js/gate.mjs?v=1";
+import { doubleTapGate } from "../../meadow/js/gate.mjs?v=2";
 import { characterSVG, setState, tapMove } from "../../meadow/js/characters.mjs?v=2";
 import { tapNotes } from "../../meadow/js/sounds.mjs?v=8";
 import { dholSVG, manjiraSVG } from "./art.mjs?v=1";

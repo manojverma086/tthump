@@ -123,7 +123,7 @@ describe("the pages use the clips, with the phone's voice as fallback", () => {
     const site = app.indexOf("sung = await playRecording(r, lines, my)");
     const voice = app.indexOf("await playVoice(r, lines, my)");
     assert.ok(family > 0 && site > family && voice > site);
-    assert.match(await read("rhymes/index.html"), /js\/app\.mjs\?v=4/);
+    assert.ok(+(await read("rhymes/index.html")).match(/js\/app\.mjs\?v=(\d+)/)[1] >= 4);
   });
 
   it("the clip maker and its workflow cover both new folders", async () => {

@@ -98,7 +98,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   box-shadow: 0 6px 0 #3d8a36, 0 12px 24px rgba(61, 46, 92, 0.2);
   animation: playPulse 1.6s ease-in-out infinite;
 }
-.play-go:active { transform: translateY(4px); box-shadow: 0 2px 0 #3d8a36; animation: none; }
+.play-go:active,
+.play-go.is-pressed { transform: translateY(4px); box-shadow: 0 2px 0 #3d8a36; animation: none; }
 .play-go-icon { font-size: 0.8em; }
 .play-go-hi { font-size: 0.75em; font-weight: 700; opacity: 0.95; }
 .tap-hand {

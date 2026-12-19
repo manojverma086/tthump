@@ -106,24 +106,41 @@
     }
   }
 
-  function startExperience() {
-    if (started) return;
-    started = true;
-
+  // Swapping the home screen for the board is the biggest piece of drawing
+  // the page does. From the A to Z tile it waits one frame, so the tile shows
+  // its press at once even on a slow phone; a letter key or keyboard key
+  // swaps straight away, since its letter plays on the board in the same tap.
+  let boardShown = false;
+  function showBoard() {
+    if (boardShown) return;
+    boardShown = true;
     splash.remove();
     showStage();
     document.body.focus({ preventScroll: true });
-    showIdleState();
+    if (!lastLetter) showIdleState();
+  }
 
+  function startExperience(fromTile) {
+    if (started) return;
+    started = true;
+
+    // Sound is unlocked inside the tap itself (browsers only allow it there).
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     masterGain = audioCtx.createGain();
     masterGain.gain.value = MASTER_LEVEL;
     masterGain.connect(audioCtx.destination);
-
     unlockAudioContext();
+
+    if (fromTile === true) {
+      startBtn.classList.add("is-pressed");
+      requestAnimationFrame(() => setTimeout(showBoard, 0));
+    } else {
+      showBoard();
+    }
   }
-  startBtn.addEventListener("pointerdown", startExperience);
-  startBtn.addEventListener("click", startExperience);
+  const startFromTile = () => startExperience(true);
+  startBtn.addEventListener("pointerdown", startFromTile);
+  startBtn.addEventListener("click", startFromTile);
 
   // Mute is a grown-up button, as in Meadow Day: it changes on a double
   // tap (set up below with the other grown-up buttons), so a toddler's
@@ -162,29 +179,40 @@
   window.addEventListener("keydown", handleKeydown);
 
   // ---- Core "press a letter" action ----
+  // Restarts the CSS animations a tap sets off (the key's press, the falling
+  // letter, the friend's hop, the speech bubble) with one layout of the page.
+  // Reading offsetWidth after each one laid the whole page out four times per
+  // tap, which made letters slow to react on a cheap phone.
+  function replayAnimations(pairs) {
+    if (!pairs.length) return;
+    pairs.forEach(([el, cls]) => el.classList.remove(cls));
+    void document.documentElement.offsetWidth;
+    pairs.forEach(([el, cls]) => el.classList.add(cls));
+  }
+
   function playLetter(letter, btnEl) {
     hideIdlePrompt();
     lastLetter = letter;
-    dropLetter(letter);
+    const replay = [];
+    dropLetter(letter, replay);
 
     if (lastPressedKey) lastPressedKey.classList.remove("last-pressed");
     if (btnEl) {
       btnEl.classList.add("last-pressed");
       lastPressedKey = btnEl;
-      btnEl.classList.remove("pressed");
-      void btnEl.offsetWidth;
-      btnEl.classList.add("pressed");
+      replay.push([btnEl, "pressed"]);
       setTimeout(() => btnEl.classList.remove("pressed"), 160);
     }
 
     if (board) {
-      showAnimal(letter);
+      showAnimal(letter, false, replay);
     } else {
       // First tap on a slow phone: show and play as soon as the board arrives.
       boardReady.then(() => {
         if (board && lastLetter === letter) showAnimal(letter);
       });
     }
+    replayAnimations(replay);
     scheduleIdlePrompt();
   }
 
@@ -219,32 +247,33 @@
 
   // ---- Visuals: the friend hops onto the grass stage + speech bubble,
   //      then its sound and the phone voice ("C for Cow!" / "गाय!") ----
-  function showAnimal(letter, quiet) {
+  // `replay` collects the animations to restart, for playLetter to run them
+  // all with one layout; without it they restart here.
+  function showAnimal(letter, quiet, replay) {
     if (!board) return;
     const item = board.letterFor(letter);
     if (!item) return;
+    const own = !replay;
+    const pairs = replay || [];
     animalArt.innerHTML = board.artFor(letter);
     animalName.innerHTML = board.nameHTML(item);
     animalName.classList.add("visible");
-    animalCard.classList.remove("hop", "idle");
-    void animalCard.offsetWidth;
-    animalCard.classList.add("hop");
+    animalCard.classList.remove("idle");
+    pairs.push([animalCard, "hop"]);
 
     speechBubble.textContent = board.bubbleText(item);
-    speechBubble.classList.remove("pop");
-    void speechBubble.offsetWidth;
-    speechBubble.classList.add("pop");
+    pairs.push([speechBubble, "pop"]);
+    if (own) replayAnimations(pairs);
 
     if (quiet) return; // a story is talking
     unlockAudioContext();
     board.play(letter, { ctx: audioCtx, master: masterGain, muted, holder: animalArt });
   }
 
-  function dropLetter(letter) {
+  function dropLetter(letter, replay) {
     fallingLetter.textContent = letter;
-    fallingLetter.classList.remove("streak");
-    void fallingLetter.offsetWidth;
-    fallingLetter.classList.add("streak");
+    if (replay) replay.push([fallingLetter, "streak"]);
+    else replayAnimations([[fallingLetter, "streak"]]);
   }
 
   // ---- Grown-up buttons: a double tap. Two taps on the same button within
@@ -253,6 +282,33 @@
   //      off again. If no second tap comes, a small hint says to double tap,
   //      so a toddler's single tap stays on the board. ----
   const DOUBLE_TAP_MS = 600;
+  // The opening tap's own click (sent when the finger lifts) would land on
+  // the panel that just opened, on whatever sits under the finger, such as
+  // the panel's dark edge that closes it. That one click is dropped: the
+  // wait runs from when the finger lifts, and ends if the touch is
+  // cancelled. Kept in step with meadow/js/gate.mjs dropFollowingClick.
+  function dropFollowingClick() {
+    let timer = 0;
+    const off = () => {
+      clearTimeout(timer);
+      document.removeEventListener("click", drop, true);
+      document.removeEventListener("pointerup", lifted, true);
+      document.removeEventListener("pointercancel", off, true);
+    };
+    const drop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      off();
+    };
+    const lifted = () => {
+      clearTimeout(timer);
+      timer = setTimeout(off, 400);
+    };
+    document.addEventListener("click", drop, true);
+    document.addEventListener("pointerup", lifted, true);
+    document.addEventListener("pointercancel", off, true);
+    timer = setTimeout(off, 3000);
+  }
   const DOUBLE_TAP_MIN_MS = 50; // closer than this is one bouncy touch
   const tapGates = [];
   function doubleTapButton(btn, onOpen, hint) {
@@ -273,6 +329,7 @@
       if (armedAt && gap >= 0 && gap <= DOUBLE_TAP_MS) {
         disarm();
         if (hint) hint.hidden = true;
+        if (e.type === "pointerdown") dropFollowingClick();
         onOpen();
         return;
       }
@@ -346,7 +403,10 @@
     voiceModal.classList.add("is-open");
     voiceModal.removeAttribute("hidden");
     voiceRecordList.textContent = "Loading…";
-    boardReady.then((b) => b && b.renderVoicePanel(voiceRecordList));
+    // The list draws 52 rows with a picture each: let the panel show first,
+    // then fill it in, so the double tap reacts at once.
+    const fill = () => voiceModal.classList.contains("is-open") && boardReady.then((b) => b && b.renderVoicePanel(voiceRecordList));
+    requestAnimationFrame(() => setTimeout(fill, 0));
   }
 
   function closeVoiceModal() {
