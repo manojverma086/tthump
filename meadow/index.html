@@ -41,7 +41,7 @@
      a child's play should not be tracked. The policy below makes the
      browser refuse any request to another site, so nothing leaves the phone. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
-<link rel="stylesheet" href="meadow.css?v=15">
+<link rel="stylesheet" href="meadow.css?v=16">
 <link rel="stylesheet" href="characters.css?v=4">
 </head>
 <body class="phase-day">
@@ -149,6 +149,8 @@
 
     <!-- A bubble wand in the grass: a tap blows bubbles to pop. -->
     <button id="wand" class="wand" type="button" aria-label="Blow bubbles"><span class="wand-ring" aria-hidden="true"></span></button>
+    <!-- Today's visitor: a different friend comes each time play starts (js/visitors.mjs). -->
+    <button id="visitor" class="visitor" type="button" aria-label="Today's visitor" hidden></button>
     <!-- Scene switch: two big picture buttons, no words needed -->
     <nav class="scene-switch" aria-label="Games">
       <button id="toPeek" class="scene-btn is-on" type="button" aria-label="Peekaboo">🙈</button>
@@ -300,6 +302,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.mjs?v=24"></script>
+  <script type="module" src="js/app.mjs?v=25"></script>
 </body>
 </html>

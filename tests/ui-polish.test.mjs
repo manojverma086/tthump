@@ -42,8 +42,9 @@ describe("UI polish on phones", () => {
     assert.ok(+home.match(/script\.js\?v=(\d+)/)[1] >= 16);
     assert.ok(+meadow.match(/meadow\.css\?v=(\d+)/)[1] >= 15);
     assert.ok(+sw.match(/meadow-day-v(\d+)/)[1] >= 25);
-    assert.match(sw, /"\.\/meadow\.css\?v=15"/);
-    assert.match(sw, /"\.\/js\/app\.mjs\?v=24"/);
+    // The offline copy carries the same versions the page asks for (bumped since, Dec 19).
+    assert.ok(sw.includes(`"./meadow.css?v=${meadow.match(/meadow\.css\?v=(\d+)/)[1]}"`));
+    assert.ok(sw.includes(`"./js/app.mjs?v=${meadow.match(/js\/app\.mjs\?v=(\d+)/)[1]}"`));
     assert.ok(+rhymes.match(/rhymes\.css\?v=(\d+)/)[1] >= 4);
     assert.ok(+dhol.match(/dhol\.css\?v=(\d+)/)[1] >= 3);
   });

@@ -75,6 +75,19 @@ import {
 import { doubleTapGate } from "./gate.mjs?v=1";
 import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
 import { sceneryArt, skyArt } from "./scenery.mjs?v=1";
+import {
+  VISITOR_KEY,
+  VISITOR_ARRIVE_MS,
+  VISITOR_TIP_MS,
+  visitorById,
+  nextVisitor,
+  visitorArt,
+  visitorMove,
+  visitorSpeech,
+  visitorPrompt,
+  visitorNotes,
+  arriveNotes
+} from "./visitors.mjs?v=1";
 import * as clips from "./voice-store.mjs";
 import {
   tapNotes,
@@ -1115,6 +1128,7 @@ function startPlay() {
   // Measuring each clip's loudness here too keeps that work off the first tap.
   ANIMALS.filter((a) => a.sound).forEach((a) => bufferFromUrl(a.sound).then(levelOf).catch(() => {}));
   setScene(activeScene);
+  welcomeVisitor(); // a different friend comes to visit each time play starts
   clearInterval(clock);
   clock = setInterval(tick, 1000);
 }
@@ -1859,6 +1873,78 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("touchmove", (e) => {
   if (e.touches && e.touches.length > 1 && !(e.target.closest && e.target.closest(".parent-overlay"))) e.preventDefault();
 }, { passive: false });
+
+/* ---------------- today's visitor ---------------- */
+
+// Every time play starts, a different friend visits the meadow (visitors.mjs):
+// a peacock, a rabbit, a frog, a duck, a squirrel or a tortoise. It walks in
+// onto the hill and does its own move and sound on every tap, so each visit
+// has something new to find. Which one comes is kept on this phone only.
+const visitorEl = $("visitor");
+const VISITOR_MOVES = ["is-dance", "is-hop", "is-leap", "is-waddle", "is-flick", "is-peek", "is-bounce"];
+const VISITOR_MOVE_MS = 1100;
+const visitor = { id: null, taps: 0, arriveTimer: 0, tipTimer: 0, moveTimer: 0 };
+
+function pickVisitor() {
+  let saved = null;
+  try { saved = localStorage.getItem(VISITOR_KEY); } catch { /* private mode */ }
+  const { id, state } = nextVisitor(saved);
+  try { localStorage.setItem(VISITOR_KEY, JSON.stringify(state)); } catch { /* private mode */ }
+  return id;
+}
+
+function welcomeVisitor() {
+  clearTimeout(visitor.arriveTimer);
+  clearTimeout(visitor.tipTimer);
+  clearTimeout(visitor.moveTimer);
+  const v = visitorById[pickVisitor()];
+  visitor.id = v.id;
+  visitor.taps = 0;
+  visitorEl.className = "visitor";
+  visitorEl.dataset.visitor = v.id;
+  visitorEl.setAttribute("aria-label", `${v.en}, ${v.hi}`);
+  visitorEl.innerHTML = visitorArt(v.id);
+  visitorEl.hidden = true;
+  // It walks in just after play starts, with a little "ta-da".
+  visitor.arriveTimer = setTimeout(() => {
+    if (!screens.meadow.classList.contains("is-active")) return;
+    visitorEl.hidden = false;
+    replay(visitorEl, "is-arriving");
+    playNotes(arriveNotes());
+    // The grown-up's line says who came, then goes back to the moment's line.
+    const line = $("coplay");
+    showCoplay(visitorPrompt(v.id, settings.lang));
+    const shown = line.innerHTML;
+    visitor.tipTimer = setTimeout(() => {
+      if (line.innerHTML === shown) refreshCoplay();
+    }, VISITOR_TIP_MS);
+  }, VISITOR_ARRIVE_MS);
+}
+
+/** Nothing else is talking or in the middle of a moment, so the narrator can name the visitor. */
+function narratorQuiet() {
+  if (muted || isBusy(peek) || isBusy(feed) || peek.talking || liveSources.size > 0) return false;
+  const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+  return !(synth && (synth.speaking || synth.pending));
+}
+
+visitorEl.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  ensureAudio();
+  if (!visitor.id) return;
+  visitor.taps++;
+  // Every tap answers at once: a move, its own sound and a sparkle.
+  visitorEl.classList.remove("is-arriving", ...VISITOR_MOVES);
+  replay(visitorEl, "is-" + visitorMove(visitor.id, visitor.taps));
+  clearTimeout(visitor.moveTimer);
+  visitor.moveTimer = setTimeout(() => visitorEl.classList.remove(...VISITOR_MOVES), VISITOR_MOVE_MS);
+  playNotes(visitorNotes(visitor.id));
+  const r = visitorEl.getBoundingClientRect();
+  sparkle(r.left + r.width / 2, r.top + r.height * 0.15);
+  // Its name, then its line, only when nothing else is talking, so a tap
+  // here never cuts off the hiding or feeding game.
+  if (narratorQuiet()) say(visitorSpeech(visitor.id, visitor.taps, turnLangs()));
+});
 
 /* ---------------- start ---------------- */
 
