@@ -91,6 +91,32 @@ import {
   visitorNotes,
   arriveNotes
 } from "./visitors.mjs?v=1";
+import {
+  HAPPENING_KEY,
+  HAPPENING_FIRST_MS,
+  HAPPENING_RETRY_MS,
+  HAPPENING_ARRIVE_MS,
+  HAPPENING_LEAVE_MS,
+  HAPPENING_TIP_MS,
+  happeningById,
+  happeningDue,
+  happeningLeavesAt,
+  happeningSoundDue,
+  happeningStillClear,
+  happeningReachBox,
+  nextHappeningAt,
+  chooseHappening,
+  happeningSpeech,
+  happeningTurn,
+  happeningPrompt,
+  happeningNotes,
+  happeningArriveNotes,
+  happeningArt,
+  arriveFrames,
+  leaveFrames,
+  idleFrames,
+  tapFrames
+} from "./happenings.mjs?v=1";
 import * as clips from "./voice-store.mjs";
 import {
   tapNotes,
@@ -778,21 +804,31 @@ async function tapSpot(i) {
  * big and clear of every hiding place and of the grown-up's line
  * (friendLift in logic.mjs works out where).
  */
-function liftFriend(spotEl) {
-  const peeker = spotEl.querySelector(".peeker");
-  if (!peeker) return;
+/** Where a found friend in this hiding place goes when lifted: the move (friendLift) and the box it then fills on screen. */
+function liftPlanFor(spotEl, peeker) {
   const r = spotEl.getBoundingClientRect();
   const parentBar = meadowEl.querySelector(".parent-bar").getBoundingClientRect();
   const coplay = $("coplay");
   const coplayBottom = coplay.hidden ? 0 : coplay.getBoundingClientRect().bottom;
+  const peekerSize = peeker.offsetHeight;
   const plan = friendLift({
     spot: { left: r.left, top: r.top, width: r.width, height: r.height },
-    peekerSize: peeker.offsetHeight,
+    peekerSize,
     sceneryTop: spotsEl.getBoundingClientRect().top,
     skyTop: Math.max(parentBar.bottom, coplayBottom) + 8,
     viewWidth: window.innerWidth,
     viewHeight: window.innerHeight
   });
+  const cx = r.left + r.width / 2 + plan.dx;
+  const cy = r.top + r.height * 0.7 - peekerSize / 2 + plan.dy; // its box's bottom sits 30% up the spot (CSS)
+  const half = plan.size / 2;
+  return { plan, box: { left: cx - half, top: cy - half, right: cx + half, bottom: cy + half } };
+}
+
+function liftFriend(spotEl) {
+  const peeker = spotEl.querySelector(".peeker");
+  if (!peeker) return;
+  const { plan } = liftPlanFor(spotEl, peeker);
   peeker.style.setProperty("--lift-x", plan.dx + "px");
   peeker.style.setProperty("--lift-y", plan.dy + "px");
   peeker.style.setProperty("--lift-s", String(plan.scale));
@@ -1092,6 +1128,7 @@ function setScene(name) {
   if (name === "peek") hideNextAnimal(true);
   else newDiner();
   placeVisitor();
+  happeningInTheWay();
 }
 $("toPeek").addEventListener("click", () => { ensureAudio(); if (activeScene !== "peek") setScene("peek"); });
 $("toFeed").addEventListener("click", () => { ensureAudio(); if (activeScene !== "feed") setScene("feed"); });
@@ -1140,6 +1177,7 @@ function startPlay() {
   ANIMALS.filter((a) => a.sound).forEach((a) => bufferFromUrl(a.sound).then(levelOf).catch(() => {}));
   setScene(activeScene);
   welcomeVisitor(); // a different friend comes to visit each time play starts
+  resetHappenings(); // and something new comes along about once a minute
   clearInterval(clock);
   clock = setInterval(tick, 1000);
 }
@@ -1148,6 +1186,7 @@ function tick() {
   if (!session || pausedAt || document.hidden) return;
   playedMs += 1000;
   maybeCloudHint();
+  maybeHappening();
   const phase = sessionPhase(session, Date.now());
   if (phase === "evening") setPhase("evening");
   if (phase === "night") endIfNight();
@@ -1164,6 +1203,7 @@ function endIfNight() {
 function goNight(speakIt) {
   clearInterval(clock);
   session = null;
+  clearHappening();
   stopAllSound();
   setPhase("night");
   const sleepers = $("sleepers");
@@ -1939,6 +1979,7 @@ function placeVisitor() {
     width: plan.size + "px",
     height: plan.size + "px"
   });
+  happeningInTheWay(); // a happening resting where the visitor now stands fades away
 }
 window.addEventListener("resize", placeVisitor);
 
@@ -2035,6 +2076,308 @@ visitorEl.addEventListener("keydown", (e) => {
     tapVisitor();
   }
 });
+
+/* ---------------- a new happening about once a minute ---------------- */
+
+// While a child plays, something small and new comes into the meadow on
+// its own about once a minute (happenings.mjs): a balloon, butterflies, a
+// ball, a little bird or a toy plane. A tap makes it wiggle, play its own
+// sound and say its name. Left alone, it drifts gently back the way it
+// came: nothing to win or lose, no countdown. Its whole path is kept clear
+// of the animals, the wish bubble, today's visitor and the grown-up
+// buttons. Which one comes is kept on this phone only.
+const happening = {
+  el: null, art: null, id: null, plan: null, dx: 0, taps: 0, spoken: 0,
+  arrivedAt: NaN, lastTapAt: null, lastSoundAt: 0, dueAt: HAPPENING_FIRST_MS,
+  leaving: false, fading: false, move: null, idle: null, tipTimer: 0, tipShown: null
+};
+let happeningMemory = null; // the same bag, kept here too when the browser won't store it
+// Grown-ups who asked their phone for less motion get a gentle fade in and out, with no bobbing.
+const calmMotion = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** A box on screen, or null when it isn't showing. */
+function screenBox(el) {
+  if (!el || el.hidden) return null;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+}
+
+/**
+ * A box from the page's layout, ignoring any animation playing on it (a
+ * friend still growing in, a visitor mid-hop), measured from its parent's box.
+ */
+function layoutBox(el) {
+  if (!el || el.hidden || !el.offsetParent) return null;
+  const p = el.offsetParent.getBoundingClientRect();
+  const left = p.left + el.offsetLeft;
+  const top = p.top + el.offsetTop;
+  return el.offsetWidth > 0 && el.offsetHeight > 0 ? { left, top, right: left + el.offsetWidth, bottom: top + el.offsetHeight } : null;
+}
+
+/** Grow a box by shares of its own size: up, right, down, left. */
+function grow(b, up = 0, right = 0, down = 0, left = 0) {
+  if (!b) return null;
+  const w = b.right - b.left;
+  const h = b.bottom - b.top;
+  return { left: b.left - w * left, top: b.top - h * up, right: b.right + w * right, bottom: b.bottom + h * down };
+}
+
+/** A strip as wide as `maxW` (or the screen), centred, from `top` for `height` px. */
+function centredStrip(top, height, maxW) {
+  const w = Math.min(window.innerWidth * 0.9, maxW);
+  return { left: (window.innerWidth - w) / 2, top, right: (window.innerWidth + w) / 2, bottom: top + height };
+}
+
+/** Where a happening may go right now, and everything it must keep clear of. */
+function happeningLayout() {
+  const avoid = [];
+  const add = (b) => { if (b) avoid.push(b); };
+  const vmin = Math.min(window.innerWidth, window.innerHeight);
+  // The grown-up buttons, and the strip under them where their "double tap" hints appear.
+  const bar = meadowEl.querySelector(".parent-bar");
+  const barBox = screenBox(bar);
+  add(barBox);
+  bar.querySelectorAll("button, .hold-hint").forEach((el) => add(screenBox(el)));
+  if (barBox) add({ left: 0, top: barBox.top, right: Math.min(window.innerWidth, barBox.left + 360), bottom: barBox.bottom + 40 });
+  // The grown-up's line: its words change with each moment and can run to
+  // several lines, so keep its whole width and a few lines' height clear.
+  const tip = $("coplay");
+  if (!tip.hidden) {
+    add(centredStrip(tip.getBoundingClientRect().top, 110, 460));
+    add(screenBox(tip)); // and the line itself, should it ever run longer
+  }
+  // Today's visitor, with room for its leaps and hops.
+  add(grow(layoutBox(visitorEl), 0.5, 0.15, 0.05, 0.45));
+  if (activeScene === "peek") {
+    // Every hiding place, where any of them may lift its friend into the sky
+    // (with room for a hat dropping on and a wiggle), and the second friend
+    // who sometimes pops out beside it.
+    const buddy = Math.min(110, Math.max(70, vmin * 0.18));
+    spotEls().forEach((el) => {
+      const b = screenBox(el);
+      if (!b) return;
+      add({ ...b, right: b.left + (b.right - b.left) * 0.92 + buddy });
+      const peeker = el.querySelector(".peeker");
+      if (peeker) add(grow(liftPlanFor(el, peeker).box, 0.3, 0.12, 0.05, 0.12));
+    });
+    add(centredStrip(peekCaption.getBoundingClientRect().top, 40, 360)); // "Gaay · Cow" when a friend is found
+  } else {
+    // The hungry friend (its whole place, even while it is still growing in),
+    // its wish bubble, and the food tray.
+    add(screenBox(dinerEl.parentElement));
+    add(grow(layoutBox(dinerEl), 0.1, 0.1, 0, 0.1));
+    add(grow(layoutBox(wishEl), 0.15, 0.15, 0.15, 0.15));
+    add(screenBox(trayEl));
+    add(centredStrip(feedCaption.getBoundingClientRect().top, 40, 360));
+  }
+  add(layoutBox(wandEl)); // from the layout: its blowing wiggle mustn't count
+  add(screenBox(meadowEl.querySelector(".scene-switch")));
+  // Best kept clear too, so their own taps still work: the sun, the kite and the clouds.
+  const prefer = [screenBox(sunEl), screenBox(kiteEl.querySelector(".kite-body")), ...skyClouds.map(screenBox)].filter(Boolean);
+  return {
+    viewWidth: window.innerWidth,
+    viewHeight: window.innerHeight,
+    top: (barBox ? barBox.bottom : 0) + 4,
+    skyBottom: grassEl.getBoundingClientRect().top,
+    bottom: window.innerHeight - 4,
+    avoid,
+    prefer
+  };
+}
+
+/** Called each second of play (tick): bring the next one when it's due, and send one on when its time is up. */
+function maybeHappening() {
+  const evening = !session || sessionPhase(session, Date.now()) !== "day";
+  if (happening.el) {
+    if (happening.leaving) return;
+    // Evening: the meadow winds down, so it heads home too.
+    if (evening || playedMs >= happeningLeavesAt(happening.arrivedAt, happening.lastTapAt)) happeningLeaves();
+    else happeningInTheWay(); // something new where it rests (a caption, a moved friend)? it fades away instead of covering it
+    return;
+  }
+  if (playedMs < happening.dueAt) return;
+  // Nothing new once the sunset is near, behind the grown-ups panel, or with the phone away.
+  const away = evening || !screens.meadow.classList.contains("is-active") || document.hidden || !parentEl.hidden || !guidedEl.hidden;
+  const busy = isBusy(peek) || isBusy(feed) || meadowEl.classList.contains("is-raining");
+  if (!happeningDue({ playedMs, dueAt: happening.dueAt, busy, away })) return;
+  let saved = happeningMemory;
+  try { saved = localStorage.getItem(HAPPENING_KEY) || happeningMemory; } catch { /* private mode */ }
+  const pick = chooseHappening(saved, happeningLayout());
+  if (!pick) {
+    happening.dueAt = playedMs + HAPPENING_RETRY_MS; // no room right now: look again a little later
+    return;
+  }
+  happeningMemory = pick.state;
+  try { localStorage.setItem(HAPPENING_KEY, JSON.stringify(pick.state)); } catch { /* private mode */ }
+  happeningArrives(pick.id, pick.plan);
+}
+
+function happeningArrives(id, plan) {
+  const h = happeningById[id];
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "happening";
+  el.dataset.happening = id;
+  el.setAttribute("aria-label", `${h.en}, ${h.hi}`);
+  el.innerHTML = happeningArt(id);
+  // Styled here, so nothing else on the page has to change.
+  Object.assign(el.style, {
+    position: "absolute",
+    left: plan.left + "px",
+    top: plan.top + "px",
+    width: plan.size + "px",
+    height: plan.size + "px",
+    padding: "0",
+    margin: "0",
+    border: "0",
+    background: "transparent",
+    zIndex: "2", // a found friend (z 3) always stays in front
+    touchAction: "none",
+    webkitTapHighlightColor: "transparent"
+  });
+  const art = el.firstElementChild;
+  Object.assign(art.style, { display: "block", width: "100%", height: "100%", overflow: "visible", pointerEvents: "none" });
+  meadowEl.appendChild(el);
+  Object.assign(happening, {
+    el, art, id, plan, taps: 0, spoken: 0, arrivedAt: playedMs, lastTapAt: null, lastSoundAt: 0, leaving: false, fading: false,
+    // From just off its side of the screen.
+    dx: plan.from === "left" ? -(plan.left + plan.size + 8) : window.innerWidth - plan.left + 8
+  });
+  // The button travels in; the drawing inside breathes and answers taps,
+  // so a tap on the way in never stops it coming.
+  if (typeof el.animate === "function") {
+    if (calmMotion()) {
+      happening.move = el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, fill: "both" });
+      if (typeof art.pauseAnimations === "function") art.pauseAnimations(); // no flapping wings or spinning propeller
+    } else {
+      happening.move = el.animate(arriveFrames(id, happening.dx), { duration: HAPPENING_ARRIVE_MS, easing: "ease-out", fill: "both" });
+      happening.idle = art.animate(idleFrames(id), { duration: 2600, iterations: Infinity, easing: "ease-in-out" });
+    }
+  }
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    tapHappening(el);
+  });
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      tapHappening(el);
+    }
+  });
+  // A soft "ting-ting" only when nothing is being said, so it never talks over the game.
+  if (nothingTalking()) playNotes(happeningArriveNotes());
+  // The grown-up's line says what came, then goes back to the moment's line.
+  const line = $("coplay");
+  showCoplay(happeningPrompt(id, settings.lang));
+  const shown = line.innerHTML;
+  happening.tipShown = shown;
+  clearTimeout(happening.tipTimer);
+  happening.tipTimer = setTimeout(() => {
+    if (line.innerHTML === shown) refreshCoplay();
+  }, HAPPENING_TIP_MS);
+}
+
+function tapHappening(el) {
+  ensureAudio();
+  if (el !== happening.el || happening.fading) return;
+  happening.taps++;
+  happening.lastTapAt = playedMs;
+  // Drifting away? It comes back to play (not when it is fading because
+  // something now stands there, and not in the evening, when it heads home).
+  const evening = !session || sessionPhase(session, Date.now()) !== "day";
+  if (happening.leaving && !happening.fading && !evening && happening.move) {
+    happening.leaving = false;
+    happening.move.reverse();
+  }
+  // Every tap answers at once: its happy move and a sparkle...
+  if (typeof happening.art.animate === "function") {
+    const frames = calmMotion() ? [{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }] : tapFrames(happening.id);
+    happening.art.animate(frames, { duration: 700, easing: "ease-out", composite: "add" });
+  }
+  const r = el.getBoundingClientRect();
+  sparkle(r.left + r.width / 2, r.top + r.height * 0.2);
+  // ...and its own sound, unless the last one was a moment ago (fast taps never pile up).
+  const now = Date.now();
+  if (!happeningSoundDue(happening.lastSoundAt, now)) return;
+  happening.lastSoundAt = now;
+  const notes = happeningNotes(happening.id);
+  playNotes(notes);
+  // Its name, then its line, after its sound, and only when nothing else is talking.
+  // Counting only the taps that spoke keeps name, then line, in one language, however fast the taps come.
+  if (narratorQuiet()) {
+    happening.spoken++;
+    const ls = turnLanguages(settings.lang, happeningTurn(happening.spoken));
+    say([{ pause: Math.round(notesLength(notes) * 1000) }, ...happeningSpeech(happening.id, happening.spoken, ls)]);
+  }
+}
+
+/** Drifts gently back the way it came; the next one comes about a minute later. */
+function happeningLeaves() {
+  const el = happening.el;
+  if (!el || happening.leaving) return;
+  happening.leaving = true;
+  if (happening.move) happening.move.cancel();
+  if (typeof el.animate !== "function") return clearHappening();
+  const frames = calmMotion() ? [{ opacity: 1 }, { opacity: 0 }] : leaveFrames(happening.id, happening.dx);
+  const move = el.animate(frames, { duration: HAPPENING_LEAVE_MS, easing: "ease-in", fill: "forwards" });
+  happening.move = move;
+  // A tap on the way out turns it round (tapHappening); only a finished leave takes it away.
+  move.onfinish = () => {
+    if (happening.el === el && happening.leaving && happening.move === move && move.playbackRate > 0) clearHappening();
+  };
+}
+
+/** Takes it away at once and plans the next one, about a minute after this one came. */
+function clearHappening() {
+  clearTimeout(happening.tipTimer);
+  if (happening.el) {
+    if (happening.move) happening.move.cancel();
+    if (happening.idle) happening.idle.cancel();
+    happening.el.remove();
+    happening.dueAt = nextHappeningAt(happening.arrivedAt, playedMs);
+    // The grown-up's line no longer talks about something that has gone.
+    const line = $("coplay");
+    if (happening.tipShown && line.innerHTML === happening.tipShown && screens.meadow.classList.contains("is-active")) refreshCoplay();
+  }
+  Object.assign(happening, { el: null, art: null, id: null, plan: null, move: null, idle: null, leaving: false, fading: false, tipShown: null });
+}
+
+/** A new play: nothing on screen, the first one about a minute in. */
+function resetHappenings() {
+  clearHappening();
+  happening.dueAt = HAPPENING_FIRST_MS;
+}
+
+/**
+ * After a scene switch or a turn of the phone, or as play goes on,
+ * something may now stand where it rests (or it may be off the screen):
+ * then it fades away where it is, rather than cover anyone, and can no
+ * longer be tapped.
+ */
+function happeningInTheWay() {
+  const el = happening.el;
+  if (!el || happening.fading) return;
+  // Not while a grown-up is in the panel: the phone's keyboard opening there is not a reason to go.
+  if (!parentEl.hidden || !guidedEl.hidden) return;
+  const reach = happeningReachBox(happening.plan);
+  const layout = happeningLayout();
+  const onScreen = happening.plan.left >= 0 && happening.plan.top >= 0 &&
+    happening.plan.left + happening.plan.size <= layout.viewWidth && happening.plan.top + happening.plan.size <= layout.viewHeight;
+  if (onScreen && happeningStillClear(reach, layout.avoid)) return;
+  happening.leaving = true;
+  happening.fading = true;
+  el.style.pointerEvents = "none";
+  // Stop where it is (no jump back to its resting place), then fade.
+  if (happening.move) happening.move.pause();
+  const target = typeof happening.art.animate === "function" ? happening.art : null;
+  if (!target) return clearHappening();
+  const fade = target.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: "forwards" });
+  fade.onfinish = () => {
+    if (happening.el === el) clearHappening();
+  };
+}
+window.addEventListener("resize", happeningInTheWay);
 
 /* ---------------- start ---------------- */
 
