@@ -24,7 +24,8 @@ import {
   dinoNotes
 } from "./jungle/dinos.mjs?v=2";
 import { chooseVoice } from "../meadow/js/logic.mjs?v=14";
-import { startTrain } from "./home-train.mjs?v=1";
+import { startTrain } from "./home-train.mjs?v=2";
+import { wakeAudio, audioIsStuck, retireAudio, wakeSpeech, onEveryTap } from "./sound-wake.mjs?v=1";
 
 const jungle = document.getElementById("jungle");
 const splash = document.getElementById("splash");
@@ -96,6 +97,14 @@ const busyUntil = {};
 
 /* Made inside the tap (browsers only allow sound to start there). */
 function ensureAudio() {
+  // Sound put to sleep by the lock screen, a call or a long break and
+  // never woken: let it go and make a new one, inside this tap.
+  if (ctx && audioIsStuck(ctx)) {
+    retireAudio(ctx);
+    ctx = null;
+    // The old clock's times mean nothing to the new one.
+    for (const id of Object.keys(busyUntil)) delete busyUntil[id];
+  }
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -108,9 +117,16 @@ function ensureAudio() {
     out.gain.value = 0.8;
     out.connect(ctx.destination);
   }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  // Wakes it from any sleep, "interrupted" (iPhone) as well as "suspended".
+  wakeAudio(ctx);
   return ctx;
 }
+
+// Every tap checks the sound first, even a tap that plays nothing itself.
+onEveryTap(() => {
+  if (ctx) ensureAudio();
+  wakeSpeech();
+});
 
 function playNotes(id, notes) {
   if (!ctx || !notes.length) return;

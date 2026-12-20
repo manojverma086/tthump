@@ -21,7 +21,11 @@ import {
   FRIEND_VOICE_RATE, FRIEND_VOICE_PITCH, LINE_GAP_MS, lineTimeoutMs
 } from "./alive.mjs?v=2";
 
+import { wakeAudio, audioIsStuck, retireAudio, wakeSpeech } from "../sound-wake.mjs?v=1";
+
 export { LETTERS, letterFor, bubbleText, MOVE_CLASSES };
+// script.js is not a module, so it reaches the shared sound check through here.
+export { wakeAudio, audioIsStuck, retireAudio, wakeSpeech };
 
 const SETTINGS_KEY = "meadowDay.settings"; // the same language pick as Meadow Day and Rhymes
 const SPEECH_LANG = { hi: "hi-IN", en: "en-IN" };
@@ -306,7 +310,7 @@ export async function play(letter, { ctx, master, muted, holder } = {}) {
   const count = tapsByLetter.get(item.letter) || 0;
   tapsByLetter.set(item.letter, count + 1);
   if (muted || !ctx || !master) return;
-  if (ctx.state === "suspended") ctx.resume?.();
+  wakeAudio(ctx); // from any sleep, "interrupted" (iPhone) as well as "suspended"
 
   let seconds = 0;
   if (item.sound.clip) {

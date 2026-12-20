@@ -15,6 +15,7 @@ import { characterSVG, setState, tapMove } from "../../meadow/js/characters.mjs?
 import { propSVG } from "./props.mjs?v=1";
 import { buildPlaylist, lyricLines, lineStarts, lineAt, nextRhyme, rhymeClipKey, rhymeSource, SPEECH_LANG, rhymeLineKey, rhymeClipUrl } from "./logic.mjs?v=3";
 import { loadFamilyKeys, getFamilyClip, recordList, RHYME_MAX_MS } from "../../js/family-voice.mjs?v=1";
+import { wakeSpeech, onEveryTap, preferPlayback } from "../../js/sound-wake.mjs?v=1";
 
 const SETTINGS_KEY = "meadowDay.settings"; // shared with Meadow Day: same language pick
 const $ = (id) => document.getElementById(id);
@@ -72,6 +73,14 @@ function speakLine(text, lang) {
     window.speechSynthesis.speak(u);
   });
 }
+
+// Every tap checks the phone's voice first: after the lock screen or a long
+// break it can be left paused, or stuck on a line that never ends, and then
+// every new line waits behind it in silence (js/sound-wake.mjs).
+onEveryTap(() => {
+  preferPlayback();
+  wakeSpeech();
+});
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

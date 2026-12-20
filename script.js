@@ -16,7 +16,7 @@
 
   // The board's letters, pictures and sounds (js/abc/board.mjs).
   let board = null;
-  const boardReady = import("./js/abc/board.mjs?v=7")
+  const boardReady = import("./js/abc/board.mjs?v=8")
     .then((m) => {
       board = m;
       labelKeys();
@@ -91,10 +91,35 @@
     stage.removeAttribute("hidden");
   }
 
+  // The sound engine and its volume, made inside a tap.
+  function makeAudio() {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = muted ? 0 : MASTER_LEVEL;
+    masterGain.connect(audioCtx.destination);
+  }
+
+  // A phone puts sound to sleep after the lock screen, a call or a long
+  // break; on iPhone that sleep is "interrupted", not only "suspended".
+  // Every tap wakes it from any sleep, and a sound that won't wake (or
+  // whose clock has stopped) is replaced, inside the tap
+  // (js/sound-wake.mjs, reached through the board).
   function unlockAudioContext() {
     if (!audioCtx || !masterGain) return;
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    // Short silent blip — iOS Safari often needs this inside the tap gesture.
+    if (board && board.audioIsStuck(audioCtx)) {
+      board.stop();
+      board.retireAudio(audioCtx);
+      makeAudio();
+    }
+    if (board) {
+      board.wakeAudio(audioCtx);
+      return;
+    }
+    // The board is still loading: wake it by hand, with the silent blip
+    // iOS Safari needs inside the tap gesture.
+    if (audioCtx.state !== "running" && audioCtx.state !== "closed") {
+      try { audioCtx.resume().catch(function () {}); } catch (_) { /* next tap */ }
+    }
     try {
       const tick = audioCtx.createBuffer(1, 1, 22050);
       const ping = audioCtx.createBufferSource();
@@ -105,6 +130,14 @@
       /* ignore */
     }
   }
+
+  // Every tap checks the sound first, even one that plays nothing itself.
+  function wakeOnTap() {
+    if (started) unlockAudioContext();
+    if (board) board.wakeSpeech();
+  }
+  document.addEventListener("pointerdown", wakeOnTap, { capture: true, passive: true });
+  document.addEventListener("keydown", wakeOnTap, { capture: true, passive: true });
 
   // Swapping the home screen for the board is the biggest piece of drawing
   // the page does. From the A to Z tile it waits one frame, so the tile shows
@@ -125,10 +158,7 @@
     started = true;
 
     // Sound is unlocked inside the tap itself (browsers only allow it there).
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = MASTER_LEVEL;
-    masterGain.connect(audioCtx.destination);
+    makeAudio();
     unlockAudioContext();
 
     if (fromTile === true) {

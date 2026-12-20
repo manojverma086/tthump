@@ -273,7 +273,7 @@ describe("the Dhol page wires it up", () => {
   it("loads the new files, not old cached copies", async () => {
     const html = await read("dhol/index.html");
     assert.match(html, /dhol\.css\?v=6/);
-    assert.match(html, /js\/app\.mjs\?v=5/);
+    assert.match(html, /js\/app\.mjs\?v=6/);
     assert.match(await read("dhol/js/app.mjs"), /from "\.\/logic\.mjs\?v=2"/);
   });
 

@@ -231,7 +231,11 @@ export function startTrain(jungle, kit) {
             : null
         )
         .then((buf) => (buf ? { buf, gain: levelOf(buf) } : null))
-        .catch(() => null);
+        .catch(() => {
+          // A sound engine replaced mid-decode (js/sound-wake.mjs): try again next tap.
+          delete clipBufs[id];
+          return null;
+        });
     }
     return clipBufs[id];
   }
