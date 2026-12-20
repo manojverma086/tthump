@@ -1,0 +1,218 @@
+/* =========================================================
+   Home page jungle: three friendly dinosaurs walk slowly along the
+   bottom of the home page, behind the play tiles (Dec 20, 2026).
+   Drawn by js/home-jungle.mjs with the art in js/jungle/dinos.mjs.
+
+   It never pushes or covers the tiles: it is fixed to the bottom of the
+   screen under them (z-index 0, the tiles are 1) and only the dinos
+   themselves take a tap. Every move is a CSS transform, so walking costs
+   the phone almost nothing, and it all stands still for "reduce motion".
+   ========================================================= */
+
+.splash--home.has-jungle { --jungle-h: clamp(92px, 17vh, 170px); }
+
+/* On a tall screen there is room below the tiles: lift the tiles and the
+   parents' link a little so the dinos walk in the open. On a short screen
+   nothing moves; the dinos peek out between and below the tiles. */
+@media (min-height: 700px) {
+  .splash--home.has-jungle { padding-bottom: max(16px, env(safe-area-inset-bottom), calc(var(--jungle-h) * 0.72)); }
+}
+@media (max-height: 560px) {
+  .splash--home.has-jungle { --jungle-h: clamp(64px, 20vh, 96px); }
+}
+
+.jungle {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--jungle-h, 120px);
+  z-index: 0;
+  pointer-events: none;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+/* ---------- the jungle itself ---------- */
+
+.jungle-back,
+.jungle-front { position: absolute; inset: 0; pointer-events: none; }
+
+.jungle-tree {
+  position: absolute;
+  bottom: 22%;
+  left: calc(var(--at) * 100%);
+  width: calc(var(--jungle-h) * 0.66);
+  height: calc(var(--jungle-h) * 1.1);
+}
+.jungle-tree svg,
+.jungle-fern svg { display: block; width: 100%; height: 100%; }
+
+.jungle-ground {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 40%;
+  background: linear-gradient(180deg, #79c96a 0%, #5da84f 55%, #4c8e40 100%);
+  border-radius: 50% 50% 0 0 / 34% 34% 0 0;
+  pointer-events: none;
+}
+
+.jungle-fern {
+  position: absolute;
+  bottom: -6%;
+  left: calc(var(--at) * 100%);
+  width: calc(var(--jungle-h) * 0.46);
+  height: calc(var(--jungle-h) * 0.32);
+  transform: translateX(-50%);
+}
+
+/* ---------- the dinos ---------- */
+
+/* One full-width track per dino; the track slides, the dino rides on its left end. */
+.dino-walk {
+  --dw: calc(var(--jungle-h) * 1.05 * var(--size));
+  position: absolute;
+  left: 0;
+  bottom: 9%;
+  width: 100%;
+  height: calc(var(--dw) * 0.833);
+  pointer-events: none;
+  animation: dino-walk var(--lap) linear var(--start) infinite;
+  will-change: transform;
+}
+
+.dino {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--dw);
+  height: calc(var(--dw) * 0.833);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.dino:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 18px; }
+
+/* Faces right while walking right, turns round at the end and walks back. */
+.dino-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: dino-turn var(--lap) linear var(--start) infinite;
+}
+
+.dino-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.dino-art .d-bob,
+.dino-art .d-tail,
+.dino-art .d-head,
+.dino-art .d-eyes,
+.dino-art .leg { transform-box: fill-box; }
+
+.dino-art .d-bob { transform-origin: 50% 100%; animation: dino-bob 0.5s ease-in-out infinite alternate; }
+.dino-art .leg { transform-origin: 50% 12%; animation: dino-step 0.5s ease-in-out infinite alternate; }
+.dino-art .leg-b { animation-delay: -0.5s; }
+.dino-art .d-tail { transform-origin: 100% 40%; animation: dino-tail 1.6s ease-in-out infinite alternate; }
+.dino-art .d-head { transform-origin: 20% 90%; animation: dino-nod 2.6s ease-in-out infinite alternate; }
+.dino-art .d-eyes { transform-origin: 50% 50%; animation: dino-blink 5.2s infinite; }
+.dino-art .d-eyes-happy,
+.dino-art .d-m-open { opacity: 0; }
+
+/* Not all in step. */
+.dino-walk--threehorn .d-eyes { animation-delay: -1.7s; }
+.dino-walk--little .d-eyes { animation-delay: -3.1s; }
+.dino-walk--little .d-bob,
+.dino-walk--little .leg { animation-duration: 0.36s; }
+.dino-walk--little .leg-b { animation-delay: -0.36s; }
+.dino-walk--longneck .d-bob,
+.dino-walk--longneck .leg { animation-duration: 0.7s; }
+.dino-walk--longneck .leg-b { animation-delay: -0.7s; }
+
+/* ---------- a tap: stop, smile, hop ---------- */
+
+.dino-walk.is-happy,
+.dino-walk.is-happy .dino-face,
+.dino-walk.is-happy .d-bob,
+.dino-walk.is-happy .leg,
+.dino-walk.is-happy .d-tail { animation-play-state: paused; }
+.dino-walk.is-happy .dino { animation: dino-hop 0.7s ease-out 2; }
+.dino-walk.is-happy .d-eyes,
+.dino-walk.is-happy .d-m-closed { opacity: 0; }
+.dino-walk.is-happy .d-eyes-happy,
+.dino-walk.is-happy .d-m-open { opacity: 1; }
+
+/* Its name, in a little cloud over its head: the family's first language big, the other under it. */
+.dino-name {
+  position: absolute;
+  left: calc(var(--dw) / 2);
+  bottom: calc(var(--dw) * 0.833 + 4px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 70vw;
+  padding: 6px 14px 7px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 0 rgba(61, 46, 92, 0.14);
+  color: var(--ink, #3d2e5c);
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.2;
+  opacity: 0;
+  transform: translateX(calc(-50% + var(--nudge, 0px))) scale(0.6);
+  transform-origin: 50% 100%;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+.dino-name-first { font-size: clamp(15px, 4.4vw, 20px); font-weight: 800; }
+.dino-name-second { font-size: clamp(12px, 3.4vw, 15px); font-weight: 700; }
+.dino-name-second:empty { display: none; }
+.dino-walk.is-named .dino-name { opacity: 1; transform: translateX(calc(-50% + var(--nudge, 0px))) scale(1); }
+
+/* ---------- moves ---------- */
+
+@keyframes dino-walk {
+  0%, 100% { transform: translateX(calc(var(--dw) * -0.3)); }
+  50% { transform: translateX(calc(100% - var(--dw) * 0.7)); }
+}
+@keyframes dino-turn {
+  0%, 49.6% { transform: scaleX(1); }
+  50.4%, 99.6% { transform: scaleX(-1); }
+  100% { transform: scaleX(1); }
+}
+@keyframes dino-bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes dino-step { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+@keyframes dino-tail { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+@keyframes dino-nod { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes dino-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes dino-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(0) scale(1.06, 0.92); }
+  50% { transform: translateY(-16%) scale(0.97, 1.04); }
+  82% { transform: translateY(0) scale(1.04, 0.95); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+/* Less motion: the dinos stand still in the ferns; a tap still makes them
+   smile and say their name, without the hop. */
+@media (prefers-reduced-motion: reduce) {
+  .dino-walk { animation: none; transform: translateX(calc((100% - var(--dw)) * var(--rest))); }
+  .dino-face { animation: none; transform: scaleX(var(--face, 1)); }
+  .dino-art .d-bob,
+  .dino-art .leg,
+  .dino-art .d-tail,
+  .dino-art .d-head,
+  .dino-art .d-eyes,
+  .dino-walk.is-happy .dino { animation: none; }
+  .dino-name { transition: none; }
+}

@@ -24,4 +24,12 @@ jobs:
           node-version: "20"
       - run: npm install --no-save --ignore-scripts playwright@1.49.1
       - run: npx playwright install --with-deps chromium
-      - run: node tests/browser/page-check.mjs --verbose
+      - run: node tests/browser/page-check.mjs --verbose --shots browser-shots
+      # Pictures of the home page on a few phone sizes, to look at in the run.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-page-pictures
+          path: browser-shots/
+          if-no-files-found: ignore
+          retention-days: 14
