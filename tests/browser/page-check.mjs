@@ -237,6 +237,7 @@ const PAGES = [
       await tracedTap(page, "#playGo", "Meadow play tap", 2500);
       for (let round = 0; round < 3; round++) {
         await tapAll(page, "#spots .spot", 4, 900);
+        await tapAll(page, "#diner", 4, 400); // the hungry friend's four tap moves
         await tapAll(page, "#tray .food", 2, 900);
         await tapAll(page, "#wand", 1, 900);
         await tapAll(page, "#visitor", 1, 900);

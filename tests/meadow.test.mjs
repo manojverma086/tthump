@@ -269,8 +269,8 @@ describe("animated characters", () => {
 describe("animal moves", () => {
   const cssFile = () => readFile(path.join(root, "meadow/characters.css"), "utf8");
 
-  it("takes turns: first tap, second tap, then first again", () => {
-    assert.deepEqual([1, 2, 3, 4].map(tapMoveFor), ["is-tap1", "is-tap2", "is-tap1", "is-tap2"]);
+  it("takes turns: first, second, third and fourth tap, then round again", () => {
+    assert.deepEqual([1, 2, 3, 4, 5].map(tapMoveFor), ["is-tap1", "is-tap2", "is-tap3", "is-tap4", "is-tap1"]);
     assert.equal(tapMoveFor(0), "is-tap1");
     assert.equal(tapMoveFor("x"), "is-tap1");
   });
@@ -287,11 +287,12 @@ describe("animal moves", () => {
 
   it("finishes every tap move in under a second", async () => {
     const css = await cssFile();
-    const rules = css.match(/\.is-tap[12][^{]*\{[^}]*\}/g) || [];
-    assert.ok(rules.length >= CHARACTER_IDS.length * 2);
+    const rules = css.match(/\.is-tap[1-4][^{]*\{[^}]*\}/g) || [];
+    assert.ok(rules.length >= CHARACTER_IDS.length * TAP_MOVES.length);
     for (const rule of rules) {
       const anim = rule.match(/animation:\s*([^;}]+)/);
       assert.ok(anim, rule);
+      if (/^none\b/.test(anim[1].trim())) continue; // the reduced-motion block keeps a move still
       const [, secs] = anim[1].match(/([\d.]+)s/);
       const parts = anim[1].trim().split(/\s+/);
       const count = Number(parts.find((p) => /^\d+$/.test(p)) || 1);

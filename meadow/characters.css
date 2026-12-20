@@ -145,7 +145,7 @@
    Pass 2: each animal's own blink, first-tap and second-tap moves.
    Tap moves are classes on the holder, set by tapMove() in
    js/characters.mjs the moment a finger lands: is-tap1 on the first
-   tap, is-tap2 on the next, then they take turns. They sit on top of
+   tap, is-tap2 on the next, then is-tap3 and is-tap4 (below). They sit on top of
    talking and happy, and every one is over in under a second.
    ========================================================= */
 
@@ -240,6 +240,166 @@
 @keyframes tap-ear-r { 0%, 100% { transform: rotate(0); } 40% { transform: rotate(20deg); } 75% { transform: rotate(-6deg); } }
 @keyframes tap-trunk-up { 0%, 100% { transform: rotate(0); } 45%, 70% { transform: rotate(-40deg); } }
 @keyframes tap-trunk-swing { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-28deg); } 60% { transform: rotate(18deg); } }
+
+
+/* =========================================================
+   Animation pass 2, part two: a third and a fourth tap move, so
+   repeated taps keep surprising (Dec 20, 2026). Taps go round
+   is-tap1 → is-tap2 → is-tap3 → is-tap4 → is-tap1 ... and each animal
+   has its own mix of a twirl, a happy wiggle and a sleepy yawn
+   (TAP_REACTIONS in js/characters.mjs). Every move is over in under
+   a second and only uses the animal's own parts.
+     twirl   turns round on the spot with a little lift
+     wiggle  squinty happy eyes, a big smile, a fast side-to-side wiggle
+     yawn    sleepy eyes, head back, mouth opens wide, then a smile
+   ========================================================= */
+
+/* ---------- third tap ---------- */
+
+.is-tap3 .ch-cow .bob { animation: tap-twirl 0.8s ease-in-out; }
+.is-tap3 .ch-cow .eyes { animation: ch-blink-now 0.3s ease-out 0.25s; }
+.is-tap3 .ch-cow .tail { animation: ch-wag 0.16s ease-in-out 5; }
+
+.is-tap3 .ch-dog .bob { animation: tap-twirl 0.8s ease-in-out; }
+.is-tap3 .ch-dog .eyes { animation: ch-blink-now 0.3s ease-out 0.25s; }
+.is-tap3 .ch-dog .tail { animation: ch-wag 0.16s ease-in-out 5; }
+
+.is-tap3 .ch-cat .bob { animation: tap-yawn-stretch 0.95s ease-in-out; }
+.is-tap3 .ch-cat .head { animation: tap-yawn-head 0.95s ease-in-out; }
+.is-tap3 .ch-cat .eyes { animation: tap-face-off 0.95s linear; }
+.is-tap3 .ch-cat .eyes-sleep { animation: tap-face-on 0.95s linear; }
+.is-tap3 .ch-cat .m-closed { animation: tap-yawn-shut 0.95s linear; }
+.is-tap3 .ch-cat .m-open { animation: tap-yawn-open 0.95s ease-in-out; }
+.is-tap3 .ch-cat .ear-l { animation: tap-ear-l 0.95s ease-in-out; }
+.is-tap3 .ch-cat .ear-r { animation: tap-ear-r 0.95s ease-in-out; }
+
+.is-tap3 .ch-crow .bob { animation: tap-wiggle 0.9s ease-in-out; }
+.is-tap3 .ch-crow .eyes { animation: tap-face-off 0.9s linear; }
+.is-tap3 .ch-crow .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-crow .m-closed { animation: tap-face-off 0.9s linear; }
+.is-tap3 .ch-crow .m-open { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-crow .tail { animation: ch-wag 0.15s ease-in-out 6; }
+.is-tap3 .ch-crow .wing { animation: ch-wing-flap 0.15s ease-in-out 6; }
+
+.is-tap3 .ch-parrot .bob { animation: tap-twirl 0.8s ease-in-out; }
+.is-tap3 .ch-parrot .eyes { animation: ch-blink-now 0.3s ease-out 0.25s; }
+.is-tap3 .ch-parrot .tail { animation: ch-wag 0.16s ease-in-out 5; }
+.is-tap3 .ch-parrot .wing { animation: ch-wing-flap 0.2s ease-in-out 4; }
+
+.is-tap3 .ch-monkey .bob { animation: tap-twirl 0.8s ease-in-out; }
+.is-tap3 .ch-monkey .eyes { animation: ch-blink-now 0.3s ease-out 0.25s; }
+.is-tap3 .ch-monkey .tail { animation: ch-wag 0.16s ease-in-out 5; }
+
+.is-tap3 .ch-elephant .bob { animation: tap-wiggle 0.9s ease-in-out; }
+.is-tap3 .ch-elephant .eyes { animation: tap-face-off 0.9s linear; }
+.is-tap3 .ch-elephant .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-elephant .m-closed { animation: tap-face-off 0.9s linear; }
+.is-tap3 .ch-elephant .m-open { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-elephant .tail { animation: ch-wag 0.15s ease-in-out 6; }
+.is-tap3 .ch-elephant .ear-l { animation: tap-ear-l 0.3s ease-in-out 3; }
+.is-tap3 .ch-elephant .ear-r { animation: tap-ear-r 0.3s ease-in-out 3; }
+.is-tap3 .ch-elephant .trunk { animation: tap-trunk-swing 0.9s ease-in-out; }
+
+.is-tap3 .ch-hen .bob { animation: tap-wiggle 0.9s ease-in-out; }
+.is-tap3 .ch-hen .eyes { animation: tap-face-off 0.9s linear; }
+.is-tap3 .ch-hen .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-hen .m-closed { animation: tap-face-off 0.9s linear; }
+.is-tap3 .ch-hen .m-open { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-hen .tail { animation: ch-wag 0.15s ease-in-out 6; }
+.is-tap3 .ch-hen .wing { animation: ch-wing-flap 0.15s ease-in-out 6; }
+
+/* ---------- fourth tap ---------- */
+
+.is-tap4 .ch-cow .bob { animation: tap-yawn-stretch 0.95s ease-in-out; }
+.is-tap4 .ch-cow .head { animation: tap-yawn-head 0.95s ease-in-out; }
+.is-tap4 .ch-cow .eyes { animation: tap-face-off 0.95s linear; }
+.is-tap4 .ch-cow .eyes-sleep { animation: tap-face-on 0.95s linear; }
+.is-tap4 .ch-cow .m-closed { animation: tap-yawn-shut 0.95s linear; }
+.is-tap4 .ch-cow .m-open { animation: tap-yawn-open 0.95s ease-in-out; }
+.is-tap4 .ch-cow .ear-l { animation: tap-ear-l 0.95s ease-in-out; }
+.is-tap4 .ch-cow .ear-r { animation: tap-ear-r 0.95s ease-in-out; }
+
+.is-tap4 .ch-dog .bob { animation: tap-wiggle 0.9s ease-in-out; }
+.is-tap4 .ch-dog .eyes { animation: tap-face-off 0.9s linear; }
+.is-tap4 .ch-dog .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-dog .m-closed { animation: tap-face-off 0.9s linear; }
+.is-tap4 .ch-dog .m-open { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-dog .tail { animation: ch-wag 0.15s ease-in-out 6; }
+.is-tap4 .ch-dog .ear-l { animation: tap-ear-l 0.3s ease-in-out 3; }
+.is-tap4 .ch-dog .ear-r { animation: tap-ear-r 0.3s ease-in-out 3; }
+
+.is-tap4 .ch-cat .bob { animation: tap-twirl 0.8s ease-in-out; }
+.is-tap4 .ch-cat .eyes { animation: ch-blink-now 0.3s ease-out 0.25s; }
+.is-tap4 .ch-cat .tail { animation: ch-wag 0.16s ease-in-out 5; }
+
+.is-tap4 .ch-crow .bob { animation: tap-twirl 0.8s ease-in-out; }
+.is-tap4 .ch-crow .eyes { animation: ch-blink-now 0.3s ease-out 0.25s; }
+.is-tap4 .ch-crow .tail { animation: ch-wag 0.16s ease-in-out 5; }
+.is-tap4 .ch-crow .wing { animation: ch-wing-flap 0.2s ease-in-out 4; }
+
+.is-tap4 .ch-parrot .bob { animation: tap-wiggle 0.9s ease-in-out; }
+.is-tap4 .ch-parrot .eyes { animation: tap-face-off 0.9s linear; }
+.is-tap4 .ch-parrot .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-parrot .m-closed { animation: tap-face-off 0.9s linear; }
+.is-tap4 .ch-parrot .m-open { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-parrot .tail { animation: ch-wag 0.15s ease-in-out 6; }
+.is-tap4 .ch-parrot .wing { animation: ch-wing-flap 0.15s ease-in-out 6; }
+
+.is-tap4 .ch-monkey .bob { animation: tap-wiggle 0.9s ease-in-out; }
+.is-tap4 .ch-monkey .eyes { animation: tap-face-off 0.9s linear; }
+.is-tap4 .ch-monkey .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-monkey .m-closed { animation: tap-face-off 0.9s linear; }
+.is-tap4 .ch-monkey .m-open { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-monkey .tail { animation: ch-wag 0.15s ease-in-out 6; }
+.is-tap4 .ch-monkey .ear-l { animation: tap-ear-l 0.3s ease-in-out 3; }
+.is-tap4 .ch-monkey .ear-r { animation: tap-ear-r 0.3s ease-in-out 3; }
+
+.is-tap4 .ch-elephant .bob { animation: tap-yawn-stretch 0.95s ease-in-out; }
+.is-tap4 .ch-elephant .head { animation: tap-yawn-head 0.95s ease-in-out; }
+.is-tap4 .ch-elephant .eyes { animation: tap-face-off 0.95s linear; }
+.is-tap4 .ch-elephant .eyes-sleep { animation: tap-face-on 0.95s linear; }
+.is-tap4 .ch-elephant .m-closed { animation: tap-yawn-shut 0.95s linear; }
+.is-tap4 .ch-elephant .m-open { animation: tap-yawn-open 0.95s ease-in-out; }
+.is-tap4 .ch-elephant .ear-l { animation: tap-ear-l 0.95s ease-in-out; }
+.is-tap4 .ch-elephant .ear-r { animation: tap-ear-r 0.95s ease-in-out; }
+.is-tap4 .ch-elephant .trunk { animation: tap-trunk-up 0.95s ease-in-out; }
+
+.is-tap4 .ch-hen .bob { animation: tap-twirl 0.8s ease-in-out; }
+.is-tap4 .ch-hen .eyes { animation: ch-blink-now 0.3s ease-out 0.25s; }
+.is-tap4 .ch-hen .tail { animation: ch-wag 0.16s ease-in-out 5; }
+.is-tap4 .ch-hen .wing { animation: ch-wing-flap 0.2s ease-in-out 4; }
+
+@keyframes tap-twirl {
+  0%, 100% { transform: none; }
+  15% { transform: translateY(2%) scale(1.05, 0.94); }
+  32% { transform: translateY(-8%) scaleX(0.1); }
+  50% { transform: translateY(-11%) scaleX(-1); }
+  68% { transform: translateY(-8%) scaleX(0.1); }
+  86% { transform: translateY(0) scale(1.05, 0.95); }
+}
+@keyframes tap-wiggle {
+  0%, 100% { transform: rotate(0); }
+  12%, 37%, 62% { transform: rotate(-7deg); }
+  25%, 50%, 75% { transform: rotate(7deg); }
+  88% { transform: rotate(-2deg); }
+}
+@keyframes tap-yawn-stretch { 0%, 100% { transform: none; } 30%, 70% { transform: scale(0.97, 1.05); } }
+@keyframes tap-yawn-head { 0%, 100% { transform: rotate(0); } 30%, 70% { transform: rotate(-9deg) translateY(-3px); } }
+/* Face swaps: the plain eyes (or the closed mouth) hide for the whole move and the
+   happy or sleepy ones show; when the move ends the animal's own state takes over again. */
+@keyframes tap-face-off { 0%, 100% { opacity: 0; } }
+@keyframes tap-face-on { 0%, 100% { opacity: 1; } }
+@keyframes tap-yawn-open { 0%, 12%, 85%, 100% { opacity: 0; } 25%, 70% { opacity: 1; } }
+@keyframes tap-yawn-shut { 0%, 12%, 85%, 100% { opacity: 1; } 25%, 70% { opacity: 0; } }
+
+/* Less motion: the twirl, wiggle and yawn keep still, and the face stays as it is. */
+@media (prefers-reduced-motion: reduce) {
+  .is-tap3 .ch .eyes, .is-tap4 .ch .eyes,
+  .is-tap3 .ch .eyes-happy, .is-tap4 .ch .eyes-happy,
+  .is-tap3 .ch .eyes-sleep, .is-tap4 .ch .eyes-sleep,
+  .is-tap3 .ch .m-open, .is-tap4 .ch .m-open,
+  .is-tap3 .ch .m-closed, .is-tap4 .ch .m-closed { animation: none !important; }
+}
 
 
 /* =========================================================

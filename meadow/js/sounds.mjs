@@ -64,6 +64,49 @@ export function giggleNotes(id) {
   }));
 }
 
+const inRange = (f) => round(Math.min(MAX_FREQ, Math.max(MIN_FREQ, f)));
+
+/** A twirl's "wheee": one bright glide up, then a tiny sparkle on top. */
+export function wheeNotes(id) {
+  const { base, wave } = voiceOf(id);
+  return [
+    { freq: inRange(base * 1.2), to: inRange(base * 2), start: 0, dur: 0.3, gain: 0.11, wave, attack: 0.02 },
+    { freq: inRange(base * 2.2), to: inRange(base * 2.4), start: 0.3, dur: 0.09, gain: 0.07, wave: "sine", attack: 0.012 }
+  ];
+}
+
+/** A happy wiggle's trill: four quick hops between two friendly notes. */
+export function trillNotes(id) {
+  const { base, wave } = voiceOf(id);
+  return [1.5, 1.8, 1.5, 1.8].map((m, i) => ({
+    freq: inRange(base * m),
+    to: inRange(base * m * 1.05),
+    start: round(i * 0.08),
+    dur: 0.065,
+    gain: round(0.1 - i * 0.01),
+    wave,
+    attack: 0.012
+  }));
+}
+
+/** A sleepy yawn: a soft "aaah" sliding down, then a small "mm". Quieter than a giggle. */
+export function yawnNotes(id) {
+  const { base, wave } = voiceOf(id);
+  return [
+    { freq: inRange(base * 1.5), to: inRange(base * 0.95), start: 0, dur: 0.42, gain: 0.09, wave, attack: 0.06 },
+    { freq: inRange(base * 1.05), to: inRange(base * 0.95), start: 0.44, dur: 0.12, gain: 0.05, wave: "sine", attack: 0.02 }
+  ];
+}
+
+/** The notes for a tap reaction's sound name (see TAP_REACTIONS in characters.mjs). */
+export function reactionNotes(sound, id) {
+  if (sound === "giggle") return giggleNotes(id);
+  if (sound === "whee") return wheeNotes(id);
+  if (sound === "trill") return trillNotes(id);
+  if (sound === "yawn") return yawnNotes(id);
+  return tapNotes(id);
+}
+
 /** How long a list of notes lasts, in seconds. */
 export function notesLength(notes) {
   return notes.reduce((end, n) => Math.max(end, n.start + n.dur), 0);

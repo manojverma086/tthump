@@ -73,7 +73,7 @@ import {
   CLOUD_HINT_MS
 } from "./logic.mjs?v=14";
 import { doubleTapGate } from "./gate.mjs?v=2";
-import { characterSVG, setState, tapMove } from "./characters.mjs?v=2";
+import { characterSVG, setState, tapMove, tapReaction, TAP_MOVES } from "./characters.mjs?v=3";
 import { sceneryArt, skyArt } from "./scenery.mjs?v=1";
 import {
   VISITOR_KEY,
@@ -137,8 +137,9 @@ import {
   dripNotes,
   rainbowNotes,
   kiteNotes,
+  reactionNotes,
   notesLength
-} from "./sounds.mjs?v=8";
+} from "./sounds.mjs?v=9";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -576,11 +577,17 @@ function playSyllables(syllables) {
   }
 }
 
-const GIGGLE_MS = 470; // the giggle finishes before the narrator starts
-
-/** The sound for a tap move: a soft boop on a first tap, a giggle on a second. */
+/**
+ * The sound for a tap move, from the animal's own reaction (TAP_REACTIONS in
+ * characters.mjs): a soft boop, a giggle, a "wheee", a trill or a yawn, all
+ * made in code. Returns how long to wait before the narrator speaks (ms):
+ * nothing after the quick boop, otherwise until the sound has finished.
+ */
 function tapSound(id, move) {
-  playNotes(move === "is-tap2" ? giggleNotes(id) : tapNotes(id));
+  const { sound } = tapReaction(id, move);
+  const notes = reactionNotes(sound, id);
+  playNotes(notes);
+  return sound === "boop" ? 0 : Math.ceil(notesLength(notes) * 1000) + 15;
 }
 
 /* ---------------- screens ---------------- */
@@ -683,7 +690,7 @@ function hideNextAnimal(announce) {
     el.querySelectorAll(".buddy").forEach((b) => b.remove());
     const peeker = el.querySelector(".peeker");
     setState(peeker, null);
-    peeker.classList.remove("is-tap1", "is-tap2", "is-lifted", ...SURPRISE_MOVES);
+    peeker.classList.remove(...TAP_MOVES, "is-lifted", ...SURPRISE_MOVES);
     peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
   peekCaption.textContent = "";
@@ -760,9 +767,8 @@ async function tapSpot(i) {
     peek.lastTapAt = Date.now();
     peek.busySince = peek.lastTapAt;
     replay(el, "wiggle");
-    const move = tapMove(peeker);
-    tapSound(a.id, move);
-    friendSays([...(move === "is-tap2" ? [{ pause: GIGGLE_MS }] : []), ...saysLines(a, turnLangs())], peeker);
+    const pause = tapSound(a.id, tapMove(peeker));
+    friendSays([...(pause ? [{ pause }] : []), ...saysLines(a, turnLangs())], peeker);
     planLeave();
     return;
   }
