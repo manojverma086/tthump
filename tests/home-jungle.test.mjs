@@ -192,6 +192,10 @@ describe("home page dino jungle: sounds and names", () => {
     // A tapped dino stands still to smile (the browser check measures this).
     assert.match(src, /hold\(walk, true\);/);
     assert.match(src, /if \(stop\) a\.pause\(\);/);
+    // Older iPhones don't know :focus-visible; asking would throw and freeze a dino.
+    assert.match(src, /CSS\?\.supports\?\.\("selector\(:focus-visible\)"\)/);
+    // The name cloud never reaches up behind the words or the parents' link.
+    assert.match(src, /if \(top < ceiling\)/);
     assert.ok(HAPPY_MS >= 1000 && HAPPY_MS <= 2500);
     assert.equal(NAME_MS, HAPPY_MS, "the name never rides off on a walking dino");
   });
@@ -271,7 +275,8 @@ describe("home page dino jungle: never in the way", () => {
     const calm = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     assert.match(calm, /\.dino-walk \{ animation: none; transform: translateX\(calc\(\(100vw - var\(--dw\)\) \* var\(--rest\)\)\); \}/);
     assert.match(calm, /\.dino-face \{ animation: none;/);
-    assert.match(calm, /\.dino-walk\.is-happy \.dino[\s,]/, "no hop either");
+    assert.match(calm, /\.dino-walk\.is-happy \.dino-waddle \{ animation: none; \}/, "no hop either");
+    assert.match(css, /\.dino-walk\.is-happy \.dino-waddle \{ animation: dino-hop/, "the hop is on the picture, so a long press stays on the button");
   });
 
   it("the browser check opens the home page on small phones and taps the dinos", async () => {

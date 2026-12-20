@@ -245,7 +245,9 @@ function cheer(btn) {
    animations themselves: a CSS animation-play-state change alone did not
    stop the walk in Chrome (the browser check saw dinos keep walking). */
 const WALKING = /^dino-(walk|turn|waddle)$/;
-const keyboardFocus = (walk) => !!walk.querySelector(".dino:focus-visible");
+// :focus-visible is new in Safari 15.4; asking for it on older phones would throw.
+const FOCUS_VISIBLE = window.CSS?.supports?.("selector(:focus-visible)") ? ".dino:focus-visible" : null;
+const keyboardFocus = (walk) => !!FOCUS_VISIBLE && !!walk.querySelector(FOCUS_VISIBLE);
 function hold(walk, stop) {
   for (const a of walk.getAnimations ? walk.getAnimations({ subtree: true }) : []) {
     if (!WALKING.test(a.animationName || "")) continue;
@@ -257,14 +259,24 @@ function hold(walk, stop) {
 const afterFrame = (fn) => requestAnimationFrame(() => setTimeout(fn, 0));
 
 /* The name cloud goes over the dino's head, slid in from the edge so all of
-   it is on screen, and only then shows. */
+   it is on screen. If that would reach the words or the parents' link above
+   the jungle, it sits lower, beside the dino's head instead. */
 function showName(walk, name) {
   const clip = jungle.firstElementChild.getBoundingClientRect();
   const dino = walk.getBoundingClientRect();
   const w = name.offsetWidth;
-  const left = Math.min(Math.max(dino.left + dino.width / 2 - w / 2, 8), Math.max(8, innerWidth - 8 - w));
+  const h = name.offsetHeight;
+  const ceiling = Math.max(...content().map((el) => el.getBoundingClientRect().bottom)) + 6;
+  const fits = (x) => Math.min(Math.max(x, 8), Math.max(8, innerWidth - 8 - w));
+  let left = fits(dino.left + dino.width / 2 - w / 2);
+  let top = dino.top - 4 - h;
+  if (top < ceiling) {
+    top = Math.max(ceiling, Math.min(dino.top, clip.bottom - h - 4));
+    // Beside the head, on whichever side has room.
+    left = dino.right + 4 + w <= innerWidth - 8 ? dino.right + 4 : fits(dino.left - 4 - w);
+  }
   name.style.left = Math.round(left - clip.left) + "px";
-  name.style.bottom = Math.round(clip.bottom - dino.top + 4) + "px";
+  name.style.bottom = Math.round(clip.bottom - top - h) + "px";
   name.classList.add("is-named");
 }
 
@@ -300,8 +312,7 @@ if (jungle && splash) {
   if ("ResizeObserver" in window) {
     const ro = new ResizeObserver(() => fit());
     ro.observe(splash, { box: "border-box" });
-    const areas = splash.querySelector(".play-areas");
-    if (areas) ro.observe(areas, { box: "border-box" });
+    for (const el of content()) ro.observe(el, { box: "border-box" });
   }
   addEventListener("resize", fit);
   document.fonts?.ready?.then(fit).catch(() => {});
@@ -316,6 +327,9 @@ if (jungle && splash) {
     if (walk && !walk.classList.contains("is-happy")) hold(walk, false);
   });
   jungle.addEventListener("click", onClick);
-  for (const tile of document.querySelectorAll(".play-tile")) tile.addEventListener("pointerdown", hush, { passive: true });
+  for (const tile of document.querySelectorAll(".play-tile")) {
+    tile.addEventListener("pointerdown", hush, { passive: true });
+    tile.addEventListener("click", hush); // a keyboard press has no pointerdown
+  }
   addEventListener("pagehide", hush);
 }

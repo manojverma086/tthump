@@ -306,8 +306,14 @@ async function tapDino(page, id) {
     const dino = document.querySelector(`.dino[data-dino="${id}"]`);
     const name = document.querySelector(`.dino-name[data-for="${id}"]`);
     const r = name.getBoundingClientRect();
-    return { x: dino.getBoundingClientRect().left, named: name.classList.contains("is-named"), left: r.left, right: r.right, w: innerWidth };
+    const splash = document.getElementById("splash");
+    const jungle = document.getElementById("jungle");
+    const above = [...splash.children].filter((el) => el !== jungle && !el.classList.contains("splash-sky") && el.getClientRects().length);
+    const ceiling = Math.max(...above.map((el) => el.getBoundingClientRect().bottom));
+    return { x: dino.getBoundingClientRect().left, named: name.classList.contains("is-named"), left: r.left, right: r.right, top: r.top, ceiling, w: innerWidth };
   }, id);
+  if (after.named && after.top < after.ceiling)
+    PROBLEMS_NOW.push(`home: the ${id} dino's name reaches up behind the words above (${Math.round(after.top)} < ${Math.round(after.ceiling)})`);
   if (Math.abs(after.x - at) > 3) PROBLEMS_NOW.push(`home: the ${id} dino kept walking after a tap (${Math.round(after.x - at)} px)`);
   if (!after.named) PROBLEMS_NOW.push(`home: the ${id} dino's name did not show after a tap`);
   else if (after.left < -1 || after.right > after.w + 1)
@@ -372,14 +378,14 @@ const PAGES = [
     async play(page, problems) {
       await checkHomeLayout(page, problems);
       const moving = await page.evaluate(() =>
-        [...document.querySelectorAll("#jungle .dino-walk, #jungle .dino-face, #jungle .dino-art *")].reduce((n, el) => n + el.getAnimations().length, 0)
+        [...document.querySelectorAll("#jungle .dino-walk, #jungle .dino-face, #jungle .dino-waddle, #jungle .dino-art *")].reduce((n, el) => n + el.getAnimations().length, 0)
       );
       if (moving) problems.push(`home with less motion: ${moving} dino animations still running`);
       let tapped = 0;
       for (const id of ["longneck", "threehorn", "little"]) if (await tapDino(page, id)) tapped++;
       if (!tapped) problems.push("home with less motion: no dino could be tapped");
       const hopping = await page.evaluate(() =>
-        [...document.querySelectorAll("#jungle .dino")].reduce((n, el) => n + el.getAnimations().length, 0)
+        [...document.querySelectorAll("#jungle .dino, #jungle .dino-waddle")].reduce((n, el) => n + el.getAnimations().length, 0)
       );
       if (hopping) problems.push("home with less motion: a tapped dino still hops");
       await stillHome(page, problems);
