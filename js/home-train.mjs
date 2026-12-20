@@ -37,6 +37,8 @@ import { tapNotes, clipLevelGain, CLIP_MOODS } from "../meadow/js/sounds.mjs?v=9
 
 /** With less motion the train fades in and out this fast (jungle.css). */
 const CALM_FADE_MS = 300;
+/** A drive ends when its animation does; this long after, a timer makes sure. */
+const DRIVE_SLACK_MS = 600;
 const soundOf = Object.fromEntries(ANIMALS.map((a) => [a.id, a.sound]));
 
 /**
@@ -107,25 +109,45 @@ export function startTrain(jungle, kit) {
   const jungleH = () => parseFloat(getComputedStyle(jungle).height) || 0;
   const canCome = () => !gone && jungle.isConnected && !jungle.hidden && !document.hidden && trainFits(jungleH());
 
+  /* The next train is built ahead, while nothing else is happening, so
+     its arrival only puts it on the page. */
+  let next = null;
+  function prepare() {
+    if (next || gone) return;
+    const riders = ridersFor(order, seated, coachesFor(innerWidth));
+    next = { riders, el: draw(riders) };
+  }
+  const prepareSoon = () => setTimeout(prepare, 1000);
+
   function arrive() {
-    if (!jungle.isConnected) gone = true; // A to Z took the home screen away: no more trains
+    if (!jungle.isConnected) return goAway(); // A to Z took the home screen away: no more trains
     if (gone) return;
     if (!canCome()) return later(arrive, 3000);
-    const riders = ridersFor(order, seated, coachesFor(innerWidth));
+    // Built for another screen width (the phone was turned): build it again.
+    if (next && next.riders.length !== coachesFor(innerWidth)) next = null;
+    prepare();
+    const riders = next.riders;
+    train = next.el;
+    next = null;
     seated += riders.length;
     // Each rider's call, read before the first tap (the game's own clips, on this site).
     for (const id of riders) readClip(id);
-    train = draw(riders);
     front.after(train); // in front of the ferns, under the dinos' name clouds
     lastTapAt = null;
     if (calm.matches) return stop();
     stage = "arriving";
+    train.addEventListener("animationend", (e) => {
+      // The drive itself, not a puff or a bob inside it.
+      if (e.target !== e.currentTarget) return;
+      if (stage === "arriving") stop();
+      else if (stage === "leaving") away();
+    });
     train.classList.add("is-arriving");
-    later(stop, TRAIN_ARRIVE_MS);
+    later(stop, TRAIN_ARRIVE_MS + DRIVE_SLACK_MS); // in case the drive's end is never seen
   }
 
   function stop() {
-    if (!train) return;
+    if (!train || stage === "stopped") return;
     stage = "stopped";
     stoppedAt = Date.now();
     train.classList.remove("is-arriving");
@@ -149,21 +171,34 @@ export function startTrain(jungle, kit) {
     }
     for (const btn of train.querySelectorAll(".train-btn.is-up")) btn.classList.remove("is-up", "is-named");
     if (train.contains(document.activeElement)) document.activeElement.blur();
+    // Leaving: taps no longer hold it, and a fading train takes no taps (jungle.css).
+    stage = "leaving";
     if (calm.matches) {
       train.classList.add("is-fading");
       return later(away, CALM_FADE_MS);
     }
-    stage = "leaving";
     train.classList.remove("is-stopped");
     train.classList.add("is-leaving");
-    later(away, TRAIN_LEAVE_MS);
+    later(away, TRAIN_LEAVE_MS + DRIVE_SLACK_MS); // in case the drive's end is never seen
   }
 
   function away() {
+    if (stage === "away") return;
     if (train) train.remove();
     train = null;
     stage = "away";
     later(arrive, trainGap());
+    prepareSoon();
+  }
+
+  /* The home screen is gone for good: no more trains, and the calls are let go. */
+  function goAway() {
+    gone = true;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+    for (const id of Object.keys(clipBufs)) delete clipBufs[id];
+    for (const id of Object.keys(clipBytes)) delete clipBytes[id];
+    next = null;
   }
 
   // :focus-visible is new in Safari 15.4; asking for it on older phones would throw.
@@ -319,11 +354,13 @@ export function startTrain(jungle, kit) {
   });
 
   // Away from the page: no train is waiting when the child comes back to an empty screen.
-  document.addEventListener("visibilitychange", () => {
+  function onVisible() {
     if (!document.hidden && stage === "away") later(arrive, TRAIN_FIRST_MS);
-  });
+  }
+  document.addEventListener("visibilitychange", onVisible);
 
   later(arrive, TRAIN_FIRST_MS);
+  prepareSoon();
 
   /* Going to a play area stops a call mid-moo, and the name after it. */
   return function hush() {

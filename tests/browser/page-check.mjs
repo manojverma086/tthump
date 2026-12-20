@@ -427,13 +427,17 @@ const PAGES = [
     url: "/",
     async play(page, problems) {
       await checkHomeLayout(page, problems);
+      // The first train comes about 12 s after the page opens: tap it first,
+      // so a slow run can't miss it and wait for the next one.
+      await checkTrain(page, problems);
+      // Then let it go on its way, so the dinos are all in view again.
+      await page.waitForSelector(".train", { state: "detached", timeout: 40000 }).catch(() => problems.push("home: the train never left"));
       // Tap the walking dinos, but only where nothing else is on top.
       let tapped = 0;
       for (let round = 0; round < 3; round++) {
         for (const id of ["longneck", "threehorn", "little"]) if (await tapDino(page, id)) tapped++;
       }
       if (!tapped) problems.push("home: no dino could be tapped on a 412x860 phone");
-      await checkTrain(page, problems);
       const named = await page.$$eval(".dino-name.is-named, .dino-walk.is-happy", (els) => els.length).catch(() => 0);
       LOG.push(`  dino taps: ${tapped}; dinos happy or named after the last taps: ${named}`);
       await stillHome(page, problems);

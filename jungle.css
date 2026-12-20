@@ -39,7 +39,7 @@
 /* ---------- the jungle itself ---------- */
 
 .jungle-back,
-.jungle-front { position: absolute; inset: 0; pointer-events: none; }
+.jungle-front { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
 
 .jungle-tree {
   position: absolute;
@@ -89,7 +89,8 @@
 
 .dino {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
   width: 100%;
   height: 100%;
   margin: 0;
@@ -281,7 +282,7 @@
 .train-btn[data-car="engine"] { height: var(--tu); }
 .train-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 14px; }
 
-.car-bob { position: absolute; inset: 0; display: block; transform-origin: 50% 100%; }
+.car-bob { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: block; transform-origin: 50% 100%; }
 .train.is-arriving .car-bob,
 .train.is-leaving .car-bob { animation: car-chug 0.36s ease-in-out infinite; }
 .train-car:nth-child(2n) .car-bob { animation-delay: -0.18s; }
@@ -391,6 +392,7 @@
   .train.is-arriving,
   .train.is-leaving { animation: train-fade-in 0.3s ease-out; transform: translateX(var(--stop)); }
   .train.is-fading { opacity: 0; transition: opacity 0.3s ease-in; }
+  .train.is-fading .train-btn { pointer-events: none; }
   .train .car-bob,
   .train-btn[data-car="engine"].is-up .car-bob,
   .train-btn.is-up .train-puff i { animation: none; }

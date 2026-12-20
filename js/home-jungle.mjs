@@ -286,6 +286,7 @@ function showName(walk, name) {
 /* What it sounds like: on the click, which every phone counts as a real tap for sound and speech. */
 function speak(btn) {
   if (!jungle.isConnected) return;
+  if (hushTrain) hushTrain(); // a rider's call and name give way to the dino
   const id = btn.dataset.dino;
   if (ensureAudio()) playNotes(id, dinoNotes(id));
   const prefs = settings();

@@ -117,7 +117,11 @@ describe("train of friends: on the page", () => {
     // The name after a call never comes once the child has gone to play something else.
     assert.match(src, /return function hush\(\) \{\n    callToken\+\+;\n    clearTimeout\(nameTimer\);\n    quiet\(\);/);
     // No more trains once A to Z has taken the home screen away.
-    assert.match(src, /if \(!jungle\.isConnected\) gone = true;/);
+    assert.match(src, /if \(!jungle\.isConnected\) return goAway\(\);/);
+    const goAway = src.slice(src.indexOf("function goAway()"), src.indexOf("\n  }\n", src.indexOf("function goAway()")));
+    assert.match(goAway, /gone = true;/);
+    assert.match(goAway, /document\.removeEventListener\("visibilitychange", onVisible\);/, "lets go of the page");
+    assert.match(goAway, /delete clipBufs\[id\]/, "and of the decoded calls");
     assert.match(src, /const canCome = \(\) => !gone && jungle\.isConnected && !jungle\.hidden && !document\.hidden && trainFits\(jungleH\(\)\);/);
   });
 });
