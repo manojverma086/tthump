@@ -25,6 +25,9 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.49.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser/page-check.mjs --verbose --shots browser-shots
+      - name: TEMP print pictures
+        if: always()
+        run: for f in browser-shots/home-360x640.png browser-shots/home-412x860.png browser-shots/home-740x360.png; do echo "SHOT $f $(base64 -w0 "$f")"; done
       # Pictures of the home page on a few phone sizes, to look at in the run.
       - uses: actions/upload-artifact@v4
         if: always()
