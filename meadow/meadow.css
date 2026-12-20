@@ -350,6 +350,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .spot.reveal .cover { animation: squash 0.4s ease; }
 .spot.rustle .cover { animation: rustle 0.45s ease; }
+/* Hide and seek (js/hideseek.mjs): the hiding friend's tail peeks out
+   beside its hiding place, wagging now and then. Only the bottom right of
+   its picture shows, where every friend's tail is. */
+.spot.peeking .peeker {
+  opacity: 1;
+  transform: translate(-8%, 16%) scale(0.86);
+  clip-path: inset(48% 2% 0 56%);
+  animation: tail-peek 2.4s ease-in-out infinite;
+}
+@keyframes tail-peek {
+  0%, 70%, 100% { transform: translate(-8%, 16%) scale(0.86) rotate(0deg); }
+  78% { transform: translate(-6%, 14%) scale(0.86) rotate(-7deg); }
+  88% { transform: translate(-7%, 15%) scale(0.86) rotate(6deg); }
+}
 .spot.hint .cover { animation: rustle 0.6s ease 2; }
 .spot.hint .peeker { opacity: 1; transform: translate(-50%, 0%) scale(0.55); }
 .spot.wiggle .peeker { animation: wiggle 0.5s ease; }

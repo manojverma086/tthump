@@ -410,9 +410,18 @@ const PAGES = [
   {
     name: "Meadow Day",
     url: "/meadow/",
-    async play(page) {
+    async play(page, problems) {
       await expectScreen(page, "!document.getElementById('meadow').hidden && document.querySelectorAll('#spots .spot').length > 0");
       await tracedTap(page, "#playGo", "Meadow play tap", 2500);
+      // The first round of a visit is hide and seek: one friend's tail peeks
+      // out beside its hiding place, and a tap there finds it.
+      const peeking = await page.$$eval("#spots .spot.peeking", (els) => els.length);
+      if (peeking !== 1) problems.push(`meadow: the first round should be hide and seek with one tail peeking out (found ${peeking})`);
+      else {
+        await tapAll(page, "#spots .spot.peeking", 1, 1200);
+        const found = await page.$$eval("#spots .spot.reveal", (els) => els.length);
+        if (!found) problems.push("meadow: tapping the hiding place with the tail did not find the friend");
+      }
       for (let round = 0; round < 3; round++) {
         await tapAll(page, "#spots .spot", 4, 900);
         await tapAll(page, "#spots .spot.reveal", 4, 400); // a found friend's four tap moves

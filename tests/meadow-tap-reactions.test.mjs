@@ -311,11 +311,11 @@ describe("tap reactions: fast on a cheap phone", () => {
 
   it("ships the new files to phones: cache and file versions bumped together", async () => {
     const [sw, html, app] = await Promise.all([read("meadow/sw.js"), read("meadow/index.html"), read("meadow/js/app.mjs")]);
-    assert.match(sw, /const CACHE = "meadow-day-v31";/);
+    assert.match(sw, /const CACHE = "meadow-day-v32";/);
     assert.ok(sw.includes('"./characters.css?v=5"') && html.includes('href="characters.css?v=5"'));
     assert.ok(sw.includes('"./js/characters.mjs?v=3"') && app.includes('"./characters.mjs?v=3"'));
     assert.ok(sw.includes('"./js/sounds.mjs?v=9"') && app.includes('"./sounds.mjs?v=9"'));
-    assert.ok(sw.includes('"./js/app.mjs?v=28"') && html.includes("js/app.mjs?v=28"));
+    assert.ok(sw.includes('"./js/app.mjs?v=29"') && html.includes("js/app.mjs?v=29"));
     // The other pages that share the animals load the same new versions.
     for (const f of ["index.html", "dhol/index.html", "rhymes/index.html"]) {
       assert.match(await read(f), /characters\.css\?v=5/, f);
