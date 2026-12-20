@@ -8,10 +8,11 @@
        request on the page, and
      - how long each tap takes to show its reaction (the next frame after
        the tap, and the browser's own Event Timing figure).
-   Home is also opened on a small phone, an older iPhone and a phone on its
-   side, to check the four play tiles stay fully on screen with nothing (the
-   dino jungle included) on top of them. With --shots <folder> it saves a
-   picture of the home page at each size.
+   Home is also opened on smaller and shorter phones, a phone on its side
+   and with "reduce motion", to check the four play tiles stay fully on
+   screen with nothing on top of them, and that no walking dino ever comes
+   within reach of a tile, the words or the parents' link. With --shots
+   <folder> it saves a picture of the home page at each size.
 
    Only the site's own files are served, from this folder. Any request to
    another address is blocked and reported, so the check also proves the
@@ -212,11 +213,16 @@ async function tapAll(page, selector, max, gap = 700) {
 }
 
 /* Home: every play tile is fully on screen, and nothing (the dino jungle
-   included) sits on top of any part of it. */
+   included) sits on top of any part of it. Then the walk is stopped at
+   eight points along each dino's way, and at each one no dino (with room
+   for its hop) may reach a tile, a line of words or the parents' link. */
 async function checkHomeLayout(page, problems) {
-  await page.waitForSelector("#jungle .dino", { timeout: 5000 }).catch(() => problems.push("home: the dinos did not appear"));
-  const issues = await page.evaluate(() => {
+  await page.waitForSelector("#jungle .dino", { state: "attached", timeout: 5000 }).catch(() => problems.push("home: the dinos did not appear"));
+  await sleep(300);
+  const issues = await page.evaluate(async () => {
     const out = [];
+    const splash = document.getElementById("splash");
+    const jungle = document.getElementById("jungle");
     for (const tile of document.querySelectorAll(".play-tile")) {
       const r = tile.getBoundingClientRect();
       const name = tile.id || tile.className;
@@ -229,16 +235,53 @@ async function checkHomeLayout(page, problems) {
         if (!hit || !tile.contains(hit)) out.push(`${name} is covered at ${fx},${fy} by ${hit ? hit.className || hit.tagName : "nothing"}`);
       }
     }
-    return out;
+    if (!jungle || jungle.hidden) {
+      out.push(`note: no room for the jungle at ${innerWidth}x${innerHeight}, so it is hidden`);
+      return out;
+    }
+    const content = [...splash.children].filter(
+      (el) => el !== jungle && !el.classList.contains("splash-sky") && el.getClientRects().length
+    );
+    const anims = jungle.getAnimations({ subtree: true });
+    const walks = anims.filter((a) => a.animationName === "dino-walk");
+    const frames = walks.length ? 8 : 1;
+    for (let f = 0; f < frames; f++) {
+      for (const a of walks) {
+        a.pause();
+        a.currentTime = (a.effect.getComputedTiming().duration * f) / frames;
+      }
+      for (const dino of jungle.querySelectorAll(".dino")) {
+        const d = dino.getBoundingClientRect();
+        if (!d.width) continue;
+        const top = d.top - d.height * 0.16 - 8; // its hop, and a little room
+        for (const el of content) {
+          const c = el.getBoundingClientRect();
+          if (d.left < c.right && d.right > c.left && top < c.bottom && d.bottom > c.top) {
+            out.push(`the ${dino.dataset.dino} dino comes within reach of ${el.id || el.className} (step ${f + 1} of ${frames})`);
+          }
+        }
+      }
+    }
+    for (const a of walks) a.play();
+    return [...new Set(out)];
   });
-  for (const i of issues) problems.push("home layout: " + i);
+  for (const i of issues) {
+    if (i.startsWith("note:")) LOG.push("  " + i.slice(6));
+    else problems.push("home layout: " + i);
+  }
+}
+
+/* After tapping dinos, still on the home page with nothing opened. */
+async function stillHome(page, problems) {
+  const where = await page.evaluate(() => ({ path: location.pathname, splash: !!document.getElementById("splash") }));
+  if (where.path !== "/" || !where.splash) problems.push(`home: tapping dinos left the home page (${where.path})`);
 }
 
 /* Taps a dino where it shows, never where a tile or link is on top of it. */
 async function tapDino(page, id) {
   const spot = await page.evaluate((id) => {
     const btn = document.querySelector(`.dino[data-dino="${id}"]`);
-    if (!btn) return null;
+    if (!btn || btn.closest("[hidden]")) return null;
     const r = btn.getBoundingClientRect();
     for (const [fx, fy] of [[0.5, 0.6], [0.3, 0.6], [0.7, 0.6], [0.5, 0.85], [0.2, 0.85], [0.8, 0.85]]) {
       const x = r.left + r.width * fx;
@@ -274,21 +317,26 @@ const PAGES = [
     url: "/",
     async play(page, problems) {
       await checkHomeLayout(page, problems);
-      // Tap the walking dinos, but only where nothing else is on top
-      // (a tap on a play tile there would leave the page).
+      // Tap the walking dinos, but only where nothing else is on top.
+      let tapped = 0;
       for (let round = 0; round < 3; round++) {
-        for (const id of ["longneck", "threehorn", "little"]) await tapDino(page, id);
+        for (const id of ["longneck", "threehorn", "little"]) if (await tapDino(page, id)) tapped++;
       }
+      if (!tapped) problems.push("home: no dino could be tapped on a 412x860 phone");
       const named = await page.$$eval(".dino-walk.is-named, .dino-walk.is-happy", (els) => els.length).catch(() => 0);
-      LOG.push(`  dinos happy or named after the last taps: ${named}`);
+      LOG.push(`  dino taps: ${tapped}; dinos happy or named after the last taps: ${named}`);
+      await stillHome(page, problems);
       await shot(page, "home-412x860");
     }
   },
-  // A small phone, an older iPhone, and a phone on its side: the four play
-  // tiles stay fully on screen and on top of the dino jungle.
+  // Smaller and shorter phones, and a phone on its side: the four play
+  // tiles stay fully on screen and uncovered, and no dino ever walks under
+  // a tile, the promise or the parents' link.
   ...[
     { name: "Home small phone", width: 360, height: 640, file: "home-360x640" },
     { name: "Home iPhone SE", width: 375, height: 667, file: "home-375x667" },
+    { name: "Home 360x720", width: 360, height: 720, file: "home-360x720" },
+    { name: "Home 360x780", width: 360, height: 780, file: "home-360x780" },
     { name: "Home on its side", width: 740, height: 360, file: "home-740x360" }
   ].map((v) => ({
     name: v.name,
@@ -297,9 +345,32 @@ const PAGES = [
     async play(page, problems) {
       await checkHomeLayout(page, problems);
       await tapDino(page, "threehorn");
+      await stillHome(page, problems);
       await shot(page, v.file);
     }
   })),
+  // "Reduce motion": the dinos stand still and don't hop, and can still be tapped.
+  {
+    name: "Home less motion",
+    url: "/",
+    context: { reducedMotion: "reduce" },
+    async play(page, problems) {
+      await checkHomeLayout(page, problems);
+      const moving = await page.evaluate(() =>
+        [...document.querySelectorAll("#jungle .dino-walk, #jungle .dino-face, #jungle .dino-art *")].reduce((n, el) => n + el.getAnimations().length, 0)
+      );
+      if (moving) problems.push(`home with less motion: ${moving} dino animations still running`);
+      let tapped = 0;
+      for (const id of ["longneck", "threehorn", "little"]) if (await tapDino(page, id)) tapped++;
+      if (!tapped) problems.push("home with less motion: no dino could be tapped");
+      const hopping = await page.evaluate(() =>
+        [...document.querySelectorAll("#jungle .dino")].reduce((n, el) => n + el.getAnimations().length, 0)
+      );
+      if (hopping) problems.push("home with less motion: a tapped dino still hops");
+      await stillHome(page, problems);
+      await shot(page, "home-less-motion");
+    }
+  },
   {
     name: "A to Z",
     url: "/",
@@ -371,6 +442,7 @@ function stats(list) {
 
 async function checkPage(browser, origin, spec) {
   const context = await browser.newContext({
+    ...(spec.context || {}),
     viewport: spec.viewport || { width: 412, height: 860 },
     deviceScaleFactor: 2,
     isMobile: true,

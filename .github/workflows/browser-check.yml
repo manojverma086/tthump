@@ -33,3 +33,4 @@ jobs:
           path: browser-shots/
           if-no-files-found: ignore
           retention-days: 14
+          overwrite: true

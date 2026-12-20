@@ -1,38 +1,88 @@
 /* Home page jungle: three friendly dinosaurs walk slowly through the ferns
-   behind the play tiles. A tap on one makes it stop, smile and hop, play a
-   few soft notes made in code and say its name in Hindi and English (the
-   phone's own built-in voice; nothing goes to the internet).
+   along the bottom of the home page. A tap on one makes it stop, smile and
+   hop, play a few soft notes made in code and say its name in Hindi and
+   English with the phone's own voice. Nothing is fetched or sent.
 
-   The jungle sits behind the tiles (lower z-index) and never takes a tap
-   from them. When the phone asks for less motion, the dinos stand still. */
-import { DINOS, dinoById, dinoSVG, treeSVG, fernSVG, TREES, FERNS, HAPPY_MS, NAME_MS, nameLines, onPhoneVoices, dinoNotes } from "./jungle/dinos.mjs?v=1";
+   The jungle only takes the room under everything else on the home screen
+   (fitted below, and again whenever the screen changes size), so a dino
+   never walks under a tile, the promise or the parents' link. With no room
+   it isn't shown. When the phone asks for less motion, the dinos stand still. */
+import {
+  DINOS,
+  dinoById,
+  dinoSVG,
+  treeSVG,
+  fernSVG,
+  TREES,
+  FERNS,
+  HAPPY_MS,
+  NAME_MS,
+  JUNGLE_GAP,
+  jungleHeight,
+  nameLines,
+  onPhoneVoices,
+  dinoNotes
+} from "./jungle/dinos.mjs?v=2";
 import { chooseVoice } from "../meadow/js/logic.mjs?v=14";
 
 const jungle = document.getElementById("jungle");
+const splash = document.getElementById("splash");
 
 /* ---------------- drawing ---------------- */
 
 function build() {
-  const trees = TREES.map(
-    (t) => `<span class="jungle-tree" style="--at:${t.left}">${treeSVG(t.kind)}</span>`
-  ).join("");
+  const trees = TREES.map((t) => `<span class="jungle-tree" style="--at:${t.left}">${treeSVG(t.kind)}</span>`).join("");
   const ferns = FERNS.map((left) => `<span class="jungle-fern" style="--at:${left}">${fernSVG()}</span>`).join("");
   const dinos = DINOS.map(
     (d) => `<div class="dino-walk dino-walk--${d.id}" style="--size:${d.size};--lap:${d.lap}s;--start:${-d.start * d.lap}s;--rest:${d.rest};--face:${d.rest > 0.5 ? -1 : 1}">
       <span class="dino-name" aria-hidden="true"><span class="dino-name-first"></span><span class="dino-name-second"></span></span>
-      <button class="dino" type="button" data-dino="${d.id}" aria-label="${d.en}, ${d.hi}"><span class="dino-face">${dinoSVG(d.id)}</span></button>
+      <button class="dino" type="button" data-dino="${d.id}"><span class="sr-only">${d.en}</span> <span class="sr-only" lang="hi">${d.hi}</span><span class="dino-face">${dinoSVG(d.id)}</span></button>
     </div>`
   ).join("");
-  jungle.innerHTML = `<div class="jungle-back" aria-hidden="true">${trees}</div>
+  jungle.innerHTML = `<div class="jungle-clip">
+    <div class="jungle-back" aria-hidden="true">${trees}</div>
     <div class="jungle-ground" aria-hidden="true"></div>
     ${dinos}
-    <div class="jungle-front" aria-hidden="true">${ferns}</div>`;
+    <div class="jungle-front" aria-hidden="true">${ferns}</div>
+  </div>`;
+}
+
+/* ---------------- fitting it in ---------------- */
+
+/* Everything on the home screen except the sky and the jungle. */
+function content() {
+  return [...splash.children].filter(
+    (el) => el !== jungle && !el.classList.contains("splash-sky") && el.getClientRects().length
+  );
+}
+
+let fitted = null;
+function fit() {
+  if (!splash.isConnected) return;
+  const parts = content();
+  if (!parts.length) return;
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const el of parts) {
+    const r = el.getBoundingClientRect();
+    top = Math.min(top, r.top);
+    bottom = Math.max(bottom, r.bottom);
+  }
+  const padTop = parseFloat(getComputedStyle(splash).paddingTop) || 0;
+  const h = jungleHeight(innerHeight, innerHeight - padTop - (bottom - top));
+  if (h === fitted) return;
+  fitted = h;
+  splash.style.setProperty("--jh", h + "px");
+  // Centre the home screen in the space above the jungle.
+  splash.style.paddingBottom = h ? `max(16px, env(safe-area-inset-bottom), ${h + JUNGLE_GAP}px)` : "";
+  jungle.hidden = !h;
 }
 
 /* ---------------- sound ---------------- */
 
 let ctx = null;
 let out = null;
+const busyUntil = {};
 
 /* Made inside the tap (browsers only allow sound to start there). */
 function ensureAudio() {
@@ -52,9 +102,12 @@ function ensureAudio() {
   return ctx;
 }
 
-function playNotes(notes) {
-  if (!ctx) return;
+function playNotes(id, notes) {
+  if (!ctx || !notes.length) return;
+  // One tune per dino at a time, so fast taps don't pile up into a din.
+  if (ctx.currentTime < (busyUntil[id] || 0)) return;
   const t0 = ctx.currentTime + 0.01;
+  let end = t0;
   for (const n of notes) {
     const t = t0 + n.start;
     const o = ctx.createOscillator();
@@ -73,32 +126,48 @@ function playNotes(notes) {
     g.connect(out);
     o.start(t);
     o.stop(t + n.dur + 0.02);
+    end = Math.max(end, t + n.dur);
   }
+  busyUntil[id] = end;
 }
 
 /* ---------------- names ---------------- */
 
-/** Meadow Day's language setting (Hindi, English or both); both if unset. */
-function language() {
+/** Meadow Day's settings: the language (Hindi, English or both) and any voice a grown-up chose. */
+function settings() {
   try {
-    const lang = JSON.parse(localStorage.getItem("meadowDay.settings") || "{}").lang;
-    return lang === "hi" || lang === "en" ? lang : "both";
+    const s = JSON.parse(localStorage.getItem("meadowDay.settings") || "{}") || {};
+    return {
+      lang: s.lang === "hi" || s.lang === "en" ? s.lang : "both",
+      voiceHi: typeof s.voiceHi === "string" ? s.voiceHi : "",
+      voiceEn: typeof s.voiceEn === "string" ? s.voiceEn : ""
+    };
   } catch {
-    return "both";
+    return { lang: "both", voiceHi: "", voiceEn: "" };
   }
 }
 
+/* The phone's voice list arrives a moment after the page loads on Chrome. */
+let voices = [];
+function refreshVoices() {
+  if ("speechSynthesis" in window) voices = window.speechSynthesis.getVoices() || [];
+}
+if ("speechSynthesis" in window) {
+  refreshVoices();
+  window.speechSynthesis.addEventListener?.("voiceschanged", refreshVoices);
+}
+
 let speaking = false;
-function say(lines) {
-  if (!("speechSynthesis" in window)) return;
+function say(lines, prefs) {
+  if (!jungle.isConnected || !("speechSynthesis" in window)) return;
   const synth = window.speechSynthesis;
-  const voices = onPhoneVoices(synth.getVoices ? synth.getVoices() : []);
+  if (!voices.length) refreshVoices();
   // Only cancel when something is talking: on iPhone a cancel straight
   // before a new line can swallow that line.
   if (synth.speaking || synth.pending) synth.cancel();
   for (const line of lines) {
-    const voice = chooseVoice(voices, line.lang);
-    if (!voice) continue; // no built-in voice for this language: the name shows on screen
+    const voice = chooseVoice(onPhoneVoices(voices, line.lang), line.lang, line.lang === "hi" ? prefs.voiceHi : prefs.voiceEn);
+    if (!voice) continue; // no voice for this language: the name shows on screen
     const u = new SpeechSynthesisUtterance(line.text);
     u.voice = voice;
     u.lang = voice.lang;
@@ -112,17 +181,18 @@ function say(lines) {
   }
 }
 
-/* Leaving for a play area or A to Z stops a name mid-word. */
+/* Going to a play area or to A to Z stops a name mid-word and quiets the jungle. */
 function hush() {
+  if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
   if (!speaking || !("speechSynthesis" in window)) return;
   speaking = false;
-  window.speechSynthesis.cancel();
+  const synth = window.speechSynthesis;
+  if (synth.speaking || synth.pending) synth.cancel();
 }
 
 /* ---------------- taps ---------------- */
 
 const happyTimers = new WeakMap();
-const nameTimers = new WeakMap();
 const lastPointer = new WeakMap();
 
 /* What a tap looks like: drawn at once, on the touch itself. */
@@ -131,40 +201,48 @@ function cheer(btn) {
   const id = btn.dataset.dino;
   const d = dinoById(id);
   if (!d) return;
+  // Restart the hop on a quick second tap: drop the class now, add it next frame.
+  const again = walk.classList.contains("is-happy");
   walk.classList.remove("is-happy");
-  void walk.offsetWidth; // restart the hop on a quick second tap
-  walk.classList.add("is-happy");
-  clearTimeout(happyTimers.get(walk));
-  happyTimers.set(walk, setTimeout(() => walk.classList.remove("is-happy"), HAPPY_MS));
-
-  const lines = nameLines(id, language());
-  const name = walk.querySelector(".dino-name");
-  name.querySelector(".dino-name-first").textContent = lines[0] ? lines[0].text : d.en;
-  name.querySelector(".dino-name-first").lang = lines[0] ? lines[0].lang : "en";
-  const second = name.querySelector(".dino-name-second");
+  const lines = nameLines(id, settings().lang);
+  const first = walk.querySelector(".dino-name-first");
+  const second = walk.querySelector(".dino-name-second");
+  first.textContent = lines[0] ? lines[0].text : d.en;
+  first.lang = lines[0] ? lines[0].lang : "en";
   second.textContent = lines[1] ? lines[1].text : "";
   second.lang = lines[1] ? lines[1].lang : "";
-  walk.classList.add("is-named");
-  requestAnimationFrame(() => keepOnScreen(walk, btn, name));
-  clearTimeout(nameTimers.get(walk));
-  nameTimers.set(walk, setTimeout(() => walk.classList.remove("is-named"), NAME_MS));
+  const show = () => {
+    walk.classList.add("is-happy", "is-named");
+    keepOnScreen(walk, walk.querySelector(".dino-name"));
+  };
+  if (again) requestAnimationFrame(show);
+  else show();
+  clearTimeout(happyTimers.get(walk));
+  happyTimers.set(
+    walk,
+    setTimeout(() => walk.classList.remove("is-happy", "is-named"), Math.max(HAPPY_MS, NAME_MS))
+  );
 }
 
 /* A dino near the edge still shows its whole name: slide the cloud in. */
-function keepOnScreen(walk, btn, name) {
-  const center = walk.getBoundingClientRect().left + btn.offsetWidth / 2;
-  const w = name.offsetWidth;
-  const left = center - w / 2;
-  const fitted = Math.min(Math.max(left, 8), Math.max(8, innerWidth - 8 - w));
-  walk.style.setProperty("--nudge", Math.round(fitted - left) + "px");
+function keepOnScreen(walk, name) {
+  requestAnimationFrame(() => {
+    const box = walk.getBoundingClientRect();
+    const center = box.left + box.width / 2;
+    const w = name.offsetWidth;
+    const left = center - w / 2;
+    const placed = Math.min(Math.max(left, 8), Math.max(8, innerWidth - 8 - w));
+    walk.style.setProperty("--nudge", Math.round(placed - left) + "px");
+  });
 }
 
-/* What it sounds like: on the click, which every phone counts as a real tap for sound. */
+/* What it sounds like: on the click, which every phone counts as a real tap for sound and speech. */
 function speak(btn) {
-  if (!ensureAudio()) return;
+  if (!jungle.isConnected) return;
   const id = btn.dataset.dino;
-  playNotes(dinoNotes(id));
-  setTimeout(() => say(nameLines(id, language())), 450);
+  if (ensureAudio()) playNotes(id, dinoNotes(id));
+  const prefs = settings();
+  say(nameLines(id, prefs.lang), prefs);
 }
 
 function onPointerDown(e) {
@@ -184,8 +262,17 @@ function onClick(e) {
   speak(btn);
 }
 
-if (jungle) {
+if (jungle && splash) {
   build();
+  fit();
+  if ("ResizeObserver" in window) {
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(splash, { box: "border-box" });
+    const areas = splash.querySelector(".play-areas");
+    if (areas) ro.observe(areas, { box: "border-box" });
+  }
+  addEventListener("resize", fit);
+  document.fonts?.ready?.then(fit).catch(() => {});
   jungle.addEventListener("pointerdown", onPointerDown);
   jungle.addEventListener("click", onClick);
   for (const tile of document.querySelectorAll(".play-tile")) tile.addEventListener("pointerdown", hush, { passive: true });

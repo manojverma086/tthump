@@ -10,10 +10,6 @@
    Pure data and markup (no DOM, no audio), so `npm test` can check it.
    ========================================================= */
 
-import { MAX_GAIN, MIN_ATTACK, SOFT_WAVES, MIN_FREQ, MAX_FREQ } from "../../meadow/js/sounds.mjs?v=9";
-
-export { MAX_GAIN, MIN_ATTACK, SOFT_WAVES, MIN_FREQ, MAX_FREQ };
-
 const INK = "#3d2e5c";
 const LINE = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
 
@@ -26,18 +22,46 @@ const LINE = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-li
  */
 export const DINOS = [
   { id: "longneck", en: "Long-neck dino", hi: "लंबू डायनो", size: 1, lap: 52, start: 0.08, rest: 0.08 },
-  { id: "threehorn", en: "Three-horn dino", hi: "तीन सींग वाला डायनो", size: 0.84, lap: 44, start: 0.58, rest: 0.5 },
-  { id: "little", en: "Little dino", hi: "छोटू डायनो", size: 0.64, lap: 36, start: 0.36, rest: 0.9 }
+  { id: "threehorn", en: "Three-horn dino", hi: "सींगू डायनो", size: 0.84, lap: 44, start: 0.58, rest: 0.5 },
+  { id: "little", en: "Little dino", hi: "छोटू डायनो", size: 0.7, lap: 36, start: 0.36, rest: 0.9 }
 ];
 
 export const DINO_IDS = DINOS.map((d) => d.id);
 
 export const dinoById = (id) => DINOS.find((d) => d.id === id) || null;
 
-/** How long a tapped dino stays happy (it stops walking for this long). */
-export const HAPPY_MS = 1600;
-/** How long its name stays up. */
-export const NAME_MS = 2600;
+/** How long a tapped dino stays happy: it stands still, smiling, with its name up. */
+export const HAPPY_MS = 2200;
+/** How long its name stays up (the same, so the name never rides off on a walking dino). */
+export const NAME_MS = HAPPY_MS;
+
+/* ---------------- room on the screen ----------------
+   The jungle only uses the space under everything else on the home screen
+   (the tiles, the promise and the parents' link), with a gap, so a dino,
+   even mid-hop, never walks under anything a child could tap by mistake.
+   A dino at its tallest, mid-hop, is just under the jungle's height. */
+
+/** Space kept between the lowest thing on the home screen and the jungle. */
+export const JUNGLE_GAP = 16;
+/** Below this, the dinos would be too small to tap: the jungle stays away. */
+export const MIN_JUNGLE = 64;
+
+/** The jungle's size for a screen of this height, before fitting it in. */
+export function designedJungle(viewH) {
+  if (viewH <= 560) return Math.min(96, Math.max(64, viewH * 0.2));
+  return Math.min(170, Math.max(92, viewH * 0.17));
+}
+
+/**
+ * How tall the jungle can be, in px: its designed size, but no more than
+ * the room left under the home screen's content (`room` is the screen
+ * height minus the top padding and the content's own height) less the gap.
+ * 0 means there is no room, and the jungle is not shown.
+ */
+export function jungleHeight(viewH, room) {
+  const fit = Math.floor(Math.min(designedJungle(viewH), room - JUNGLE_GAP));
+  return fit >= MIN_JUNGLE ? fit : 0;
+}
 
 /* ---------------- the dinosaurs, in SVG ----------------
    Every dino has the same parts, so CSS can animate them all alike:
@@ -209,13 +233,16 @@ export function nameLines(id, lang) {
 }
 
 /**
- * Only the phone's own built-in voices: a voice that works over the
- * internet (localService false, like some "Online" voices) would send the
- * name to someone else's server, so it is never used here. With no
- * built-in voice for the language, the dino just shows its name.
+ * Only voices the phone says are its own: a voice it marks as working over
+ * the internet (localService false, like some "Online" voices) is never
+ * used here. A Hindi name is only said by a Hindi voice (an English voice
+ * reading Devanagari mumbles or says nothing). With no voice for the
+ * language, the dino just shows its name.
  */
-export function onPhoneVoices(voices) {
-  return (voices || []).filter((v) => v && v.localService !== false);
+export function onPhoneVoices(voices, lang) {
+  return (voices || []).filter(
+    (v) => v && v.localService !== false && (lang !== "hi" || /^hi/i.test(String(v.lang || "")))
+  );
 }
 
 /* ---------------- soft happy sounds, made in code ----------------

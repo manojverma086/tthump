@@ -22,13 +22,12 @@ import {
   onPhoneVoices,
   HAPPY_MS,
   NAME_MS,
-  MAX_GAIN,
-  MIN_ATTACK,
-  SOFT_WAVES,
-  MIN_FREQ,
-  MAX_FREQ
+  JUNGLE_GAP,
+  MIN_JUNGLE,
+  designedJungle,
+  jungleHeight
 } from "../js/jungle/dinos.mjs";
-import { notesLength } from "../meadow/js/sounds.mjs";
+import { notesLength, MAX_GAIN, MIN_ATTACK, SOFT_WAVES, MIN_FREQ, MAX_FREQ } from "../meadow/js/sounds.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (f) => readFile(path.join(root, f), "utf8");
@@ -42,7 +41,6 @@ async function splash() {
 describe("home page dino jungle: on the page", () => {
   it("has the jungle inside the home screen, after the tiles and the parents' link", async () => {
     const s = await splash();
-    assert.match(s, /<div id="splash" class="[^"]*\bhas-jungle\b/);
     const jungle = s.indexOf('<div id="jungle" class="jungle"');
     assert.ok(jungle > s.indexOf('class="play-areas"'), "jungle comes after the tiles");
     assert.ok(jungle > s.indexOf('class="splash-about"'), "and after the parents' link");
@@ -154,41 +152,51 @@ describe("home page dino jungle: sounds and names", () => {
       { lang: "en", text: "Long-neck dino" }
     ]);
     assert.deepEqual(nameLines("little", "en"), [{ lang: "en", text: "Little dino" }]);
+    assert.deepEqual(nameLines("threehorn", "hi"), [{ lang: "hi", text: "सींगू डायनो" }]);
     assert.deepEqual(nameLines("nobody", "both"), []);
   });
 
-  it("only uses the phone's own built-in voices, never one that works over the internet", () => {
+  it("only uses voices the phone calls its own, and only a Hindi voice for a Hindi name", async () => {
     const voices = [
       { name: "Lekha", lang: "hi-IN", localService: true },
       { name: "Microsoft Swara Online (Natural)", lang: "hi-IN", localService: false },
-      { name: "Old voice", lang: "en-IN" }
+      { name: "Old voice", lang: "en-IN" },
+      { name: "Rishi", lang: "en_IN", localService: true }
     ];
-    assert.deepEqual(onPhoneVoices(voices).map((v) => v.name), ["Lekha", "Old voice"]);
-    assert.deepEqual(onPhoneVoices(null), []);
-    const app = readFile(path.join(root, "js/home-jungle.mjs"), "utf8");
-    return app.then((src) => {
-      assert.match(src, /const voices = onPhoneVoices\(/);
-      assert.match(src, /if \(!voice\) continue;/);
-    });
+    assert.deepEqual(onPhoneVoices(voices, "en").map((v) => v.name), ["Lekha", "Old voice", "Rishi"]);
+    assert.deepEqual(onPhoneVoices(voices, "hi").map((v) => v.name), ["Lekha"]);
+    assert.deepEqual(onPhoneVoices(null, "hi"), []);
+    const src = await read("js/home-jungle.mjs");
+    assert.match(src, /chooseVoice\(onPhoneVoices\(voices, line\.lang\), line\.lang, line\.lang === "hi" \? prefs\.voiceHi : prefs\.voiceEn\)/);
+    assert.match(src, /if \(!voice\) continue;/);
+    assert.match(src, /addEventListener\?\.\("voiceschanged", refreshVoices\)/, "the voice list is ready before the first tap");
   });
 
-  it("starts sound only inside a real tap, and stops talking when a play area is tapped", async () => {
+  it("starts sound only inside a real tap, never after the home screen is gone, and hushes for a play area", async () => {
     const src = await read("js/home-jungle.mjs");
-    const click = src.slice(src.indexOf("function onClick"), src.indexOf("if (jungle)"));
+    const click = src.slice(src.indexOf("function onClick"), src.indexOf("if (jungle && splash)"));
     assert.match(click, /speak\(btn\)/);
     const down = src.slice(src.indexOf("function onPointerDown"), src.indexOf("function onClick"));
     assert.doesNotMatch(down, /speak\(|ensureAudio|speechSynthesis/, "the touch itself only draws");
+    // The name is said straight from the click: no timer that could go off after A to Z starts.
+    const speak = src.slice(src.indexOf("function speak("), src.indexOf("function onPointerDown"));
+    assert.doesNotMatch(speak, /setTimeout/);
+    assert.match(speak, /if \(!jungle\.isConnected\) return;/);
+    const say = src.slice(src.indexOf("function say("), src.indexOf("function hush"));
+    assert.match(say, /if \(!jungle\.isConnected \|\| !\("speechSynthesis" in window\)\) return;/);
     assert.match(src, /tile\.addEventListener\("pointerdown", hush/);
     // Only cancels speech that is going, so a line on iPhone isn't swallowed.
-    assert.match(src, /if \(synth\.speaking \|\| synth\.pending\) synth\.cancel\(\);/);
+    assert.match(say, /if \(synth\.speaking \|\| synth\.pending\) synth\.cancel\(\);/);
+    // Fast taps don't pile up: one tune per dino at a time.
+    assert.match(src, /if \(ctx\.currentTime < \(busyUntil\[id\] \|\| 0\)\) return;/);
     assert.ok(HAPPY_MS >= 1000 && HAPPY_MS <= 2500);
-    assert.ok(NAME_MS >= HAPPY_MS);
+    assert.equal(NAME_MS, HAPPY_MS, "the name never rides off on a walking dino");
   });
 
   it("shows the name too, so a family without a phone voice still sees it", async () => {
     const src = await read("js/home-jungle.mjs");
     assert.match(src, /class="dino-name" aria-hidden="true"/);
-    assert.match(src, /aria-label="\$\{d\.en\}, \$\{d\.hi\}"/, "each dino button is named for screen readers");
+    assert.match(src, /<span class="sr-only">\$\{d\.en\}<\/span> <span class="sr-only" lang="hi">\$\{d\.hi\}<\/span>/, "each dino is named for screen readers, the Hindi marked as Hindi");
   });
 });
 
@@ -209,12 +217,44 @@ describe("home page dino jungle: never in the way", () => {
     assert.match(areas, /z-index: 1;/, "the tiles are above the jungle");
   });
 
-  it("only lifts the tiles on a tall screen; on a short one nothing moves", async () => {
+  it("only takes the room under everything else, with a gap, or stays away", () => {
+    assert.ok(JUNGLE_GAP >= 16);
+    assert.ok(MIN_JUNGLE >= 64, "dinos big enough to tap");
+    // A tall phone: the designed size fits.
+    assert.equal(jungleHeight(860, 178), Math.floor(designedJungle(860)));
+    // Less room: it shrinks to leave the gap.
+    assert.equal(jungleHeight(640, 110), 110 - JUNGLE_GAP);
+    // No real room (a short phone on its side): not shown.
+    assert.equal(jungleHeight(360, 60), 0);
+    assert.equal(jungleHeight(360, MIN_JUNGLE + JUNGLE_GAP - 1), 0);
+    for (const h of [360, 568, 640, 667, 720, 860, 1024]) {
+      for (const room of [0, 40, 90, 150, 400]) {
+        const j = jungleHeight(h, room);
+        assert.ok(j === 0 || (j >= MIN_JUNGLE && j + JUNGLE_GAP <= room), `${h}/${room} -> ${j}`);
+      }
+    }
+  });
+
+  it("measures the home screen to fit, and never restyles a tile or a line", async () => {
+    const src = await read("js/home-jungle.mjs");
+    assert.match(src, /jungleHeight\(innerHeight, innerHeight - padTop - \(bottom - top\)\)/);
+    assert.match(src, /jungle\.hidden = !h;/);
+    assert.match(src, /new ResizeObserver/);
     const css = await read("jungle.css");
-    const lift = css.match(/@media \(min-height: (\d+)px\) \{\s*\.splash--home\.has-jungle \{ padding-bottom/);
-    assert.ok(lift && Number(lift[1]) >= 700);
-    assert.equal((css.match(/padding-bottom/g) || []).length, 1, "the home page's spacing changes only there");
-    assert.doesNotMatch(css, /\.play-(areas|tile)|\.home-(ask|promise)|\.splash-about/, "and no tile or line is restyled");
+    assert.doesNotMatch(css, /\.play-(areas|tile)|\.home-(ask|promise)|\.splash-about|padding-bottom/, "no tile or line is restyled");
+    // The tallest dino, mid-hop, fits under the top of the jungle:
+    // bottom 9% + height (0.9 * 0.833 of the jungle) * 1.16 for the hop.
+    assert.match(css, /--dw: calc\(var\(--jh\) \* 0\.9 \* var\(--size\)\);/);
+    assert.ok(0.09 + 0.9 * 0.833 * 1.16 < 1);
+    for (const d of DINOS) assert.ok(d.size <= 1);
+  });
+
+  it("keeps everything that moves inside the screen's width", async () => {
+    const css = await read("jungle.css");
+    const clip = css.slice(css.indexOf("\n.jungle-clip {"), css.indexOf("}", css.indexOf("\n.jungle-clip {")));
+    assert.match(clip, /overflow: hidden;\s*overflow: clip;/);
+    const walk = css.slice(css.indexOf("\n.dino-walk {"), css.indexOf("}", css.indexOf("\n.dino-walk {")));
+    assert.match(walk, /width: var\(--dw\);/, "each dino walks in its own small box, not a screen-wide one");
   });
 
   it("walks with transforms only, and stands still when the phone asks for less motion", async () => {
@@ -223,7 +263,7 @@ describe("home page dino jungle: never in the way", () => {
       assert.doesNotMatch(kf.replace(/transform:/g, ""), /\b(left|top|width|height|margin)\s*:/, kf.slice(0, 30));
     }
     const calm = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
-    assert.match(calm, /\.dino-walk \{ animation: none; transform: translateX\(calc\(\(100% - var\(--dw\)\) \* var\(--rest\)\)\); \}/);
+    assert.match(calm, /\.dino-walk \{ animation: none; transform: translateX\(calc\(\(100vw - var\(--dw\)\) \* var\(--rest\)\)\); \}/);
     assert.match(calm, /\.dino-face \{ animation: none;/);
     assert.match(calm, /\.dino-walk\.is-happy \.dino[\s,]/, "no hop either");
   });
@@ -234,5 +274,8 @@ describe("home page dino jungle: never in the way", () => {
     assert.match(check, /width: 740, height: 360/);
     assert.match(check, /async function checkHomeLayout/);
     assert.match(check, /async function tapDino/);
+    assert.match(check, /async function stillHome/);
+    assert.match(check, /reducedMotion: "reduce"/);
+    assert.match(check, /comes within reach of/);
   });
 });
