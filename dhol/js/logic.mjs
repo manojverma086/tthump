@@ -211,3 +211,187 @@ export function confettiPieces(count = MAX_CONFETTI, rng = Math.random) {
     hue: hues[i % hues.length]
   }));
 }
+
+/* ---------------- friends talk (the phone's own voice) ----------------
+   Tapping a dancer: its own boop, a little move, and a short friendly
+   line. Lines take turns: Hindi one time, English the next. They use the
+   phone's built-in voice, so there are no clips to download and nothing
+   leaves the phone. A friend never talks over another one. */
+
+/** Three short lines per friend, each in Hindi and English with the same meaning. */
+export const FRIEND_LINES = {
+  cow: [
+    { hi: "मूँ मूँ! चलो नाचें!", en: "Moo moo! Let's dance!" },
+    { hi: "गाय भी नाचती है!", en: "The cow can dance too!" },
+    { hi: "ढोल बजाते रहो!", en: "Keep playing the dhol!" }
+  ],
+  elephant: [
+    { hi: "मैं हाथी, धम धम!", en: "I'm the elephant, stomp stomp!" },
+    { hi: "सूँड ऊपर!", en: "Trunk up high!" },
+    { hi: "कितना मज़ा!", en: "So much fun!" }
+  ],
+  monkey: [
+    { hi: "ऊ ऊ आ आ! कूदो!", en: "Ooh ooh aah aah! Jump!" },
+    { hi: "बंदर घूमे गोल गोल!", en: "Monkey spins round and round!" },
+    { hi: "ताली बजाओ!", en: "Clap your hands!" }
+  ],
+  dog: [
+    { hi: "भौं भौं! मेरी पूँछ नाचे!", en: "Woof woof! My tail dances!" },
+    { hi: "चलो साथ नाचें!", en: "Let's dance together!" },
+    { hi: "वाह, क्या ढोल बजाया!", en: "Wow, great drumming!" }
+  ],
+  cat: [
+    { hi: "म्याऊँ! मैं भी नाचूँ!", en: "Meow! I can dance too!" },
+    { hi: "बिल्ली घूमे गोल गोल!", en: "The cat twirls round and round!" },
+    { hi: "बहुत अच्छे!", en: "Very nice!" }
+  ],
+  hen: [
+    { hi: "कुट कुट! नाचो!", en: "Cluck cluck! Dance!" },
+    { hi: "पंख हिलाओ!", en: "Flap your wings!" },
+    { hi: "मुर्गी भी आई!", en: "The hen is here too!" }
+  ],
+  parrot: [
+    { hi: "मिट्ठू मिट्ठू! धुम धुम!", en: "Mitthu mitthu! Dhum dhum!" },
+    { hi: "मैं तोता, गाना गाऊँ!", en: "I'm the parrot, I sing!" },
+    { hi: "फिर से बजाओ!", en: "Play it again!" }
+  ],
+  crow: [
+    { hi: "काँव काँव! नाचो!", en: "Caw caw! Dance!" },
+    { hi: "कौआ भी झूमे!", en: "The crow sways too!" },
+    { hi: "हाथ ऊपर!", en: "Hands up high!" }
+  ]
+};
+
+/** Lines stay short: a toddler hears the whole thing before the next tap. */
+export const MAX_LINE_CHARS = 32;
+/** After one line ends, wait this long before the next friend talks. */
+export const LINE_GAP_MS = 900;
+/** If a phone never says a line has ended, stop waiting after this. */
+export function lineTimeoutMs(text) {
+  return 1200 + String(text || "").length * 110;
+}
+/** A friendly, slightly bright voice, a little slower than normal talk. */
+export const FRIEND_VOICE_RATE = 0.95;
+export const FRIEND_VOICE_PITCH = 1.15;
+/** "Quieter dhol" makes the friends talk more softly too. */
+export const FRIEND_VOICE_VOLUME = 1;
+export const FRIEND_VOICE_QUIET = 0.5;
+
+/** The line for this friend's nth tap (0, 1, 2, ...), going round its three lines. */
+export function friendLine(id, count = 0) {
+  const lines = FRIEND_LINES[id];
+  if (!lines || !lines.length) return null;
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  return lines[n % lines.length];
+}
+
+const langOf = (v) => String((v && v.lang) || "").toLowerCase().replace("_", "-");
+
+/**
+ * Only voices that work on the phone itself. An online voice (like
+ * Chrome's "Google हिन्दी" on a computer) sends the words to a server,
+ * so the friends never use one: no voice on the phone, no line.
+ */
+export function onPhoneVoices(voices) {
+  return (voices || []).filter((v) => v && v.localService !== false);
+}
+
+/** Does this phone have its own Hindi voice? */
+export function hasHindiVoice(voices) {
+  return onPhoneVoices(voices).some((v) => langOf(v).startsWith("hi"));
+}
+
+/**
+ * Which language this line is in: Hindi, then English, taking turns.
+ * A phone with no Hindi voice says every line in English, so a child
+ * never hears Hindi read out by an English voice.
+ */
+export function lineLanguage(turn, hindiOk = true) {
+  if (!hindiOk) return "en";
+  return Math.max(0, Math.floor(Number(turn) || 0)) % 2 === 0 ? "hi" : "en";
+}
+
+/**
+ * The phone's own best voice for a language, Indian English before other
+ * English. Null when the phone has none: then the friend just boops.
+ */
+export function pickFriendVoice(voices, lang) {
+  const list = onPhoneVoices(voices);
+  const fits = lang === "hi"
+    ? [(v) => langOf(v).startsWith("hi")]
+    : [(v) => langOf(v) === "en-in", (v) => langOf(v).startsWith("en")];
+  for (const ok of fits) {
+    const v = list.find(ok);
+    if (v) return v;
+  }
+  return null;
+}
+
+/** May a friend talk now? Not while one is talking, and not right after one finished. */
+export function canSayLine(talking, lastLineEndedAt, now) {
+  if (talking) return false;
+  return !lastLineEndedAt || now - lastLineEndedAt >= LINE_GAP_MS;
+}
+
+/* ---------------- the beat keeps changing ----------------
+   Every few of the child's own taps the party moves to a new groove:
+   the drum adds a soft echo hit between taps, the manjira joins in a
+   different way, the friends dance a new move and the lights change
+   colour, with a small burst of confetti. The child's tap still sets
+   the speed. No score, no timer: it just changes. */
+
+/** The child's taps on the dhol or manjira before the groove changes. */
+export const GROOVE_EVERY = 8;
+/** An echo hit is softer than the child's own beat. */
+export const ECHO_SCALE = 0.55;
+/** An echo comes halfway to the next beat, but never later than this. */
+export const MAX_ECHO_MS = 300;
+/** The burst when the groove changes is smaller than the drum-roll confetti. */
+export const BURST_CONFETTI = 8;
+/** Nothing in one tap's sound rings longer than this, echo included. */
+export const MAX_GROOVE_SECONDS = 1;
+
+/**
+ * The grooves, in the order they come round.
+ *   echo   a second, softer hit between taps: "same" side, "tak" or "ching"
+ *   ching  the manjira rings on every nth beat (0: only as the echo)
+ *   hue    how far the party lights turn round the colour wheel
+ */
+export const GROOVES = [
+  { id: "sway", echo: null, ching: CHING_EVERY, hue: 0 },
+  { id: "double", echo: "same", ching: CHING_EVERY, hue: 50 },
+  { id: "bhangra", echo: "tak", ching: 2, hue: 150 },
+  { id: "clap", echo: "ching", ching: 0, hue: 250 }
+];
+
+/** Which groove is on after this many of the child's taps. */
+export function grooveFor(childBeats) {
+  const n = Math.max(0, Math.floor(Number(childBeats) || 0));
+  return Math.floor(n / GROOVE_EVERY) % GROOVES.length;
+}
+
+/** Did this tap just start a new groove? (The 8th tap, the 16th, ...) */
+export function grooveChanged(childBeats) {
+  const n = Math.floor(Number(childBeats) || 0);
+  return n > 0 && n % GROOVE_EVERY === 0;
+}
+
+/** Does this beat get a manjira ring, in this groove? Groove 0 is the old rule. */
+export function grooveHasChing(groove, beatCount) {
+  const g = GROOVES[groove] || GROOVES[0];
+  const n = Math.floor(Number(beatCount) || 0);
+  return g.ching > 0 && n > 0 && n % g.ching === 0;
+}
+
+/**
+ * The extra, softer echo hit for one beat in this groove, as sound parts
+ * starting a little after the beat (none for the first groove).
+ */
+export function grooveEcho(groove, side, tempoMs = DEFAULT_BEAT_MS, quiet = false) {
+  const g = GROOVES[groove] || GROOVES[0];
+  if (!g.echo) return [];
+  const echoSide = g.echo === "same" ? side : g.echo;
+  const base = echoSide === "ching" ? chingSound(quiet) : beatSound(echoSide === "tak" ? "tak" : "dhum", quiet);
+  const delay = Math.min(MAX_ECHO_MS, Math.max(0, Number(tempoMs) || DEFAULT_BEAT_MS) / 2) / 1000;
+  return base.map((p) => ({ ...p, start: round(p.start + delay), gain: round(p.gain * ECHO_SCALE) }));
+}
