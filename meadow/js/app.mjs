@@ -14,6 +14,7 @@ import {
   PHRASES,
   PHRASE_LABELS,
   SESSION_MINUTES,
+  animalById,
   foodById
 } from "./data.mjs?v=5";
 import {
@@ -75,6 +76,7 @@ import {
 import { doubleTapGate } from "./gate.mjs?v=2";
 import { characterSVG, setState, tapMove, tapReaction, TAP_MOVES } from "./characters.mjs?v=3";
 import { sceneryArt, skyArt } from "./scenery.mjs?v=1";
+import { HIDE_SEEK_KEY, hideSeekDue, firstSeek, whereLines, dhappaLines, hideSeekPrompt } from "./hideseek.mjs?v=1";
 import {
   VISITOR_KEY,
   VISITOR_ARRIVE_MS,
@@ -673,7 +675,10 @@ const peek = {
   // Silly surprises: the find of the last one and its kind, so they stay rare and varied.
   lastSurpriseFind: 0, lastSurprise: null,
   // Copy me moves: the find of the last one, so they stay a treat.
-  lastCopyFind: 0
+  lastCopyFind: 0,
+  // Hide and seek (hideseek.mjs): the rounds of this visit, and whether this
+  // round is one, with the friend named and its tail peeking out.
+  rounds: 0, seek: false
 };
 // A turn (a found animal, a friend eating) holds the game for a moment, never for good.
 const isBusy = (state) => stillBusy(state.busySince, Date.now());
@@ -700,28 +705,73 @@ HIDING_SPOTS.forEach((spot, i) => {
 });
 const spotEls = () => Array.from(spotsEl.children);
 
+/*
+ * The first round of a visit is hide and seek, with a different friend in a
+ * different place from last visit's first round (kept on this phone only).
+ */
+function firstSeekOfVisit() {
+  let saved = null;
+  try { saved = localStorage.getItem(HIDE_SEEK_KEY); } catch { /* private mode */ }
+  const pick = firstSeek(saved, HIDING_SPOTS.length, peek.recent);
+  try { localStorage.setItem(HIDE_SEEK_KEY, JSON.stringify(pick)); } catch { /* private mode */ }
+  return pick;
+}
+
 function hideNextAnimal(announce) {
   clearTimeout(peek.leaveTimer);
   peek.leaveTimer = 0;
   peek.leaving = false;
-  peek.animal = pickAnimal(peek.recent);
-  peek.recent.push(peek.animal.id);
-  peek.spot = pickSpot(HIDING_SPOTS.length, peek.spot);
+  // A hide and seek friend nobody found yet (the child went to feed the
+  // friends and came back) is still hiding there: the round isn't lost.
+  const carry = peek.seek && !peek.revealed && peek.animal;
+  if (!carry) {
+    peek.rounds++;
+    peek.seek = hideSeekDue(peek.rounds);
+    const first = peek.rounds === 1 ? firstSeekOfVisit() : null;
+    peek.animal = first ? animalById[first.animal] : pickAnimal(peek.recent);
+    peek.recent.push(peek.animal.id);
+    peek.spot = first ? first.spot : pickSpot(HIDING_SPOTS.length, peek.spot);
+  }
   peek.revealed = false;
   peek.misses = 0;
   spotEls().forEach((el, i) => {
-    el.classList.remove("reveal", "hint", "leaving");
+    el.classList.remove("reveal", "hint", "leaving", "peeking", "peek-left");
     el.querySelectorAll(".buddy").forEach((b) => b.remove());
     const peeker = el.querySelector(".peeker");
     setState(peeker, null);
     peeker.classList.remove(...TAP_MOVES, "is-lifted", ...SURPRISE_MOVES);
     peeker.innerHTML = i === peek.spot ? characterSVG(peek.animal.id) : "";
   });
+  if (peek.seek) showTail();
   peekCaption.textContent = "";
-  setCoplay("hiding", peek.animal.id);
+  hidingCoplay();
   markActivity(); // a new round: the quiet-time clock starts again
-  if (announce) say(phraseLines("who", turnLangs()));
+  // Hide and seek names the friend ("गाय कहाँ छुपी है?"); other rounds ask "Who is hiding?".
+  if (announce) say(peek.seek ? whereLines(peek.animal.id, turnLangs()) : phraseLines("who", turnLangs()));
 }
+
+/** The grown-up's line for the Peekaboo round as it stands: hiding (a tail peeking out in hide and seek) or found. */
+function hidingCoplay() {
+  if (peek.revealed) setCoplay("found", peek.animal.id);
+  else if (peek.seek) showCoplay(hideSeekPrompt(peek.animal.id, settings.lang));
+  else setCoplay("hiding", peek.animal.id);
+}
+
+/*
+ * Hide and seek: the friend's tail peeks out beside its hiding place, on
+ * the right, or on the left where the right side has no room on screen
+ * (the picture is turned round, so it is still the tail that shows).
+ */
+function showTail() {
+  const el = spotEls()[peek.spot];
+  if (!el) return;
+  el.classList.remove("peek-left");
+  el.classList.add("peeking");
+  const r = el.getBoundingClientRect();
+  if (r.width && r.right + r.width * TAIL_REACH > window.innerWidth - 4) el.classList.add("peek-left");
+}
+/** How far past its hiding place a peeking tail reaches, as a share of the place's width (meadow.css). */
+const TAIL_REACH = 0.26;
 
 function replay(el, cls) {
   el.classList.remove(cls);
@@ -801,15 +851,22 @@ async function tapSpot(i) {
   peek.foundAt = peek.lastTapAt = peek.busySince;
   peek.revealed = true;
   peek.finds++;
-  el.classList.remove("hint");
+  el.classList.remove("hint", "peeking");
   liftFriend(el);
   el.classList.add("reveal");
-  tapSound(a.id, "is-tap1");
   peekCaption.textContent = `${a.hi} · ${a.en}`;
   setCoplay("found", a.id);
   tapMove(peeker, { first: true });
   const ls = turnLangs();
   const lines = [callLine(a), ...nameLines(a, ls)];
+  if (peek.seek) {
+    // Hide and seek: it pops out giggling, "धप्पा!", then says hello as usual.
+    const giggle = giggleNotes(a.id);
+    playNotes(giggle, tapFader());
+    lines.unshift({ pause: Math.ceil(notesLength(giggle) * 1000) + 15 }, ...dhappaLines(ls));
+  } else {
+    tapSound(a.id, "is-tap1");
+  }
   if (peek.finds % 3 === 0) lines.push(...phraseLines("praise", ls));
   // Now and then, a silly surprise once the friend has said hello.
   const surprise = surpriseFor(peek.finds, peek.lastSurpriseFind, peek.lastSurprise);
@@ -869,7 +926,7 @@ window.addEventListener("resize", () => {
   if (peek.revealed && !peek.leaving) {
     const el = spotEls()[peek.spot];
     if (el) liftFriend(el);
-  }
+  } else if (peek.seek && !peek.revealed && activeScene === "peek") showTail(); // the tail finds its side again
 });
 
 function flutter(fromEl) {
@@ -1194,6 +1251,9 @@ function resumeClock(reason) {
 function startPlay() {
   ensureAudio();
   pauseReasons.clear();
+  // Every play from the start screen is a new visit: it opens with hide and seek.
+  peek.rounds = 0;
+  peek.seek = false;
   playedMs = 0;
   cloudHints = 0;
   rainedThisPlay = false;
@@ -1392,7 +1452,7 @@ function closeParent() {
 /** After a settings change, the line in the sky follows the new language or switch. */
 function refreshCoplay() {
   if (!screens.meadow.classList.contains("is-active")) return;
-  if (activeScene === "peek" && peek.animal) setCoplay(peek.revealed ? "found" : "hiding", peek.animal.id);
+  if (activeScene === "peek" && peek.animal) hidingCoplay();
   else if (activeScene === "feed" && feed.animal) setCoplay("hungry", feed.animal.id);
 }
 
@@ -1927,7 +1987,7 @@ function nudge() {
     if (peek.revealed || peek.leaving || isBusy(peek)) return;
     const el = spotEls()[peek.spot];
     replay(el, nudges === 0 ? "rustle" : "hint");
-    say(phraseLines("who", turnLangs()));
+    say(peek.seek ? whereLines(peek.animal.id, turnLangs()) : phraseLines("who", turnLangs()));
   } else {
     const a = feed.animal;
     if (!a || isBusy(feed)) return;
@@ -2058,6 +2118,8 @@ function visitorArrives(tries) {
   replay(visitorEl, "is-arriving");
   playNotes(arriveNotes());
   // The grown-up's line says who came, then goes back to the moment's line.
+  // Not while a hide and seek tail is waiting to be found: that line matters more.
+  if (activeScene === "peek" && peek.seek && !peek.revealed) return;
   const line = $("coplay");
   showCoplay(visitorPrompt(v.id, settings.lang));
   const shown = line.innerHTML;
