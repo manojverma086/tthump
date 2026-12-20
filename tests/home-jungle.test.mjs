@@ -44,7 +44,7 @@ describe("home page dino jungle: on the page", () => {
     const jungle = s.indexOf('<div id="jungle" class="jungle"');
     assert.ok(jungle > s.indexOf('class="play-areas"'), "jungle comes after the tiles");
     assert.ok(jungle > s.indexOf('class="splash-about"'), "and after the parents' link");
-    assert.match(s, /<div id="jungle" class="jungle" role="group" aria-label="Dinosaur friends"><\/div>/);
+    assert.match(s, /<div id="jungle" class="jungle" role="group" aria-label="Dinosaur and train friends"><\/div>/);
   });
 
   it("loads its own stylesheet and script, and the four tiles are unchanged", async () => {

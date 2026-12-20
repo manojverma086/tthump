@@ -333,7 +333,7 @@ if (jungle && splash) {
   // The train of friends runs through the jungle, with the jungle's sound and voice.
   hushTrain = startTrain(jungle, {
     ensureAudio,
-    running: () => !!ctx && ctx.state === "running",
+    output: () => out,
     playNotes,
     say,
     settings

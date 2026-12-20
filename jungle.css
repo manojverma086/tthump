@@ -221,7 +221,8 @@
    The train of friends (Dec 20, 2026): drawn by js/home-train.mjs with
    the art in js/jungle/train.mjs. Now and then it chugs in from the
    right along the bottom of the jungle, waits in the middle, and chugs
-   off to the left. Everything is sized from --tu, one wagon's width, so
+   off to the left. It has three wagons, or two on a phone under 400 px
+   wide (--cars). Everything is sized from --tu, one wagon's width, so
    the whole train fits across the screen and a popped-up animal stays
    inside the jungle (the train is 1.3 wagon widths tall at most, and a
    wagon is at most 0.56 of the jungle's height). Only the cars take a
@@ -229,8 +230,9 @@
    ========================================================= */
 
 .train {
-  --tu: min(calc(var(--jh) * 0.56), calc((100vw - 16px) / 4.33));
-  --tw: calc(var(--tu) * 4.33);
+  --units: calc(1.15 + 1.06 * var(--cars, 3));
+  --tu: min(calc(var(--jh) * 0.56), calc((100vw - 16px) / var(--units)));
+  --tw: calc(var(--tu) * var(--units));
   --stop: calc((100vw - var(--tw)) / 2);
   position: absolute;
   left: 0;
@@ -377,12 +379,18 @@
   100% { opacity: 0; transform: translateY(calc(var(--tu) * -0.3)) translateX(calc(var(--tu) * 0.2)) scale(1.3); }
 }
 
-/* Less motion: the train doesn't drive or bob; it is simply there for a
-   while, then gone. A tap still pops a rider up and shows its name. */
+@keyframes train-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Less motion: the train doesn't drive or bob; it fades in for a while,
+   then fades out. A tap still pops a rider up and shows its name. */
 @media (prefers-reduced-motion: reduce) {
   .train,
   .train.is-arriving,
-  .train.is-leaving { animation: none; transform: translateX(var(--stop)); }
+  .train.is-leaving { animation: train-fade-in 0.3s ease-out; transform: translateX(var(--stop)); }
+  .train.is-fading { opacity: 0; transition: opacity 0.3s ease-in; }
   .train .car-bob,
   .train-btn[data-car="engine"].is-up .car-bob,
   .train-btn.is-up .train-puff i { animation: none; }

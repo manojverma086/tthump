@@ -277,8 +277,18 @@ async function checkHomeLayout(page, problems) {
    the wagon, the engine puffs. Nothing of the train, a popped-up rider
    included, may reach the tiles, the words or the parents' link, and
    the names stay on screen. On a screen with no room it never comes. */
-async function checkTrain(page, problems, { expect = true, calm = false } = {}) {
-  const came = await page.waitForSelector(".train.is-stopped", { timeout: expect ? 15000 : 9000 }).then(() => true).catch(() => false);
+async function checkTrain(page, problems, { expect = "auto", calm = false } = {}) {
+  if (expect === "auto") {
+    // It comes when the jungle is shown and at least 90 px tall (TRAIN_MIN_JUNGLE),
+    // which depends on the phone's font as well as its size.
+    const jh = await page.evaluate(() => {
+      const jungle = document.getElementById("jungle");
+      return jungle && !jungle.hidden ? parseFloat(getComputedStyle(jungle).height) || 0 : 0;
+    });
+    expect = jh >= 90;
+    LOG.push(`  jungle ${Math.round(jh)} px tall: ${expect ? "a train should come" : "no room for a train"}`);
+  }
+  const came = await page.waitForSelector(".train.is-stopped", { timeout: expect ? 20000 : 14000 }).then(() => true).catch(() => false);
   if (!expect) {
     if (came || (await page.$(".train"))) problems.push("home: the train came on a screen with no room for it");
     else LOG.push("  no train: no room for it, as expected");
@@ -289,13 +299,15 @@ async function checkTrain(page, problems, { expect = true, calm = false } = {}) 
     return;
   }
   if (calm) {
+    await sleep(500); // its 0.3 s fade in is over
     const moving = await page.evaluate(() =>
       [...document.querySelectorAll(".train, .train *")].reduce((n, el) => n + el.getAnimations().length, 0)
     );
     if (moving) problems.push(`home with less motion: ${moving} train animations running`);
   }
   const cars = await page.$$eval(".train .train-btn", (els) => els.length);
-  if (cars !== 4) problems.push(`home: the train has ${cars} cars, not an engine and three wagons`);
+  const wagons = (await page.evaluate(() => innerWidth)) < 400 ? 2 : 3;
+  if (cars !== wagons + 1) problems.push(`home: the train has ${cars} cars, not an engine and ${wagons} wagons`);
   for (let i = 0; i < cars; i++) {
     const spot = await page.evaluate((i) => {
       const btn = document.querySelectorAll(".train .train-btn")[i];
@@ -432,7 +444,7 @@ const PAGES = [
   // tiles stay fully on screen and uncovered, and no dino ever walks under
   // a tile, the promise or the parents' link.
   ...[
-    { name: "Home small phone", width: 360, height: 640, file: "home-360x640", train: true },
+    { name: "Home small phone", width: 360, height: 640, file: "home-360x640", train: "auto" },
     { name: "Home iPhone SE", width: 375, height: 667, file: "home-375x667" },
     { name: "Home 360x720", width: 360, height: 720, file: "home-360x720" },
     { name: "Home 360x780", width: 360, height: 780, file: "home-360x780" },

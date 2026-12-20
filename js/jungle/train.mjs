@@ -1,12 +1,12 @@
 /* =========================================================
-   Home page: the train of friends (रेल गाड़ी)
+   Home page: the train of friends (रेलगाड़ी)
    Manoj said "Build all three" (Dec 20) to the team's top ideas; this is
    the first. Now and then a little train chugs into the jungle at the
    bottom of the home page, stops in the middle, and chugs off again.
-   Its three open wagons each carry one of Meadow Day's eight animals,
+   Its open wagons (three, or two on a small phone) each carry one of Meadow Day's eight animals,
    with only the tips of their ears showing. A tap on a wagon pops the
    animal up (peekaboo) with its call and its name; a tap on the engine
-   puffs smoke, whistles and says "छुक छुक, रेल गाड़ी!".
+   puffs smoke, whistles and says "छुक छुक, रेलगाड़ी!".
 
    The engine and wagons are our own, drawn here in SVG: round, bright
    and plain, with no face on the engine and no name or look from any
@@ -24,15 +24,15 @@ const LINE = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-li
 
 /* ---------------- when it comes ---------------- */
 
-/** The first train comes a few seconds after the home page opens. */
-export const TRAIN_FIRST_MS = 3500;
-/** Then one comes again 30 to 45 seconds after the last one left. */
-export const TRAIN_GAP_MIN_MS = 30000;
-export const TRAIN_GAP_MAX_MS = 45000;
+/** The first train comes once a child has had a moment to look at the tiles. */
+export const TRAIN_FIRST_MS = 8000;
+/** Then one comes again 45 to 75 seconds after the last one left: a surprise, not a parade. */
+export const TRAIN_GAP_MIN_MS = 45000;
+export const TRAIN_GAP_MAX_MS = 75000;
 /** Chugging in from the right edge to the middle, slowing down like at a station. */
 export const TRAIN_ARRIVE_MS = 4500;
 /** How long it waits in the middle if nobody taps it. */
-export const TRAIN_STOP_MS = 9000;
+export const TRAIN_STOP_MS = 8000;
 /** A tap keeps it waiting at least this much longer ... */
 export const TRAIN_TAP_WAIT_MS = 5000;
 /** ... but never longer than this in all, so it always goes on its way. */
@@ -42,8 +42,12 @@ export const TRAIN_LEAVE_MS = 4500;
 /** How long a popped-up animal stays up with its name showing. */
 export const POP_MS = 2200;
 
-/** Wagons per train. */
+/** Wagons per train: three, or two on a phone under 400 px wide, so the
+ *  train leaves room for the dinos and each wagon stays big enough to tap. */
 export const COACHES = 3;
+export const SMALL_COACHES = 2;
+export const SMALL_SCREEN_W = 400;
+export const coachesFor = (viewW) => (Number(viewW) < SMALL_SCREEN_W ? SMALL_COACHES : COACHES);
 
 /** Seconds until the next train, after the last one left. */
 export function trainGap(rng = Math.random) {
@@ -78,15 +82,16 @@ export function riderOrder(rng = Math.random) {
 }
 
 /**
- * The three riders for train number `visit` (0, 1, 2 ...): the next three
- * in the order, round and round, so every friend gets a ride within three
- * trains and no friend rides twice in one train.
+ * The riders for the next train: the next `count` friends in the order
+ * after the `seated` ones who have ridden so far, round and round, so
+ * every friend gets a ride within three trains (four with two wagons)
+ * and no friend rides twice in one train.
  */
-export function ridersFor(order, visit) {
+export function ridersFor(order, seated, count = COACHES) {
   const list = order && order.length ? order : TRAIN_ANIMALS;
-  const n = Math.max(0, Math.floor(Number(visit) || 0));
+  const n = Math.max(0, Math.floor(Number(seated) || 0));
   const out = [];
-  for (let i = 0; i < Math.min(COACHES, list.length); i++) out.push(list[(n * COACHES + i) % list.length]);
+  for (let i = 0; i < Math.min(count, list.length); i++) out.push(list[(n + i) % list.length]);
   return out;
 }
 
@@ -102,8 +107,12 @@ export function ridersFor(order, visit) {
 export const TRAIN_MIN_JUNGLE = 90;
 /** A wagon is at most this share of the jungle's height wide ... */
 export const UNIT_SHARE = 0.56;
-/** ... and the train, in wagon widths: engine 1.15, three wagons, three couplings of 0.06. */
-export const TRAIN_UNITS = 4.33;
+/** ... and the train, in wagon widths: the engine 1.15, then 1.06 for each wagon and its coupling. */
+export const ENGINE_UNITS = 1.15;
+export const WAGON_UNITS = 1.06;
+export const trainUnits = (coaches) => ENGINE_UNITS + WAGON_UNITS * coaches;
+/** Three wagons: 4.33 wagon widths. */
+export const TRAIN_UNITS = trainUnits(COACHES);
 /** A car's box, wagon or engine, is this many wagon widths tall (room for a popped-up animal). */
 export const CAR_UNITS = 1.3;
 /** The track is this share of the jungle's height above the bottom. */
@@ -112,17 +121,17 @@ export const TRACK_SHARE = 0.04;
 export const trainFits = (jungleH) => Number(jungleH) >= TRAIN_MIN_JUNGLE;
 
 /** A wagon's width in px for a jungle of this height on a screen this wide. */
-export function trainUnit(jungleH, viewW) {
-  return Math.min(jungleH * UNIT_SHARE, (viewW - 16) / TRAIN_UNITS);
+export function trainUnit(jungleH, viewW, coaches = coachesFor(viewW)) {
+  return Math.min(jungleH * UNIT_SHARE, (viewW - 16) / trainUnits(coaches));
 }
 
 /* ---------------- names, in Hindi and English ---------------- */
 
 const animalEn = Object.fromEntries(ANIMALS.map((a) => [a.id, a.en]));
 
-/** What the engine says: "छुक छुक, रेल गाड़ी!" / "Choo choo, train!" */
-export const TRAIN_NAME = { hi: "रेल गाड़ी", en: "Train" };
-const TRAIN_SAYS = { hi: "छुक छुक, रेल गाड़ी!", en: "Choo choo, train!" };
+/** What the engine says: "छुक छुक, रेलगाड़ी!" / "Choo choo, train!" */
+export const TRAIN_NAME = { hi: "रेलगाड़ी", en: "Train" };
+const TRAIN_SAYS = { hi: "छुक छुक, रेलगाड़ी!", en: "Choo choo, train!" };
 
 /** The engine's lines in the family's language, Hindi first for both. */
 export function engineLines(lang) {
@@ -203,9 +212,4 @@ const ENGINE_SOUND = [
 /** The engine's chug and whistle (a copy, so callers can't change the table). */
 export function engineNotes() {
   return ENGINE_SOUND.map((n) => ({ ...n }));
-}
-
-/** A quiet "chuff chuff" as the train rolls in, only once a child has already tapped something. */
-export function arriveNotes() {
-  return [0, 0.22, 0.44].map((start) => ({ freq: 200, to: 160, start, dur: 0.1, gain: 0.06, wave: "triangle", attack: 0.02 }));
 }
