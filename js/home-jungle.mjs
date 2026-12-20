@@ -224,8 +224,12 @@ function cheer(btn) {
   if (second.textContent !== b.text) Object.assign(second, { textContent: b.text, lang: b.lang });
   if (again) requestAnimationFrame(() => walk.classList.add("is-happy"));
   else walk.classList.add("is-happy");
-  hold(walk, true);
-  showName(walk, name);
+  // The smile and hop draw on this frame; stopping the walk and placing the
+  // name wait until just after it, so the tap itself shows at once.
+  afterFrame(() => {
+    hold(walk, true);
+    showName(walk, name);
+  });
   clearTimeout(happyTimers.get(walk));
   happyTimers.set(
     walk,
@@ -250,19 +254,18 @@ function hold(walk, stop) {
   }
 }
 
+const afterFrame = (fn) => requestAnimationFrame(() => setTimeout(fn, 0));
+
 /* The name cloud goes over the dino's head, slid in from the edge so all of
-   it is on screen, and only then shows (next frame, so the tap itself
-   draws at once). */
+   it is on screen, and only then shows. */
 function showName(walk, name) {
-  requestAnimationFrame(() => {
-    const clip = jungle.firstElementChild.getBoundingClientRect();
-    const dino = walk.getBoundingClientRect();
-    const w = name.offsetWidth;
-    const left = Math.min(Math.max(dino.left + dino.width / 2 - w / 2, 8), Math.max(8, innerWidth - 8 - w));
-    name.style.left = Math.round(left - clip.left) + "px";
-    name.style.bottom = Math.round(clip.bottom - dino.top + 4) + "px";
-    name.classList.add("is-named");
-  });
+  const clip = jungle.firstElementChild.getBoundingClientRect();
+  const dino = walk.getBoundingClientRect();
+  const w = name.offsetWidth;
+  const left = Math.min(Math.max(dino.left + dino.width / 2 - w / 2, 8), Math.max(8, innerWidth - 8 - w));
+  name.style.left = Math.round(left - clip.left) + "px";
+  name.style.bottom = Math.round(clip.bottom - dino.top + 4) + "px";
+  name.classList.add("is-named");
 }
 
 /* What it sounds like: on the click, which every phone counts as a real tap for sound and speech. */
