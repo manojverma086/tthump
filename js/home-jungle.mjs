@@ -24,6 +24,7 @@ import {
   dinoNotes
 } from "./jungle/dinos.mjs?v=2";
 import { chooseVoice } from "../meadow/js/logic.mjs?v=14";
+import { startTrain } from "./home-train.mjs?v=1";
 
 const jungle = document.getElementById("jungle");
 const splash = document.getElementById("splash");
@@ -191,7 +192,9 @@ function say(lines, prefs) {
 }
 
 /* Going to a play area or to A to Z stops a name mid-word and quiets the jungle. */
+let hushTrain = null;
 function hush() {
+  if (hushTrain) hushTrain();
   if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
   if (!speaking || !("speechSynthesis" in window)) return;
   speaking = false;
@@ -327,6 +330,14 @@ if (jungle && splash) {
     if (walk && !walk.classList.contains("is-happy")) hold(walk, false);
   });
   jungle.addEventListener("click", onClick);
+  // The train of friends runs through the jungle, with the jungle's sound and voice.
+  hushTrain = startTrain(jungle, {
+    ensureAudio,
+    running: () => !!ctx && ctx.state === "running",
+    playNotes,
+    say,
+    settings
+  });
   for (const tile of document.querySelectorAll(".play-tile")) {
     tile.addEventListener("pointerdown", hush, { passive: true });
     tile.addEventListener("click", hush); // a keyboard press has no pointerdown
