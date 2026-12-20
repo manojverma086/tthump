@@ -8,6 +8,11 @@
        request on the page, and
      - how long each tap takes to show its reaction (the next frame after
        the tap, and the browser's own Event Timing figure).
+   Home is also opened on smaller and shorter phones, a phone on its side
+   and with "reduce motion", to check the four play tiles stay fully on
+   screen with nothing on top of them, and that no walking dino ever comes
+   within reach of a tile, the words or the parents' link. With --shots
+   <folder> it saves a picture of the home page at each size.
 
    Only the site's own files are served, from this folder. Any request to
    another address is blocked and reported, so the check also proves the
@@ -22,7 +27,7 @@
    ========================================================= */
 
 import http from "node:http";
-import { readFile, stat, writeFile, appendFile } from "node:fs/promises";
+import { readFile, stat, writeFile, appendFile, mkdir } from "node:fs/promises";
 import { extname, join, normalize, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -207,12 +212,185 @@ async function tapAll(page, selector, max, gap = 700) {
   return n;
 }
 
+/* Home: every play tile is fully on screen, and nothing (the dino jungle
+   included) sits on top of any part of it. Then the walk is stopped at
+   eight points along each dino's way, and at each one no dino (with room
+   for its hop) may reach a tile, a line of words or the parents' link. */
+async function checkHomeLayout(page, problems) {
+  await page.waitForSelector("#jungle .dino", { state: "attached", timeout: 5000 }).catch(() => problems.push("home: the dinos did not appear"));
+  await sleep(300);
+  const issues = await page.evaluate(async () => {
+    const out = [];
+    const splash = document.getElementById("splash");
+    const jungle = document.getElementById("jungle");
+    for (const tile of document.querySelectorAll(".play-tile")) {
+      const r = tile.getBoundingClientRect();
+      const name = tile.id || tile.className;
+      if (r.top < 0 || r.left < 0 || r.bottom > innerHeight + 0.5 || r.right > innerWidth + 0.5) {
+        out.push(`${name} is not fully on screen (${Math.round(r.top)} to ${Math.round(r.bottom)} of ${innerHeight})`);
+        continue;
+      }
+      for (const [fx, fy] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]]) {
+        const hit = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
+        if (!hit || !tile.contains(hit)) out.push(`${name} is covered at ${fx},${fy} by ${hit ? hit.className || hit.tagName : "nothing"}`);
+      }
+    }
+    if (!jungle || jungle.hidden) {
+      out.push(`note: no room for the jungle at ${innerWidth}x${innerHeight}, so it is hidden`);
+      return out;
+    }
+    const content = [...splash.children].filter(
+      (el) => el !== jungle && !el.classList.contains("splash-sky") && el.getClientRects().length
+    );
+    const anims = jungle.getAnimations({ subtree: true });
+    const walks = anims.filter((a) => a.animationName === "dino-walk");
+    const frames = walks.length ? 8 : 1;
+    for (let f = 0; f < frames; f++) {
+      for (const a of walks) {
+        a.pause();
+        a.currentTime = (a.effect.getComputedTiming().duration * f) / frames;
+      }
+      for (const dino of jungle.querySelectorAll(".dino")) {
+        const d = dino.getBoundingClientRect();
+        if (!d.width) continue;
+        const top = d.top - d.height * 0.16 - 8; // its hop, and a little room
+        for (const el of content) {
+          const c = el.getBoundingClientRect();
+          if (d.left < c.right && d.right > c.left && top < c.bottom && d.bottom > c.top) {
+            out.push(`the ${dino.dataset.dino} dino comes within reach of ${el.id || el.className} (step ${f + 1} of ${frames})`);
+          }
+        }
+      }
+    }
+    for (const a of walks) a.play();
+    return [...new Set(out)];
+  });
+  for (const i of issues) {
+    if (i.startsWith("note:")) LOG.push("  " + i.slice(6));
+    else problems.push("home layout: " + i);
+  }
+}
+
+/* After tapping dinos, still on the home page with nothing opened. */
+async function stillHome(page, problems) {
+  const where = await page.evaluate(() => ({ path: location.pathname, splash: !!document.getElementById("splash") }));
+  if (where.path !== "/" || !where.splash) problems.push(`home: tapping dinos left the home page (${where.path})`);
+}
+
+/* Taps a dino where it shows, never where a tile or link is on top of it. */
+async function tapDino(page, id) {
+  const spot = await page.evaluate((id) => {
+    const btn = document.querySelector(`.dino[data-dino="${id}"]`);
+    if (!btn || btn.closest("[hidden]")) return null;
+    const r = btn.getBoundingClientRect();
+    for (const [fx, fy] of [[0.5, 0.6], [0.3, 0.6], [0.7, 0.6], [0.5, 0.85], [0.2, 0.85], [0.8, 0.85]]) {
+      const x = r.left + r.width * fx;
+      const y = r.top + r.height * fy;
+      if (x < 2 || y < 2 || x > innerWidth - 2 || y > innerHeight - 2) continue;
+      const hit = document.elementFromPoint(x, y);
+      if (hit && btn.contains(hit)) return { x, y };
+    }
+    return null;
+  }, id);
+  if (!spot) {
+    LOG.push(`  dino ${id}: hidden behind the tiles right now, not tapped`);
+    return false;
+  }
+  LOG.push(`  tap dino ${id}`);
+  await page.touchscreen.tap(spot.x, spot.y);
+  await sleep(150);
+  const at = await page.evaluate((id) => document.querySelector(`.dino[data-dino="${id}"]`).getBoundingClientRect().left, id);
+  await sleep(750);
+  // It stood still to smile, and its whole name cloud is up and on screen.
+  const after = await page.evaluate((id) => {
+    const dino = document.querySelector(`.dino[data-dino="${id}"]`);
+    const name = document.querySelector(`.dino-name[data-for="${id}"]`);
+    const r = name.getBoundingClientRect();
+    const splash = document.getElementById("splash");
+    const jungle = document.getElementById("jungle");
+    const above = [...splash.children].filter((el) => el !== jungle && !el.classList.contains("splash-sky") && el.getClientRects().length);
+    const ceiling = Math.max(...above.map((el) => el.getBoundingClientRect().bottom));
+    return { x: dino.getBoundingClientRect().left, named: name.classList.contains("is-named"), left: r.left, right: r.right, top: r.top, ceiling, w: innerWidth };
+  }, id);
+  if (after.named && after.top < after.ceiling)
+    PROBLEMS_NOW.push(`home: the ${id} dino's name reaches up behind the words above (${Math.round(after.top)} < ${Math.round(after.ceiling)})`);
+  if (Math.abs(after.x - at) > 3) PROBLEMS_NOW.push(`home: the ${id} dino kept walking after a tap (${Math.round(after.x - at)} px)`);
+  if (!after.named) PROBLEMS_NOW.push(`home: the ${id} dino's name did not show after a tap`);
+  else if (after.left < -1 || after.right > after.w + 1)
+    PROBLEMS_NOW.push(`home: the ${id} dino's name is cut off (${Math.round(after.left)} to ${Math.round(after.right)} of ${after.w})`);
+  return true;
+}
+
+/* With --shots <folder>, saves a picture of the page there. */
+async function shot(page, file) {
+  if (!SHOTS) return;
+  await sleep(400);
+  await page.screenshot({ path: join(SHOTS, file + ".png") }).catch((err) => LOG.push(`  screenshot ${file} failed: ${err.message}`));
+}
+let SHOTS = null;
+/* Problems found by a helper during the page being checked now. */
+let PROBLEMS_NOW = [];
+
 /* How each page is played. Taps go where a child taps. */
 const PAGES = [
   {
     name: "Home",
     url: "/",
-    async play() {}
+    async play(page, problems) {
+      await checkHomeLayout(page, problems);
+      // Tap the walking dinos, but only where nothing else is on top.
+      let tapped = 0;
+      for (let round = 0; round < 3; round++) {
+        for (const id of ["longneck", "threehorn", "little"]) if (await tapDino(page, id)) tapped++;
+      }
+      if (!tapped) problems.push("home: no dino could be tapped on a 412x860 phone");
+      const named = await page.$$eval(".dino-name.is-named, .dino-walk.is-happy", (els) => els.length).catch(() => 0);
+      LOG.push(`  dino taps: ${tapped}; dinos happy or named after the last taps: ${named}`);
+      await stillHome(page, problems);
+      await shot(page, "home-412x860");
+    }
+  },
+  // Smaller and shorter phones, and a phone on its side: the four play
+  // tiles stay fully on screen and uncovered, and no dino ever walks under
+  // a tile, the promise or the parents' link.
+  ...[
+    { name: "Home small phone", width: 360, height: 640, file: "home-360x640" },
+    { name: "Home iPhone SE", width: 375, height: 667, file: "home-375x667" },
+    { name: "Home 360x720", width: 360, height: 720, file: "home-360x720" },
+    { name: "Home 360x780", width: 360, height: 780, file: "home-360x780" },
+    { name: "Home on its side", width: 740, height: 360, file: "home-740x360" }
+  ].map((v) => ({
+    name: v.name,
+    url: "/",
+    viewport: { width: v.width, height: v.height },
+    async play(page, problems) {
+      await checkHomeLayout(page, problems);
+      await tapDino(page, "threehorn");
+      await stillHome(page, problems);
+      await shot(page, v.file);
+    }
+  })),
+  // "Reduce motion": the dinos stand still and don't hop, and can still be tapped.
+  {
+    name: "Home less motion",
+    url: "/",
+    context: { reducedMotion: "reduce" },
+    async play(page, problems) {
+      await checkHomeLayout(page, problems);
+      const moving = await page.evaluate(() =>
+        [...document.querySelectorAll("#jungle .dino-walk, #jungle .dino-face, #jungle .dino-waddle, #jungle .dino-art *")].reduce((n, el) => n + el.getAnimations().length, 0)
+      );
+      if (moving) problems.push(`home with less motion: ${moving} dino animations still running`);
+      let tapped = 0;
+      for (const id of ["longneck", "threehorn", "little"]) if (await tapDino(page, id)) tapped++;
+      if (!tapped) problems.push("home with less motion: no dino could be tapped");
+      const hopping = await page.evaluate(() =>
+        [...document.querySelectorAll("#jungle .dino, #jungle .dino-hop, #jungle .dino-waddle")].reduce((n, el) => n + el.getAnimations().length, 0)
+      );
+      if (hopping) problems.push("home with less motion: a tapped dino still hops");
+      await stillHome(page, problems);
+      await shot(page, "home-less-motion");
+    }
   },
   {
     name: "A to Z",
@@ -285,7 +463,8 @@ function stats(list) {
 
 async function checkPage(browser, origin, spec) {
   const context = await browser.newContext({
-    viewport: { width: 412, height: 860 },
+    ...(spec.context || {}),
+    viewport: spec.viewport || { width: 412, height: 860 },
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
@@ -334,7 +513,8 @@ async function checkPage(browser, origin, spec) {
   LOG.push(spec.name);
   await page.goto(origin + spec.url, { waitUntil: "load" });
   await sleep(1500);
-  await spec.play(page);
+  PROBLEMS_NOW = problems;
+  await spec.play(page, problems);
   await sleep(1500);
   const taps = tapList.map((t) => t.ms);
   await context.close();
@@ -380,6 +560,8 @@ function markdown(results) {
 async function main() {
   const args = process.argv.slice(2);
   const out = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
+  SHOTS = out("--shots");
+  if (SHOTS) await mkdir(SHOTS, { recursive: true });
   const { chromium } = await import("playwright");
   const server = await startServer();
   const origin = `http://localhost:${server.address().port}`;
@@ -409,7 +591,7 @@ async function main() {
   for (const r of results) {
     if (r.slowTaps.length) console.log(`::warning title=Slow tap on ${r.name}::${r.slowTaps.join(", ")} ms (limit ${TAP_LIMIT_MS} ms)`);
   }
-  const bad = results.some((r) => r.problems.length || r.outside.length || (!r.taps.count && r.name !== "Home"));
+  const bad = results.some((r) => r.problems.length || r.outside.length || (!r.taps.count && !r.name.startsWith("Home")));
   process.exitCode = bad ? 1 : 0;
 }
 

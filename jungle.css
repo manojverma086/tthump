@@ -1,0 +1,218 @@
+/* =========================================================
+   Home page jungle: three friendly dinosaurs walk slowly along the
+   bottom of the home page (Dec 20, 2026). Drawn by js/home-jungle.mjs
+   with the art in js/jungle/dinos.mjs.
+
+   It is never in the way: js/home-jungle.mjs measures the room under the
+   tiles, the promise and the parents' link, sets --jh to fit in it (with a
+   16 px gap) and centres the home screen above it, so no dino ever walks
+   under anything a child could tap by mistake. With no room it is hidden.
+   It also sits under the tiles (z-index 0, the tiles are 1), and only the
+   dinos themselves take a tap. Every move is a CSS transform, and it all
+   stands still for "reduce motion".
+   ========================================================= */
+
+.jungle {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--jh, 0px);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* Everything that moves stays inside this box, so nothing can poke out at
+   the sides of the screen. It reaches up above the jungle for the trees'
+   tops, a hop and a name cloud. */
+.jungle-clip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: -200px;
+  overflow: hidden;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* ---------- the jungle itself ---------- */
+
+.jungle-back,
+.jungle-front { position: absolute; inset: 0; pointer-events: none; }
+
+.jungle-tree {
+  position: absolute;
+  bottom: calc(var(--jh) * 0.22);
+  left: calc(var(--at) * 100%);
+  width: calc(var(--jh) * 0.66);
+  height: calc(var(--jh) * 1.1);
+}
+.jungle-tree svg,
+.jungle-fern svg { display: block; width: 100%; height: 100%; }
+
+.jungle-ground {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: calc(var(--jh) * 0.4);
+  background: linear-gradient(180deg, #79c96a 0%, #5da84f 55%, #4c8e40 100%);
+  border-radius: 50% 50% 0 0 / 34% 34% 0 0;
+  pointer-events: none;
+}
+
+.jungle-fern {
+  position: absolute;
+  bottom: calc(var(--jh) * -0.06);
+  left: calc(var(--at) * 100%);
+  width: calc(var(--jh) * 0.46);
+  height: calc(var(--jh) * 0.32);
+  transform: translateX(-50%);
+}
+
+/* ---------- the dinos ---------- */
+
+/* Each dino walks in its own box, as wide as the dino. Sized so the
+   tallest one, mid-hop, still fits under the top of the jungle. */
+.dino-walk {
+  --dw: calc(var(--jh) * 0.9 * var(--size));
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--jh) * 0.09);
+  width: var(--dw);
+  height: calc(var(--dw) * 0.833);
+  pointer-events: none;
+  animation: dino-walk var(--lap) linear var(--start) infinite;
+  will-change: transform;
+}
+
+.dino {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dino:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 18px; }
+
+/* Faces right while walking right, turns round at the end and walks back. */
+.dino-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: dino-turn var(--lap) linear var(--start) infinite;
+}
+
+.dino-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* The walk is a waddle and a bob of the whole dino (an HTML box, which
+   the phone moves without redrawing), not moving legs: animating parts
+   inside an SVG redraws it every frame and made taps slower on a cheap
+   phone. */
+.dino-waddle {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 100%;
+  animation: dino-waddle var(--step, 1s) ease-in-out infinite;
+}
+.dino-art .d-eyes-happy,
+.dino-art .d-m-open { opacity: 0; }
+
+/* Big ones step slowly, the little one quickly. */
+.dino-walk--longneck { --step: 1.4s; }
+.dino-walk--threehorn { --step: 1.05s; }
+.dino-walk--little { --step: 0.74s; }
+
+/* ---------- a tap: stop, smile, hop ---------- */
+
+/* (js/home-jungle.mjs also pauses the walk itself; this is the fallback.) */
+.dino-walk.is-happy,
+.dino-walk.is-happy .dino-face,
+.dino-walk.is-happy .dino-waddle { animation-play-state: paused; }
+/* The hop is on the picture, not the button, so a long press stays on the
+   button. Its box is ready on its own layer, so a hop starts at once. */
+.dino-hop { display: block; width: 100%; height: 100%; will-change: transform; }
+.dino-walk.is-happy .dino-hop { animation: dino-hop 0.7s ease-out 2; }
+.dino-walk.is-happy .d-eyes,
+.dino-walk.is-happy .d-m-closed { opacity: 0; }
+.dino-walk.is-happy .d-eyes-happy,
+.dino-walk.is-happy .d-m-open { opacity: 1; }
+
+/* Its name, in a little cloud over its head: the family's first language big, the other under it. */
+.dino-name {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  max-width: 70vw;
+  padding: 6px 14px 7px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 0 rgba(61, 46, 92, 0.14);
+  color: var(--ink, #3d2e5c);
+  text-align: center;
+  white-space: nowrap;
+  line-height: 1.2;
+  opacity: 0;
+  transform: scale(0.6);
+  transform-origin: 50% 100%;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+.dino-name-first { font-size: clamp(15px, 4.4vw, 20px); font-weight: 800; }
+.dino-name-second { font-size: clamp(12px, 3.4vw, 15px); font-weight: 700; }
+.dino-name-second:empty { display: none; }
+.dino-name.is-named { opacity: 1; transform: scale(1); }
+
+/* ---------- moves ---------- */
+
+@keyframes dino-walk {
+  0%, 100% { transform: translateX(calc(var(--dw) * -0.3)); }
+  50% { transform: translateX(calc(100vw - var(--dw) * 0.7)); }
+}
+@keyframes dino-turn {
+  0%, 49.6% { transform: scaleX(1); }
+  50.4%, 99.6% { transform: scaleX(-1); }
+  100% { transform: scaleX(1); }
+}
+@keyframes dino-waddle {
+  0%, 100% { transform: translateY(0) rotate(-2.5deg); }
+  25% { transform: translateY(-3%) rotate(0deg); }
+  50% { transform: translateY(0) rotate(2.5deg); }
+  75% { transform: translateY(-3%) rotate(0deg); }
+}
+@keyframes dino-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(0) scale(1.06, 0.92); }
+  50% { transform: translateY(-16%) scale(0.97, 1.04); }
+  82% { transform: translateY(0) scale(1.04, 0.95); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+/* Less motion: the dinos stand still in the ferns; a tap still makes them
+   smile and say their name, without the hop. */
+@media (prefers-reduced-motion: reduce) {
+  .dino-walk { animation: none; transform: translateX(calc((100vw - var(--dw)) * var(--rest))); }
+  .dino-face { animation: none; transform: scaleX(var(--face, 1)); }
+  .dino-waddle,
+  .dino-walk.is-happy .dino-hop { animation: none; }
+  .dino-name { transition: none; }
+}
