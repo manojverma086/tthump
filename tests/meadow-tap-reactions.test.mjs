@@ -327,7 +327,7 @@ describe("tap reactions: fast on a cheap phone", () => {
     assert.ok(+(await read("dhol/index.html")).match(/js\/app\.mjs\?v=(\d+)/)[1] >= 4);
     assert.match(await read("rhymes/index.html"), /js\/app\.mjs\?v=6/);
     const home = await read("index.html");
-    assert.match(home, /js\/home-art\.mjs\?v=3/);
+    assert.ok(+home.match(/js\/home-art\.mjs\?v=(\d+)/)[1] >= 3);
     assert.ok(+home.match(/script\.js\?v=(\d+)/)[1] >= 20);
     assert.ok(+(await read("script.js")).match(/abc\/board\.mjs\?v=(\d+)/)[1] >= 5);
     assert.match(await read("js/abc/board.mjs"), /\.\/art\.mjs\?v=2/);

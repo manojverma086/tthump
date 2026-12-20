@@ -47,12 +47,12 @@ describe("home page dino jungle: on the page", () => {
     assert.match(s, /<div id="jungle" class="jungle" role="group" aria-label="Dinosaur and train friends"><\/div>/);
   });
 
-  it("loads its own stylesheet and script, and the four tiles are unchanged", async () => {
+  it("loads its own stylesheet and script, and the five tiles are unchanged", async () => {
     const html = await read("index.html");
     assert.match(html, /<link rel="stylesheet" href="jungle\.css\?v=\d+">/);
     assert.match(html, /<script type="module" src="js\/home-jungle\.mjs\?v=\d+"><\/script>/);
     const s = await splash();
-    assert.equal([...s.matchAll(/class="play-tile[ "]/g)].length, 4);
+    assert.equal([...s.matchAll(/class="play-tile[ "]/g)].length, 5);
   });
 
   it("talks to nothing on the internet: same page policy, no fetches, no outside addresses", async () => {

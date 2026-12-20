@@ -3,7 +3,11 @@
 import { characterSVG } from "../meadow/js/characters.mjs?v=3";
 import { propSVG } from "../rhymes/js/props.mjs?v=1";
 import { dholSVG } from "../dhol/js/art.mjs?v=1";
+import { diggerSVG } from "../digger/js/art.mjs?v=1";
 
+for (const art of document.querySelectorAll(".play-tile-art[data-digger]")) {
+  art.innerHTML = `<span class="tile-digger">${diggerSVG()}</span>`;
+}
 for (const art of document.querySelectorAll(".play-tile-art[data-friends]")) {
   const friends = (art.dataset.friends || "").split(/\s+/).filter(Boolean);
   const props = (art.dataset.props || "").split(/\s+/).filter(Boolean);

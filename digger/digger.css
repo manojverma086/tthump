@@ -1,0 +1,450 @@
+/* =========================================================
+   Digger yard: a sunny building site. A sand pile, a yellow digger
+   and a blue truck along the ground, a mixer, and a plot where a little
+   house for the animals goes up, one truckload at a time.
+   js/app.mjs works out where the digger's arm must reach (the sand and
+   the truck's bed) and sets --arm-x, --arm-y, --arm-len, --a-rest,
+   --a-sand and --a-truck. Only transforms and opacity move, on plain
+   boxes, so a cheap phone stays smooth.
+   ========================================================= */
+
+:root {
+  --sky: #8fd3f4;
+  --sky-low: #d6f1ff;
+  --grass: #8ccf6c;
+  --dirt: #e9c98a;
+  --sun: #ffd34d;
+  --sun-edge: #ffb703;
+  --cream: #fffaf0;
+  --ink: #3d2e5c;
+  --berry: #ff5f8f;
+  --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  background: linear-gradient(180deg, var(--sky) 0%, var(--sky-low) 60%, var(--dirt) 100%);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+
+button { font-family: inherit; border: none; cursor: pointer; color: var(--ink); background: none; padding: 0; }
+[hidden] { display: none !important; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------- grown-up controls (same as Rhymes) ---------------- */
+
+/* Where the bar sits and how its buttons look: ../meadow/top-bar.css,
+   the same on all four pages. */
+.top-bar { z-index: 30; }
+.gate-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  font-size: 20px;
+  touch-action: none;
+}
+/* First tap of a double tap: the button lights up and its ring fills halfway. */
+.gate-btn { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+.gate-btn.armed { transform: scale(1.08); box-shadow: 0 0 0 3px var(--berry), 0 0 14px var(--berry); }
+.gate-label { position: relative; z-index: 1; font-family: var(--emoji); }
+.gate-ring {
+  --p: 0;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--berry) calc(var(--p) * 360deg), rgba(0, 0, 0, 0.1) 0);
+  -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%);
+  mask: radial-gradient(circle, transparent 54%, #000 56%);
+}
+/* The hint sits under the bar, so it never pushes the ⚙️ off a narrow phone. */
+.hold-hint {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---------------- the yard ---------------- */
+
+.yard {
+  --m: min(1vw, 0.62vh);
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.sky { position: absolute; left: 0; right: 0; top: 0; height: 60%; pointer-events: none; }
+.cloud {
+  position: absolute;
+  width: calc(var(--m) * 22);
+  height: calc(var(--m) * 7);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  animation: cloud-drift 38s linear infinite;
+}
+.cloud-a { top: 18%; left: -10%; }
+.cloud-b { top: 34%; left: 60%; animation-duration: 52s; animation-delay: -20s; }
+.ground {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 34%;
+  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
+  background: linear-gradient(180deg, var(--grass) 0%, #7bbf5c 30%, var(--dirt) 31%, #ddb672 100%);
+  pointer-events: none;
+}
+
+/* Everything that takes a tap: big, plain boxes. */
+.mixer, .sand, .digger, .truck, .house-friend {
+  position: relative;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+.yard-art { display: block; width: 100%; height: auto; overflow: visible; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radius: 16px; }
+
+/* The machines stand in a row on the ground: sand, digger, truck. */
+.machines {
+  position: absolute;
+  left: max(6px, env(safe-area-inset-left));
+  right: max(6px, env(safe-area-inset-right));
+  bottom: max(4%, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(var(--m) * 2);
+  pointer-events: none;
+}
+.machines > button { pointer-events: auto; flex: none; }
+.sand { width: calc(var(--m) * 22); margin-bottom: calc(var(--m) * 1); }
+.digger { width: calc(var(--m) * 34); }
+.truck { width: calc(var(--m) * 36); will-change: transform; }
+
+/* The mixer stands on the grass on the left; its drum turns on a tap. */
+.mixer {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left));
+  bottom: calc(34% - var(--m) * 2);
+  width: calc(var(--m) * 30);
+}
+.mixer .drum {
+  position: absolute;
+  left: 8%;
+  bottom: 30%;
+  width: 62%;
+  transform-origin: 50% 50%;
+}
+.mixer.is-turning .drum { animation: drum-turn 1s ease-in-out; }
+
+/* ---------------- the arm ---------------- */
+
+/* Its foot sits on top of the digger's body; it turns about that foot. */
+.arm {
+  position: absolute;
+  left: calc(var(--arm-x, -999px) - var(--arm-len, 100px) * 0.05);
+  top: calc(var(--arm-y, 0px) - var(--arm-len, 100px));
+  width: calc(var(--arm-len, 100px) * 0.1);
+  height: var(--arm-len, 100px);
+  transform-origin: 50% 100%;
+  transform: rotate(var(--a-rest, -20deg));
+  pointer-events: none;
+  will-change: transform;
+}
+.arm .arm-art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.bucket {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: calc(var(--arm-len, 100px) * 0.34);
+  margin-left: calc(var(--arm-len, 100px) * -0.17);
+  margin-top: calc(var(--arm-len, 100px) * -0.14);
+  transform-origin: 50% 30%;
+  transform: rotate(calc(var(--a-rest, -20deg) * -1));
+}
+.bucket .yard-art { position: absolute; left: 0; top: 0; }
+.bucket-load { position: absolute; left: 0; top: 0; width: 100%; opacity: 0; }
+
+/* One scoop: down to the sand, fill up, over to the truck, tip, back up. */
+.yard.is-scooping .arm { animation: arm-scoop 1.7s ease-in-out; }
+.yard.is-scooping .bucket { animation: bucket-scoop 1.7s ease-in-out; }
+.yard.is-scooping .bucket-load { animation: load-carry 1.7s linear; }
+.yard.is-scooping .sand { animation: sand-dip 1.7s ease-in-out; }
+@keyframes arm-scoop {
+  0% { transform: rotate(var(--a-rest)); }
+  28%, 40% { transform: rotate(var(--a-sand)); }
+  68%, 82% { transform: rotate(var(--a-truck)); }
+  100% { transform: rotate(var(--a-rest)); }
+}
+@keyframes bucket-scoop {
+  0% { transform: rotate(calc(var(--a-rest) * -1)); }
+  28% { transform: rotate(calc(var(--a-sand) * -1 + 30deg)); }
+  40% { transform: rotate(calc(var(--a-sand) * -1)); }
+  68% { transform: rotate(calc(var(--a-truck) * -1)); }
+  76%, 82% { transform: rotate(calc(var(--a-truck) * -1 + 110deg)); }
+  100% { transform: rotate(calc(var(--a-rest) * -1)); }
+}
+@keyframes load-carry {
+  0%, 36% { opacity: 0; }
+  40%, 72% { opacity: 1; }
+  78%, 100% { opacity: 0; }
+}
+@keyframes sand-dip {
+  0%, 30%, 46%, 100% { transform: none; }
+  36% { transform: scale(1.04, 0.94); }
+}
+
+/* A tap while the arm is busy or the truck is away: a happy bounce. */
+.digger.is-bounce { animation: bounce 0.4s ease-out; }
+.truck.is-bounce { animation: bounce 0.4s ease-out; }
+@keyframes bounce {
+  0% { transform: none; }
+  30% { transform: translateY(-6%) scale(1.03, 0.97); }
+  60% { transform: translateY(0) scale(0.98, 1.03); }
+  100% { transform: none; }
+}
+
+/* ---------------- the truck ---------------- */
+
+/* Three heaps of sand, shown as the truck fills. */
+.truck .load { opacity: 0; }
+.truck[data-load="1"] .load-1,
+.truck[data-load="2"] .load-2,
+.truck[data-load="3"] .load-3 { opacity: 1; }
+
+/* Full: it drives off to the right, then backs in again, empty. */
+.truck.is-trip { animation: truck-trip 3.4s ease-in-out; }
+@keyframes truck-trip {
+  0% { transform: none; }
+  42%, 58% { transform: translateX(110vw); }
+  100% { transform: none; }
+}
+
+/* ---------------- the house ---------------- */
+
+/* The building plot sits on the hill, to the right of the mixer. */
+.site {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(34% - var(--m) * 1);
+  width: calc(var(--m) * 58);
+}
+.site .stage { opacity: 0; }
+.site[data-stage="1"] .stage-1,
+.site[data-stage="2"] .stage-1,
+.site[data-stage="2"] .stage-2,
+.site[data-stage="3"] .stage-1,
+.site[data-stage="3"] .stage-2,
+.site[data-stage="3"] .stage-3 { opacity: 1; }
+.site[data-stage="3"] .plot { opacity: 0; }
+.site { transform-origin: 50% 100%; }
+.site.is-growing { animation: site-pop 0.5s ease-out; }
+@keyframes site-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.06, 0.95); }
+  100% { transform: scale(1); }
+}
+/* With the roof on, three friends look out of the windows. */
+.house-friend {
+  position: absolute;
+  top: 52.8%;
+  width: 17.5%;
+  height: 18.6%;
+  overflow: hidden;
+  border-radius: 6px;
+  opacity: 0;
+  visibility: hidden; /* no focus or tap before the roof is on */
+  pointer-events: none;
+  transition: opacity 0.3s ease, visibility 0.3s;
+}
+.house-friend .ch { position: absolute; left: -15%; top: -6%; width: 130%; height: 130%; }
+.house-friend .ch * { animation: none !important; }
+.house-friend:nth-of-type(1) { left: 18.75%; }
+.house-friend:nth-of-type(2) { left: 41.25%; }
+.house-friend:nth-of-type(3) { left: 63.75%; }
+.site.is-done .house-friend { opacity: 1; visibility: visible; pointer-events: auto; }
+.house-friend.is-up { animation: bounce 0.45s ease-out; }
+
+/* Phone on its side: everything is sized to the height; the machines
+   keep to the left, and the house stands on the right. */
+@media (orientation: landscape) {
+  .yard { --m: min(0.62vw, 1vh); }
+  .site { width: calc(var(--m) * 40); bottom: calc(34% - var(--m) * 2); }
+  /* The mixer stands beside the house, clear of the digger's arm. */
+  .mixer { left: auto; right: calc(max(12px, env(safe-area-inset-right)) + var(--m) * 43); width: calc(var(--m) * 24); bottom: calc(34% - var(--m) * 2); }
+  .machines { right: auto; width: calc(var(--m) * 104); }
+}
+
+@keyframes cloud-drift { from { transform: translateX(0); } to { transform: translateX(120vw); } }
+@keyframes drum-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ---------------- start ---------------- */
+
+.start {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  place-items: safe center;
+  padding: 64px 14px 16px;
+  overflow-y: auto;
+  background: rgba(40, 60, 90, 0.45);
+}
+.start-card {
+  width: min(100%, 440px);
+  padding: 18px 16px 20px;
+  border-radius: 28px;
+  background: var(--cream);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.15);
+}
+.start-title { margin: 0; font-size: clamp(26px, 7.4vw, 34px); font-weight: 800; line-height: 1.1; }
+.start-title span { display: block; font-size: 0.62em; font-weight: 800; }
+.start-art { display: flex; align-items: flex-end; justify-content: center; width: 100%; }
+.start-art .yard-art { display: block; width: 46%; height: auto; }
+.play-btn {
+  min-height: 64px;
+  padding: 10px 34px;
+  border-radius: 999px;
+  background: var(--sun);
+  box-shadow: 0 6px 0 var(--sun-edge);
+  font-size: clamp(22px, 6vw, 28px);
+  font-weight: 800;
+}
+.play-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 var(--sun-edge); }
+.play-btn span { font-size: 0.9em; }
+.grown-line { margin: 0; max-width: 36ch; font-size: 14px; font-weight: 700; line-height: 1.4; opacity: 0.85; }
+.grown-line span { display: block; margin-top: 4px; }
+
+/* Phone on its side: title on top, friends left, Play and the grown-up
+   line right, so the whole card fits without cutting off Play. */
+@media (orientation: landscape) and (max-height: 560px) {
+  /* Room on the left for the 🏠 and ⚙ grown-up buttons. */
+  .start { padding: 12px 64px 12px calc(max(10px, env(safe-area-inset-left)) + 106px); }
+  .start-card {
+    width: min(100%, 700px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas: "title title" "art play" "art line";
+    align-items: center;
+    gap: 6px 18px;
+    padding: 14px 18px 16px;
+  }
+  .start-title { grid-area: title; font-size: 26px; }
+  .start-art { grid-area: art; }
+  .play-btn { grid-area: play; justify-self: center; min-height: 56px; font-size: 24px; }
+  .grown-line { grid-area: line; font-size: 13px; }
+}
+
+/* ---------------- grown-ups panel ---------------- */
+
+.grown-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgba(30, 20, 50, 0.6);
+}
+.grown-card {
+  width: min(100%, 460px);
+  padding: 20px;
+  border-radius: 24px;
+  background: var(--cream);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.grown-title { margin: 0; font-size: 22px; font-weight: 800; }
+.grown-text { margin: 0; font-size: 15px; line-height: 1.4; }
+.toggle-btn {
+  min-height: 50px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid rgba(61, 46, 92, 0.2);
+  font-size: 17px;
+  font-weight: 800;
+}
+.toggle-btn[aria-pressed="true"] { background: var(--sun); border-color: var(--sun-edge); }
+.big-btn {
+  min-height: 52px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: #b8f0c6;
+  font-size: 18px;
+  font-weight: 800;
+  box-shadow: 0 5px 0 rgba(61, 46, 92, 0.16);
+}
+
+/* Less motion: the arm stays still and nothing drives. A tap still puts
+   sand in the truck (it fades in), the truck fades away and back, and the
+   house still goes up. */
+@media (prefers-reduced-motion: reduce) {
+  .cloud,
+  .yard.is-scooping .arm,
+  .yard.is-scooping .bucket,
+  .yard.is-scooping .bucket-load,
+  .yard.is-scooping .sand,
+  .mixer.is-turning .drum,
+  .digger.is-bounce,
+  .truck.is-bounce,
+  .site.is-growing,
+  .house-friend.is-up { animation: none; }
+  .truck.is-trip { animation: truck-fade 3.4s ease-in-out; }
+}
+@keyframes truck-fade {
+  0%, 100% { opacity: 1; }
+  30%, 70% { opacity: 0; }
+}

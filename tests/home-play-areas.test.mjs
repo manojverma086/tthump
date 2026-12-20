@@ -20,13 +20,14 @@ async function splash() {
 }
 
 describe("home page: a few big play areas", () => {
-  it("shows Meadow Day, Rhymes & songs, Dhol dance party and A to Z as big tiles, each its own page", async () => {
+  it("shows Meadow Day, Rhymes & songs, Dhol dance party, A to Z and Digger yard as big tiles, each its own page", async () => {
     const s = await splash();
     const tiles = [...s.matchAll(/class="play-tile[ "]/g)];
-    assert.equal(tiles.length, 4);
+    assert.equal(tiles.length, 5);
     assert.match(s, /<a id="dholLink" class="play-tile[^"]*"[^>]*href="dhol\/"/);
-    assert.ok(!s.includes("play-tile--wide"), "four tiles make a 2 by 2 grid");
+    assert.ok(!s.includes("play-tile--wide"), "every tile is the same size");
     assert.match(s, /<a id="meadowDayLink" class="play-tile[^"]*"[^>]*href="meadow\/"/);
+    assert.match(s, /<a id="diggerLink" class="play-tile[^"]*"[^>]*href="digger\/"/);
     assert.match(s, /<a id="rhymesLink" class="play-tile[^"]*"[^>]*href="rhymes\/"/);
     assert.match(s, /<button id="startBtn" class="play-tile[^"]*"/);
     assert.ok(!s.includes("storiesSplashBtn"), "rhymes no longer open as a popup from home");
