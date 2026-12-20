@@ -150,14 +150,14 @@ describe("sound wake: a sound that won't wake is replaced", () => {
   it("time the page was put away never counts against the clock, and timing starts as it comes back", () => {
     const ctx = fakeCtx("running");
     wakeAudio(ctx, 40_000);
-    pageMoved(false, null, 41_000); // locked
-    pageMoved(true, null, 50_000); // back after 9 s
+    pageMoved(false, null, 41_000, 41_000); // locked
+    pageMoved(true, null, 50_000, 50_000); // back after 9 s
     ctx.currentTime += 2;
     assert.equal(audioIsStuck(ctx, 52_000), false, "a clock that runs after coming back is fine");
     const frozen = fakeCtx("running");
     wakeAudio(frozen, 60_000);
-    pageMoved(false, null, 61_000);
-    pageMoved(true, null, 70_000);
+    pageMoved(false, null, 61_000, 61_000);
+    pageMoved(true, null, 70_000, 70_000);
     // The very first tap, 1.5 s after coming back, already finds the stopped clock.
     assert.equal(audioIsStuck(frozen, 70_000 + CLOCK_CHECK_MS), true);
   });
@@ -165,12 +165,21 @@ describe("sound wake: a sound that won't wake is replaced", () => {
   it("back after a long time away, a 'running' engine is replaced anyway on the next tap", () => {
     const ctx = fakeCtx("running");
     wakeAudio(ctx, 1000);
-    pageMoved(false, null, 2000);
-    pageMoved(true, null, 2000 + RENEW_AFTER_AWAY_MS - 1);
+    pageMoved(false, null, 2000, 2000);
+    pageMoved(true, null, 2000 + RENEW_AFTER_AWAY_MS - 1, 2000 + RENEW_AFTER_AWAY_MS - 1);
     assert.equal(audioIsStuck(ctx, 2000 + RENEW_AFTER_AWAY_MS), false, "a short break keeps it");
-    pageMoved(false, null, 100_000);
-    pageMoved(true, null, 100_000 + RENEW_AFTER_AWAY_MS);
+    pageMoved(false, null, 100_000, 100_000);
+    pageMoved(true, null, 100_000 + RENEW_AFTER_AWAY_MS, 100_000 + RENEW_AFTER_AWAY_MS);
     assert.equal(audioIsStuck(ctx, 100_000 + RENEW_AFTER_AWAY_MS), true);
+  });
+
+  it("time away is read from the wall clock, which keeps going while a locked phone sleeps", () => {
+    const ctx = fakeCtx("running");
+    wakeAudio(ctx, 1000);
+    // Locked for five minutes: the page's own clock moved only 2 s.
+    pageMoved(false, null, 2000, 1_000_000);
+    pageMoved(true, null, 4000, 1_000_000 + 5 * 60_000);
+    assert.equal(audioIsStuck(ctx, 4000), true);
   });
 
   it("is replaced at most once every couple of seconds, so a bad phone doesn't churn", () => {

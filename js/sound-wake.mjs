@@ -203,13 +203,15 @@ export function wakeSpeech(synth = typeof window !== "undefined" && "speechSynth
  * phone's voice starts clean, since a line left from before can block
  * every new one.
  */
-export function pageMoved(shown, synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null, now = nowMs()) {
+export function pageMoved(shown, synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null, now = nowMs(), wall = Date.now()) {
   epoch++;
   if (!shown) {
-    hiddenAt = now;
+    // Time away is read from the wall clock: the page's own clock stops
+    // while a locked phone sleeps, so ten minutes could look like seconds.
+    hiddenAt = wall;
     return;
   }
-  const longAway = hiddenAt && now - hiddenAt >= RENEW_AFTER_AWAY_MS;
+  const longAway = hiddenAt && wall - hiddenAt >= RENEW_AFTER_AWAY_MS;
   hiddenAt = 0;
   for (const ctx of live) {
     const n = notes.get(ctx);
