@@ -195,7 +195,7 @@ describe("home page dino jungle: sounds and names", () => {
 
   it("shows the name too, so a family without a phone voice still sees it", async () => {
     const src = await read("js/home-jungle.mjs");
-    assert.match(src, /class="dino-name" aria-hidden="true"/);
+    assert.match(src, /<span class="dino-name" data-for="\$\{d\.id\}" aria-hidden="true">/);
     assert.match(src, /<span class="sr-only">\$\{d\.en\}<\/span> <span class="sr-only" lang="hi">\$\{d\.hi\}<\/span>/, "each dino is named for screen readers, the Hindi marked as Hindi");
   });
 });
