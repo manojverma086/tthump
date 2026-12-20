@@ -298,16 +298,20 @@ async function tapDino(page, id) {
   }
   LOG.push(`  tap dino ${id}`);
   await page.touchscreen.tap(spot.x, spot.y);
-  await sleep(900);
-  // Its name cloud is up, and all of it is on screen.
-  const cloud = await page.evaluate((id) => {
-    const walk = document.querySelector(`.dino[data-dino="${id}"]`).closest(".dino-walk");
-    const r = walk.querySelector(".dino-name").getBoundingClientRect();
-    return { named: walk.classList.contains("is-named"), left: r.left, right: r.right, w: innerWidth };
+  await sleep(150);
+  const at = await page.evaluate((id) => document.querySelector(`.dino[data-dino="${id}"]`).getBoundingClientRect().left, id);
+  await sleep(750);
+  // It stood still to smile, and its whole name cloud is up and on screen.
+  const after = await page.evaluate((id) => {
+    const dino = document.querySelector(`.dino[data-dino="${id}"]`);
+    const name = document.querySelector(`.dino-name[data-for="${id}"]`);
+    const r = name.getBoundingClientRect();
+    return { x: dino.getBoundingClientRect().left, named: name.classList.contains("is-named"), left: r.left, right: r.right, w: innerWidth };
   }, id);
-  if (!cloud.named) PROBLEMS_NOW.push(`home: the ${id} dino's name did not show after a tap`);
-  else if (cloud.left < -1 || cloud.right > cloud.w + 1)
-    PROBLEMS_NOW.push(`home: the ${id} dino's name is cut off (${Math.round(cloud.left)} to ${Math.round(cloud.right)} of ${cloud.w})`);
+  if (Math.abs(after.x - at) > 3) PROBLEMS_NOW.push(`home: the ${id} dino kept walking after a tap (${Math.round(after.x - at)} px)`);
+  if (!after.named) PROBLEMS_NOW.push(`home: the ${id} dino's name did not show after a tap`);
+  else if (after.left < -1 || after.right > after.w + 1)
+    PROBLEMS_NOW.push(`home: the ${id} dino's name is cut off (${Math.round(after.left)} to ${Math.round(after.right)} of ${after.w})`);
   return true;
 }
 
@@ -334,7 +338,7 @@ const PAGES = [
         for (const id of ["longneck", "threehorn", "little"]) if (await tapDino(page, id)) tapped++;
       }
       if (!tapped) problems.push("home: no dino could be tapped on a 412x860 phone");
-      const named = await page.$$eval(".dino-walk.is-named, .dino-walk.is-happy", (els) => els.length).catch(() => 0);
+      const named = await page.$$eval(".dino-name.is-named, .dino-walk.is-happy", (els) => els.length).catch(() => 0);
       LOG.push(`  dino taps: ${tapped}; dinos happy or named after the last taps: ${named}`);
       await stillHome(page, problems);
       await shot(page, "home-412x860");

@@ -41,15 +41,18 @@ function build() {
   };
   const dinos = DINOS.map(
     (d) => `<div class="dino-walk dino-walk--${d.id}" style="--size:${d.size};--lap:${d.lap}s;--start:${-d.start * d.lap}s;--rest:${d.rest};--face:${d.rest > 0.5 ? -1 : 1}">
-      <span class="dino-name" aria-hidden="true">${named(d.id)}</span>
       <button class="dino" type="button" data-dino="${d.id}"><span class="sr-only">${d.en}</span> <span class="sr-only" lang="hi">${d.hi}</span><span class="dino-face"><span class="dino-waddle">${dinoSVG(d.id)}</span></span></button>
     </div>`
   ).join("");
+  // Each dino's name cloud sits in the jungle itself, not on the dino, so it
+  // is placed once, fully on screen, wherever the dino stopped.
+  const clouds = DINOS.map((d) => `<span class="dino-name" data-for="${d.id}" aria-hidden="true">${named(d.id)}</span>`).join("");
   jungle.innerHTML = `<div class="jungle-clip">
     <div class="jungle-back" aria-hidden="true">${trees}</div>
     <div class="jungle-ground" aria-hidden="true"></div>
     ${dinos}
     <div class="jungle-front" aria-hidden="true">${ferns}</div>
+    ${clouds}
   </div>`;
 }
 
@@ -210,37 +213,40 @@ function cheer(btn) {
   // Restart the hop on a quick second tap: drop the class now, add it next frame.
   const again = walk.classList.contains("is-happy");
   walk.classList.remove("is-happy");
+  const name = jungle.querySelector(`.dino-name[data-for="${id}"]`);
   const lines = nameLines(id, settings().lang);
-  const first = walk.querySelector(".dino-name-first");
-  const second = walk.querySelector(".dino-name-second");
+  const first = name.querySelector(".dino-name-first");
+  const second = name.querySelector(".dino-name-second");
   // Only rewritten if a grown-up changed the language since the page opened.
   const a = lines[0] || { text: d.en, lang: "en" };
   const b = lines[1] || { text: "", lang: "" };
   if (first.textContent !== a.text) Object.assign(first, { textContent: a.text, lang: a.lang });
   if (second.textContent !== b.text) Object.assign(second, { textContent: b.text, lang: b.lang });
-  const show = () => {
-    walk.classList.add("is-happy", "is-named");
-    keepOnScreen(walk, walk.querySelector(".dino-name"));
-  };
-  if (again) requestAnimationFrame(show);
-  else show();
+  if (again) requestAnimationFrame(() => walk.classList.add("is-happy"));
+  else walk.classList.add("is-happy");
+  showName(walk, name);
   clearTimeout(happyTimers.get(walk));
   happyTimers.set(
     walk,
-    setTimeout(() => walk.classList.remove("is-happy", "is-named"), Math.max(HAPPY_MS, NAME_MS))
+    setTimeout(() => {
+      walk.classList.remove("is-happy");
+      name.classList.remove("is-named");
+    }, Math.max(HAPPY_MS, NAME_MS))
   );
 }
 
-/* A dino near the edge still shows its whole name: slide the cloud in.
-   (offsetWidth is the cloud's full size, even while it grows in.) */
-function keepOnScreen(walk, name) {
+/* The name cloud goes over the dino's head, slid in from the edge so all of
+   it is on screen, and only then shows (next frame, so the tap itself
+   draws at once). */
+function showName(walk, name) {
   requestAnimationFrame(() => {
-    const box = walk.getBoundingClientRect();
-    const center = box.left + box.width / 2;
+    const clip = jungle.firstElementChild.getBoundingClientRect();
+    const dino = walk.getBoundingClientRect();
     const w = name.offsetWidth;
-    const left = center - w / 2;
-    const placed = Math.min(Math.max(left, 8), Math.max(8, innerWidth - 8 - w));
-    walk.style.setProperty("--nudge", Math.round(placed - left) + "px");
+    const left = Math.min(Math.max(dino.left + dino.width / 2 - w / 2, 8), Math.max(8, innerWidth - 8 - w));
+    name.style.left = Math.round(left - clip.left) + "px";
+    name.style.bottom = Math.round(clip.bottom - dino.top + 4) + "px";
+    name.classList.add("is-named");
   });
 }
 
