@@ -221,13 +221,13 @@ export function confettiPieces(count = MAX_CONFETTI, rng = Math.random) {
 /** Three short lines per friend, each in Hindi and English with the same meaning. */
 export const FRIEND_LINES = {
   cow: [
-    { hi: "म्बाँ! चलो नाचें!", en: "Moo! Let's dance!" },
+    { hi: "मूँ मूँ! चलो नाचें!", en: "Moo moo! Let's dance!" },
     { hi: "गाय भी नाचती है!", en: "The cow can dance too!" },
-    { hi: "ढोल और बजाओ!", en: "Play the dhol some more!" }
+    { hi: "ढोल बजाते रहो!", en: "Keep playing the dhol!" }
   ],
   elephant: [
     { hi: "मैं हाथी, धम धम!", en: "I'm the elephant, stomp stomp!" },
-    { hi: "सूंड ऊपर करो!", en: "Trunk up high!" },
+    { hi: "सूँड ऊपर!", en: "Trunk up high!" },
     { hi: "कितना मज़ा!", en: "So much fun!" }
   ],
   monkey: [
@@ -236,13 +236,13 @@ export const FRIEND_LINES = {
     { hi: "ताली बजाओ!", en: "Clap your hands!" }
   ],
   dog: [
-    { hi: "भौं भौं! पूँछ नाचे!", en: "Woof woof! My tail dances!" },
+    { hi: "भौं भौं! मेरी पूँछ नाचे!", en: "Woof woof! My tail dances!" },
     { hi: "चलो साथ नाचें!", en: "Let's dance together!" },
-    { hi: "वाह, क्या ढोल!", en: "Wow, what a dhol!" }
+    { hi: "वाह, क्या ढोल बजाया!", en: "Wow, great drumming!" }
   ],
   cat: [
     { hi: "म्याऊँ! मैं भी नाचूँ!", en: "Meow! I can dance too!" },
-    { hi: "बिल्ली घूमे गोल!", en: "The cat twirls around!" },
+    { hi: "बिल्ली घूमे गोल गोल!", en: "The cat twirls round and round!" },
     { hi: "बहुत अच्छे!", en: "Very nice!" }
   ],
   hen: [
@@ -251,7 +251,7 @@ export const FRIEND_LINES = {
     { hi: "मुर्गी भी आई!", en: "The hen is here too!" }
   ],
   parrot: [
-    { hi: "मिट्ठू मिट्ठू! धुम धुम!", en: "Hello hello! Dhum dhum!" },
+    { hi: "मिट्ठू मिट्ठू! धुम धुम!", en: "Mitthu mitthu! Dhum dhum!" },
     { hi: "मैं तोता, गाना गाऊँ!", en: "I'm the parrot, I sing!" },
     { hi: "फिर से बजाओ!", en: "Play it again!" }
   ],
@@ -287,11 +287,18 @@ export function friendLine(id, count = 0) {
 
 const langOf = (v) => String((v && v.lang) || "").toLowerCase().replace("_", "-");
 
-/** Does this phone have a Hindi voice? With no list yet, let the phone try. */
+/**
+ * Only voices that work on the phone itself. An online voice (like
+ * Chrome's "Google हिन्दी" on a computer) sends the words to a server,
+ * so the friends never use one: no voice on the phone, no line.
+ */
+export function onPhoneVoices(voices) {
+  return (voices || []).filter((v) => v && v.localService !== false);
+}
+
+/** Does this phone have its own Hindi voice? */
 export function hasHindiVoice(voices) {
-  const list = voices || [];
-  if (!list.length) return true;
-  return list.some((v) => langOf(v).startsWith("hi"));
+  return onPhoneVoices(voices).some((v) => langOf(v).startsWith("hi"));
 }
 
 /**
@@ -305,21 +312,17 @@ export function lineLanguage(turn, hindiOk = true) {
 }
 
 /**
- * The phone's best voice for a language: one that works on the phone
- * itself before one the browser fetches, and Indian English before
- * other English.
+ * The phone's own best voice for a language, Indian English before other
+ * English. Null when the phone has none: then the friend just boops.
  */
 export function pickFriendVoice(voices, lang) {
-  const list = voices || [];
-  const local = list.filter((v) => v && v.localService !== false);
+  const list = onPhoneVoices(voices);
   const fits = lang === "hi"
     ? [(v) => langOf(v).startsWith("hi")]
     : [(v) => langOf(v) === "en-in", (v) => langOf(v).startsWith("en")];
-  for (const pool of [local, list]) {
-    for (const ok of fits) {
-      const v = pool.find(ok);
-      if (v) return v;
-    }
+  for (const ok of fits) {
+    const v = list.find(ok);
+    if (v) return v;
   }
   return null;
 }

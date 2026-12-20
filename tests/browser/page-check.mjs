@@ -447,7 +447,7 @@ const PAGES = [
     async play(page) {
       await tapAll(page, "#playBtn", 1, 1500);
       await tapAll(page, "#dhol", 6, 400);
-      await tapAll(page, "#manjira", 3, 400); // the 8th and 9th taps change the groove
+      await tapAll(page, "#manjira", 3, 400); // the 8th tap changes the groove
       await tapAll(page, "#dhol", 8, 350); // ...and the 16th changes it again
       await tapAll(page, "#dancers .dancer", 8, 600); // every friend says a line
       await doubleTap(page, "#grownGate");

@@ -14,7 +14,7 @@ import {
   DANCERS, CHING_EVERY, DEFAULT_BEAT_MS, MIN_BEAT_MS, MAX_BEAT_MS, DHOL_MAX_GAIN, MIN_ATTACK, SOFT_WAVES, FILTERS, QUIET_SCALE,
   MAX_CONFETTI, beatHasChing, dhumSound, takSound, chingSound,
   FRIEND_LINES, MAX_LINE_CHARS, LINE_GAP_MS, FRIEND_VOICE_RATE, FRIEND_VOICE_PITCH, FRIEND_VOICE_VOLUME, FRIEND_VOICE_QUIET,
-  friendLine, hasHindiVoice, lineLanguage, pickFriendVoice, canSayLine, lineTimeoutMs,
+  friendLine, hasHindiVoice, onPhoneVoices, lineLanguage, pickFriendVoice, canSayLine, lineTimeoutMs,
   GROOVES, GROOVE_EVERY, ECHO_SCALE, MAX_ECHO_MS, BURST_CONFETTI, MAX_GROOVE_SECONDS,
   grooveFor, grooveChanged, grooveHasChing, grooveEcho
 } from "../dhol/js/logic.mjs";
@@ -63,11 +63,11 @@ describe("Dhol friends talk", () => {
   });
 
   it("a phone with no Hindi voice says every line in English", () => {
-    const enOnly = [{ lang: "en-US", name: "A" }, { lang: "en-GB", name: "B" }];
+    const enOnly = [{ lang: "en-US", name: "A" }, { lang: "en-GB", name: "B" }, { lang: "hi-IN", name: "Google online", localService: false }];
     assert.equal(hasHindiVoice(enOnly), false);
     assert.deepEqual([0, 1, 2].map((t) => lineLanguage(t, hasHindiVoice(enOnly))), ["en", "en", "en"]);
     assert.equal(hasHindiVoice([{ lang: "hi_IN" }]), true);
-    assert.equal(hasHindiVoice([]), true, "no list yet: let the phone try");
+    assert.equal(hasHindiVoice([]), false, "no voices yet: no Hindi line");
   });
 
   it("picks a Hindi voice for Hindi and Indian English first for English, on-phone voices first", () => {
@@ -83,6 +83,17 @@ describe("Dhol friends talk", () => {
     assert.equal(pickFriendVoice([{ lang: "en-GB", name: "GB" }], "en").name, "GB");
     assert.equal(pickFriendVoice([{ lang: "en-US", name: "US" }], "hi"), null);
     assert.equal(pickFriendVoice([], "en"), null);
+  });
+
+  it("never uses an online voice, so the words stay on the phone", () => {
+    const online = [
+      { lang: "hi-IN", name: "Google हिन्दी", localService: false },
+      { lang: "en-IN", name: "Online (Natural)", localService: false }
+    ];
+    assert.equal(pickFriendVoice(online, "hi"), null);
+    assert.equal(pickFriendVoice(online, "en"), null);
+    assert.equal(hasHindiVoice(online), false);
+    assert.deepEqual(onPhoneVoices([...online, { lang: "en-US", name: "Local" }]).map((v) => v.name), ["Local"]);
   });
 
   it("one friend at a time, with a short breath between lines", () => {
@@ -191,11 +202,29 @@ describe("the Dhol page wires it up", () => {
 
   it("never talks over itself, and goes quiet when the grown-ups panel opens or the phone is put away", async () => {
     const app = await read("dhol/js/app.mjs");
-    assert.match(between(app, "function sayLine(", "\n}\n"), /canSayLine\(talking, lastLineEndedAt, Date\.now\(\)\)/);
-    assert.match(between(app, "function sayLine(", "\n}\n"), /setTimeout\(lineDone, lineTimeoutMs\(text\)\)/);
+    const say = between(app, "function sayLine(", "\n}\n");
+    assert.match(say, /canSayLine\(talking \|\| synth\.speaking \|\| synth\.pending, lastLineEndedAt, Date\.now\(\)\)/);
+    assert.match(say, /setTimeout\(end, lineTimeoutMs\(text\)\)/);
+    assert.match(say, /if \(currentLine === u\) lineDone\(\)/, "a late 'ended' can't end the next line");
     assert.match(between(app, "function stopAll(", "\n}\n"), /hush\(\)/);
     assert.match(between(app, 'document.addEventListener("visibilitychange"', "});"), /stopAll\(\)/);
     assert.match(between(app, "function sayLine(", "\n}\n"), /settings\.quiet \? FRIEND_VOICE_QUIET : FRIEND_VOICE_VOLUME/);
+  });
+
+  it("speaks only with a voice on the phone, never letting the browser pick one", async () => {
+    const app = await read("dhol/js/app.mjs");
+    const say = between(app, "function sayLine(", "\n}\n");
+    assert.match(say, /const v = pickFriendVoice\(voices, lang\);\s*if \(!v\) return;/);
+    assert.match(say, /u\.voice = v;\s*u\.lang = v\.lang;/);
+    assert.doesNotMatch(say, /"hi-IN"|"en-IN"/);
+    const unlock = between(app, "function unlockSpeech(", "\n}\n");
+    assert.match(unlock, /onPhoneVoices\(voices\)\[0\]/);
+    assert.match(unlock, /u\.volume = 0;/);
+  });
+
+  it("the grown-up's Play tap lets an iPhone talk", async () => {
+    const app = await read("dhol/js/app.mjs");
+    assert.match(between(app, '$("playBtn").addEventListener("click"', "});"), /unlockSpeech\(\)/);
   });
 
   it("only the child's own taps change the groove, not the welcome tune", async () => {
@@ -204,7 +233,7 @@ describe("the Dhol page wires it up", () => {
     const beat = between(app, "function beat(", "\n}\n");
     assert.match(beat, /if \(child\) \{\s*childBeats\+\+;\s*if \(grooveChanged\(childBeats\)\)/);
     assert.match(beat, /if \(child\) playParts\(grooveEcho\(groove, side, beatTempo\(beats\), settings\.quiet\)\)/);
-    assert.match(beat, /if \(burst\) grooveBurst\(\)/);
+    assert.match(beat, /if \(burst\) requestAnimationFrame\(\(\) => setTimeout\(grooveBurst, 0\)\)/, "burst after the tap's frame");
   });
 
   it("the burst is skipped for phones set to less motion, and nothing flashes", async () => {
@@ -235,7 +264,8 @@ describe("the Dhol page wires it up", () => {
   it("tells grown-ups about the talking friends and the changing beat, in English and Hindi", async () => {
     const html = await read("dhol/index.html");
     assert.match(html, /Every few taps the beat changes/);
-    assert.match(html, /says hello in Hindi or English/);
+    assert.match(html, /says a little line in Hindi or English/);
+    assert.match(html, /only in the phone's own built-in voice/);
     assert.match(html, /ताल बदलती है/);
     assert.ok(!/score|timer|countdown|wrong|try again/i.test(html));
   });
@@ -264,9 +294,11 @@ describe("taps stay fast", () => {
     assert.match(dhol, /tapAll\(page, "#dancers \.dancer", 8,/);
   });
 
-  it("a groove change does no layout work in the tap: classes and one small animation only", async () => {
+  it("a groove change does no layout work in the tap itself", async () => {
     const app = await read("dhol/js/app.mjs");
-    for (const name of ["function setGroove(", "function grooveBurst(", "function sayLine("]) {
+    // The burst (happy faces and confetti) runs after the frame; only these run in the tap.
+    assert.doesNotMatch(between(app, "function beat(", "\n}\n"), /grooveBurst\(\)|confetti\(/);
+    for (const name of ["function setGroove(", "function sayLine("]) {
       assert.doesNotMatch(between(app, name, "\n}\n"), /offsetWidth|getBoundingClientRect|innerHTML\s*=/, name);
     }
   });

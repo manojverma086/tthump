@@ -15,7 +15,7 @@ import {
   DANCERS, REST_AFTER_MS, ROLL_HOLD_MS, ROLL_STEP_MS, CHEER_MS, NUDGE_AFTER_MS, WELCOME, SETTINGS_KEY,
   beatSide, beatTempo, recentBeats, danceMode, stepSide, beatHasChing, nudgeDue, rollOver,
   beatSound, chingSound, rollSound, normalizeDholSettings, confettiPieces,
-  friendLine, hasHindiVoice, lineLanguage, pickFriendVoice, canSayLine, lineTimeoutMs,
+  friendLine, hasHindiVoice, onPhoneVoices, lineLanguage, pickFriendVoice, canSayLine, lineTimeoutMs,
   FRIEND_VOICE_RATE, FRIEND_VOICE_PITCH, FRIEND_VOICE_VOLUME, FRIEND_VOICE_QUIET,
   GROOVES, BURST_CONFETTI, grooveFor, grooveChanged, grooveHasChing, grooveEcho
 } from "./logic.mjs?v=2";
@@ -58,7 +58,8 @@ function ensureAudio() {
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  // iPhone can leave sound "interrupted" (a call, or speech): wake it up too.
+  if (ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => {});
   return ctx;
 }
 
@@ -104,45 +105,73 @@ const refreshVoices = () => { try { voices = synth.getVoices() || []; } catch { 
 if (synth) {
   refreshVoices();
   synth.addEventListener?.("voiceschanged", refreshVoices);
+  if (!synth.addEventListener) synth.onvoiceschanged = refreshVoices; // older Safari
 }
 
 let lineTurn = 0;
 let talking = false;
 let lastLineEndedAt = 0;
 let lineTimer = 0;
-const tapsPerFriend = {};
+let currentLine = null; // kept so the phone doesn't drop its "ended" event
+const linesPerFriend = {};
 
 function lineDone() {
+  currentLine = null;
+  clearTimeout(lineTimer);
   if (!talking) return;
   talking = false;
   lastLineEndedAt = Date.now();
-  clearTimeout(lineTimer);
 }
 
-/** This friend says its next line, unless another friend is still talking. */
+/**
+ * This friend says its next line, unless a friend is still talking.
+ * Only the phone's own voices are used, so the words never leave it.
+ */
 function sayLine(id) {
   if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
-  const count = tapsPerFriend[id] || 0;
-  tapsPerFriend[id] = count + 1;
-  if (!canSayLine(talking, lastLineEndedAt, Date.now())) return;
+  if (!voices.length) refreshVoices();
+  if (!canSayLine(talking || synth.speaking || synth.pending, lastLineEndedAt, Date.now())) return;
+  const count = linesPerFriend[id] || 0;
   const line = friendLine(id, count);
   if (!line) return;
-  const lang = lineLanguage(lineTurn++, hasHindiVoice(voices));
+  const lang = lineLanguage(lineTurn, hasHindiVoice(voices));
+  const v = pickFriendVoice(voices, lang);
+  if (!v) return; // no voice on this phone: the boop and the move are enough
+  linesPerFriend[id] = count + 1;
+  lineTurn++;
   const text = line[lang];
   const u = new SpeechSynthesisUtterance(text);
-  const v = pickFriendVoice(voices, lang);
-  if (v) u.voice = v;
-  u.lang = v ? v.lang : lang === "hi" ? "hi-IN" : "en-IN";
+  u.voice = v;
+  u.lang = v.lang;
   u.rate = FRIEND_VOICE_RATE;
   u.pitch = FRIEND_VOICE_PITCH;
   u.volume = settings.quiet ? FRIEND_VOICE_QUIET : FRIEND_VOICE_VOLUME;
-  u.onend = lineDone;
-  u.onerror = lineDone;
+  // A late "ended" from an older line must not end this one.
+  const end = () => { if (currentLine === u) lineDone(); };
+  u.onend = end;
+  u.onerror = end;
+  currentLine = u;
   talking = true;
   // Some Android phones never say a line has ended: don't wait forever.
   clearTimeout(lineTimer);
-  lineTimer = setTimeout(lineDone, lineTimeoutMs(text));
+  lineTimer = setTimeout(end, lineTimeoutMs(text));
   try { synth.speak(u); } catch { lineDone(); }
+}
+
+/**
+ * iPhone only lets a page talk after a real tap has ended. The grown-up's
+ * Play tap says one silent space, so the friends can talk from then on.
+ */
+function unlockSpeech() {
+  if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
+  if (!voices.length) refreshVoices();
+  const v = onPhoneVoices(voices)[0];
+  if (!v) return; // no voice on the phone: nothing to unlock, nothing sent anywhere
+  const u = new SpeechSynthesisUtterance(" ");
+  u.voice = v;
+  u.lang = v.lang;
+  u.volume = 0;
+  try { synth.speak(u); } catch { /* no speech on this phone */ }
 }
 
 /** Stop any friend mid-line (grown-ups panel, going home, phone put away). */
@@ -265,7 +294,8 @@ function beat(side, { ching = false, from = dhol, child = true } = {}) {
   if (!rolling) setMode("dance");
 
   bump(from, side);
-  if (burst) grooveBurst();
+  // The burst waits until this tap's frame is drawn, so the tap stays instant.
+  if (burst) requestAnimationFrame(() => setTimeout(grooveBurst, 0));
   activity();
   clearTimeout(restTimer);
   restTimer = setTimeout(() => {
@@ -403,6 +433,7 @@ function stopWelcome() {
 
 $("playBtn").addEventListener("click", () => {
   ensureAudio();
+  unlockSpeech();
   started = true;
   $("start").hidden = true;
   party.classList.add("is-on");
