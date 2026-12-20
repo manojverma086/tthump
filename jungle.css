@@ -139,14 +139,11 @@
 .dino-walk--little { --step: 0.74s; }
 
 /* ---------- a tap: stop, smile, hop ---------- */
-/* A dino also stops while it has keyboard focus, so its ring doesn't walk off. */
 
+/* (js/home-jungle.mjs also pauses the walk itself; this is the fallback.) */
 .dino-walk.is-happy,
 .dino-walk.is-happy .dino-face,
-.dino-walk.is-happy .dino-waddle,
-.dino-walk:focus-within,
-.dino-walk:focus-within .dino-face,
-.dino-walk:focus-within .dino-waddle { animation-play-state: paused; }
+.dino-walk.is-happy .dino-waddle { animation-play-state: paused; }
 .dino-walk.is-happy .dino { animation: dino-hop 0.7s ease-out 2; }
 .dino-walk.is-happy .d-eyes,
 .dino-walk.is-happy .d-m-closed { opacity: 0; }

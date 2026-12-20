@@ -189,6 +189,9 @@ describe("home page dino jungle: sounds and names", () => {
     assert.match(say, /if \(synth\.speaking \|\| synth\.pending\) synth\.cancel\(\);/);
     // Fast taps don't pile up: one tune per dino at a time.
     assert.match(src, /if \(ctx\.currentTime < \(busyUntil\[id\] \|\| 0\)\) return;/);
+    // A tapped dino stands still to smile (the browser check measures this).
+    assert.match(src, /hold\(walk, true\);/);
+    assert.match(src, /if \(stop\) a\.pause\(\);/);
     assert.ok(HAPPY_MS >= 1000 && HAPPY_MS <= 2500);
     assert.equal(NAME_MS, HAPPY_MS, "the name never rides off on a walking dino");
   });

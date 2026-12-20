@@ -224,6 +224,7 @@ function cheer(btn) {
   if (second.textContent !== b.text) Object.assign(second, { textContent: b.text, lang: b.lang });
   if (again) requestAnimationFrame(() => walk.classList.add("is-happy"));
   else walk.classList.add("is-happy");
+  hold(walk, true);
   showName(walk, name);
   clearTimeout(happyTimers.get(walk));
   happyTimers.set(
@@ -231,8 +232,22 @@ function cheer(btn) {
     setTimeout(() => {
       walk.classList.remove("is-happy");
       name.classList.remove("is-named");
+      if (!keyboardFocus(walk)) hold(walk, false);
     }, Math.max(HAPPY_MS, NAME_MS))
   );
+}
+
+/* Stop a dino's walk, turn and waddle, or start them again. Done with the
+   animations themselves: a CSS animation-play-state change alone did not
+   stop the walk in Chrome (the browser check saw dinos keep walking). */
+const WALKING = /^dino-(walk|turn|waddle)$/;
+const keyboardFocus = (walk) => !!walk.querySelector(".dino:focus-visible");
+function hold(walk, stop) {
+  for (const a of walk.getAnimations ? walk.getAnimations({ subtree: true }) : []) {
+    if (!WALKING.test(a.animationName || "")) continue;
+    if (stop) a.pause();
+    else if (a.playState === "paused") a.play();
+  }
 }
 
 /* The name cloud goes over the dino's head, slid in from the edge so all of
@@ -288,6 +303,15 @@ if (jungle && splash) {
   addEventListener("resize", fit);
   document.fonts?.ready?.then(fit).catch(() => {});
   jungle.addEventListener("pointerdown", onPointerDown);
+  // A dino with keyboard focus stands still, so its focus ring doesn't walk away.
+  jungle.addEventListener("focusin", (e) => {
+    const walk = e.target.closest?.(".dino-walk");
+    if (walk && keyboardFocus(walk)) hold(walk, true); // not for a tap: only the keyboard
+  });
+  jungle.addEventListener("focusout", (e) => {
+    const walk = e.target.closest?.(".dino-walk");
+    if (walk && !walk.classList.contains("is-happy")) hold(walk, false);
+  });
   jungle.addEventListener("click", onClick);
   for (const tile of document.querySelectorAll(".play-tile")) tile.addEventListener("pointerdown", hush, { passive: true });
   addEventListener("pagehide", hush);
