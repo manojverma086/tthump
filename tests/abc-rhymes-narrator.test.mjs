@@ -110,7 +110,7 @@ describe("the pages use the clips, with the phone's voice as fallback", () => {
     const bulbul = board.indexOf("await sayBulbul(ctx, master, line.key, holder, mine)");
     const phone = board.indexOf("await speak(line.text, line.lang, settings)");
     assert.ok(family > 0 && bulbul > family && phone > bulbul, "family, then Bulbul, then phone");
-    assert.match(await read("script.js"), /import\("\.\/js\/abc\/board\.mjs\?v=4"\)/);
+    assert.ok(+(await read("script.js")).match(/import\("\.\/js\/abc\/board\.mjs\?v=(\d+)"\)/)[1] >= 4);
   });
 
   it("Rhymes tries the Bulbul clip, then speaks", async () => {

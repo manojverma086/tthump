@@ -422,8 +422,9 @@ function sfx(kind) {
   src.start(t);
 }
 
-/* Each animal's soft tap sound and giggle (notes from sounds.mjs, made in code). */
-function playNotes(notes) {
+/* Each animal's soft tap sound and giggle (notes from sounds.mjs, made in code).
+   `out` is where they go: the master volume, or a tap's own fader (tapSound). */
+function playNotes(notes, out = master) {
   if (!ctx || muted) return;
   const t0 = ctx.currentTime + 0.005;
   for (const n of notes) {
@@ -441,7 +442,7 @@ function playNotes(notes) {
     g.gain.exponentialRampToValueAtTime(0.0005, t + n.dur);
     o.connect(soft);
     soft.connect(g);
-    g.connect(master);
+    g.connect(out);
     o.start(t);
     o.stop(t + n.dur + 0.02);
   }
@@ -583,11 +584,34 @@ function playSyllables(syllables) {
  * made in code. Returns how long to wait before the narrator speaks (ms):
  * nothing after the quick boop, otherwise until the sound has finished.
  */
+let lastTapFader = null;
 function tapSound(id, move) {
   const { sound } = tapReaction(id, move);
   const notes = reactionNotes(sound, id);
-  playNotes(notes);
+  playNotes(notes, tapFader());
   return sound === "boop" ? 0 : Math.ceil(notesLength(notes) * 1000) + 15;
+}
+
+/**
+ * Each tap's sound goes through a fader of its own. A new tap fades the last
+ * tap's sound out in a few hundredths of a second, so a toddler tapping fast
+ * hears each new sound clearly and they never pile up louder.
+ */
+const TAP_FADE_S = 0.03;
+function tapFader() {
+  if (!ctx || muted) return master;
+  const now = ctx.currentTime;
+  const old = lastTapFader;
+  if (old) {
+    old.gain.setValueAtTime(old.gain.value, now);
+    old.gain.linearRampToValueAtTime(0, now + TAP_FADE_S);
+    setTimeout(() => old.disconnect(), 200);
+  }
+  const fader = ctx.createGain();
+  fader.gain.value = 1;
+  fader.connect(master);
+  lastTapFader = fader;
+  return fader;
 }
 
 /* ---------------- screens ---------------- */

@@ -10,7 +10,7 @@
    ========================================================= */
 
 import { LETTERS, letterFor, bubbleText, voiceLines, recordRows, abcClipUrl } from "./letters.mjs?v=3";
-import { artSVG } from "./art.mjs?v=1";
+import { artSVG } from "./art.mjs?v=2";
 import { abcCall } from "./sounds.mjs?v=1";
 import { callNotes, clipLevelGain, CALL_LEVEL } from "../../meadow/js/sounds.mjs?v=8";
 import { normalizeSettings, chooseVoice } from "../../meadow/js/logic.mjs?v=14";

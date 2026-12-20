@@ -89,12 +89,15 @@ export function trillNotes(id) {
   }));
 }
 
-/** A sleepy yawn: a soft "aaah" sliding down, then a small "mm". Quieter than a giggle. */
+/**
+ * A sleepy yawn: a soft "aaah" sliding down, then a small contented "mm" that
+ * lifts at the end, so it never sounds like a falling "you lost". Quieter than a giggle.
+ */
 export function yawnNotes(id) {
   const { base, wave } = voiceOf(id);
   return [
     { freq: inRange(base * 1.5), to: inRange(base * 0.95), start: 0, dur: 0.42, gain: 0.09, wave, attack: 0.06 },
-    { freq: inRange(base * 1.05), to: inRange(base * 0.95), start: 0.44, dur: 0.12, gain: 0.05, wave: "sine", attack: 0.02 }
+    { freq: inRange(base * 0.95), to: inRange(base * 1.08), start: 0.44, dur: 0.12, gain: 0.05, wave: "sine", attack: 0.02 }
   ];
 }
 

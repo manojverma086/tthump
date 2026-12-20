@@ -149,7 +149,11 @@ describe("tap reactions: the moves in characters.css", () => {
           assert.match(on(".bob"), /tap-wiggle/, `${id} ${move}`);
           assert.match(on(".eyes-happy"), /tap-face-on/, `${id} ${move} happy eyes`);
         }
+        if (kind === "wiggle") assert.match(on(".eyes-sleep"), /tap-face-off/, `${id} ${move} hides sleepy eyes`);
         if (kind === "yawn") {
+          // Only one pair of eyes at a time, even on a friend that is already happy or eating.
+          assert.match(on(".eyes"), /tap-face-off/, `${id} ${move} hides its eyes`);
+          assert.match(on(".eyes-happy"), /tap-face-off/, `${id} ${move} hides happy eyes`);
           assert.match(on(".eyes-sleep"), /tap-face-on/, `${id} ${move} sleepy eyes`);
           assert.match(on(".m-open"), /tap-yawn-open/, `${id} ${move} opens wide`);
         }
@@ -229,6 +233,9 @@ describe("tap reactions: the sounds", () => {
           for (const f of [n.freq, n.to]) assert.ok(f >= MIN_FREQ && f <= MAX_FREQ, `${id} ${make.name} pitch ${f}`);
         }
       }
+      // A yawn ends on a small lift, never a falling "you lost".
+      const last = yawnNotes(id).at(-1);
+      assert.ok(last.to > last.freq, `${id} yawn ends rising`);
       // A yawn is softer than a giggle: a sleepy sound, never a startle.
       const loudest = (ns) => Math.max(...ns.map((n) => n.gain));
       assert.ok(loudest(yawnNotes(id)) < loudest(giggleNotes(id)), id);
@@ -242,6 +249,16 @@ describe("tap reactions: the sounds", () => {
     assert.match(fn, /reactionNotes\(sound, id\)/);
     assert.match(fn, /sound === "boop" \? 0 : Math\.ceil\(notesLength\(notes\) \* 1000\)/);
     assert.match(app, /const pause = tapSound\(a\.id, tapMove\(peeker\)\);\s*friendSays\(\[\.\.\.\(pause \? \[\{ pause \}\] : \[\]\)/);
+  });
+
+  it("fades the last tap's sound when a new tap comes, so fast taps never pile up louder", async () => {
+    const app = await read("meadow/js/app.mjs");
+    assert.match(app, /playNotes\(notes, tapFader\(\)\)/);
+    const fader = app.slice(app.indexOf("function tapFader()"), app.indexOf("\n}\n", app.indexOf("function tapFader()")));
+    assert.match(fader, /old\.gain\.linearRampToValueAtTime\(0, now \+ TAP_FADE_S\)/);
+    assert.match(fader, /fader\.connect\(master\)/);
+    assert.match(app, /const TAP_FADE_S = 0\.03;/);
+    assert.match(app, /function playNotes\(notes, out = master\)[\s\S]{0,900}g\.connect\(out\)/);
   });
 
   it("adds no sound files and nothing that talks to the internet", async () => {
@@ -286,8 +303,9 @@ describe("tap reactions: fast on a cheap phone", () => {
     assert.ok(perTapMs < 0.5, `${perTapMs.toFixed(3)} ms a tap`);
   });
 
-  it("taps the hungry friend through all four moves in the browser check", async () => {
+  it("taps a found friend and the hungry friend through all four moves in the browser check", async () => {
     const check = await read("tests/browser/page-check.mjs");
+    assert.match(check, /tapAll\(page, "#spots \.spot\.reveal", 4, /);
     assert.match(check, /tapAll\(page, "#diner", 4, /);
   });
 
@@ -305,5 +323,13 @@ describe("tap reactions: fast on a cheap phone", () => {
     for (const f of ["dhol/js/app.mjs", "rhymes/js/app.mjs", "js/home-art.mjs", "js/abc/board.mjs", "js/abc/art.mjs"]) {
       assert.match(await read(f), /meadow\/js\/characters\.mjs\?v=3/, f);
     }
+    // ...and the files that load those modules ask for the new copies too.
+    assert.match(await read("dhol/index.html"), /js\/app\.mjs\?v=4/);
+    assert.match(await read("rhymes/index.html"), /js\/app\.mjs\?v=6/);
+    const home = await read("index.html");
+    assert.match(home, /js\/home-art\.mjs\?v=3/);
+    assert.match(home, /script\.js\?v=20/);
+    assert.match(await read("script.js"), /abc\/board\.mjs\?v=5/);
+    assert.match(await read("js/abc/board.mjs"), /\.\/art\.mjs\?v=2/);
   });
 });

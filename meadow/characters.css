@@ -268,6 +268,7 @@
 .is-tap3 .ch-cat .head { animation: tap-yawn-head 0.95s ease-in-out; }
 .is-tap3 .ch-cat .eyes { animation: tap-face-off 0.95s linear; }
 .is-tap3 .ch-cat .eyes-sleep { animation: tap-face-on 0.95s linear; }
+.is-tap3 .ch-cat .eyes-happy { animation: tap-face-off 0.95s linear; }
 .is-tap3 .ch-cat .m-closed { animation: tap-yawn-shut 0.95s linear; }
 .is-tap3 .ch-cat .m-open { animation: tap-yawn-open 0.95s ease-in-out; }
 .is-tap3 .ch-cat .ear-l { animation: tap-ear-l 0.95s ease-in-out; }
@@ -276,6 +277,7 @@
 .is-tap3 .ch-crow .bob { animation: tap-wiggle 0.9s ease-in-out; }
 .is-tap3 .ch-crow .eyes { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-crow .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-crow .eyes-sleep { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-crow .m-closed { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-crow .m-open { animation: tap-face-on 0.9s linear; }
 .is-tap3 .ch-crow .tail { animation: ch-wag 0.15s ease-in-out 6; }
@@ -293,6 +295,7 @@
 .is-tap3 .ch-elephant .bob { animation: tap-wiggle 0.9s ease-in-out; }
 .is-tap3 .ch-elephant .eyes { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-elephant .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-elephant .eyes-sleep { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-elephant .m-closed { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-elephant .m-open { animation: tap-face-on 0.9s linear; }
 .is-tap3 .ch-elephant .tail { animation: ch-wag 0.15s ease-in-out 6; }
@@ -303,6 +306,7 @@
 .is-tap3 .ch-hen .bob { animation: tap-wiggle 0.9s ease-in-out; }
 .is-tap3 .ch-hen .eyes { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-hen .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap3 .ch-hen .eyes-sleep { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-hen .m-closed { animation: tap-face-off 0.9s linear; }
 .is-tap3 .ch-hen .m-open { animation: tap-face-on 0.9s linear; }
 .is-tap3 .ch-hen .tail { animation: ch-wag 0.15s ease-in-out 6; }
@@ -314,6 +318,7 @@
 .is-tap4 .ch-cow .head { animation: tap-yawn-head 0.95s ease-in-out; }
 .is-tap4 .ch-cow .eyes { animation: tap-face-off 0.95s linear; }
 .is-tap4 .ch-cow .eyes-sleep { animation: tap-face-on 0.95s linear; }
+.is-tap4 .ch-cow .eyes-happy { animation: tap-face-off 0.95s linear; }
 .is-tap4 .ch-cow .m-closed { animation: tap-yawn-shut 0.95s linear; }
 .is-tap4 .ch-cow .m-open { animation: tap-yawn-open 0.95s ease-in-out; }
 .is-tap4 .ch-cow .ear-l { animation: tap-ear-l 0.95s ease-in-out; }
@@ -322,6 +327,7 @@
 .is-tap4 .ch-dog .bob { animation: tap-wiggle 0.9s ease-in-out; }
 .is-tap4 .ch-dog .eyes { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-dog .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-dog .eyes-sleep { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-dog .m-closed { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-dog .m-open { animation: tap-face-on 0.9s linear; }
 .is-tap4 .ch-dog .tail { animation: ch-wag 0.15s ease-in-out 6; }
@@ -340,6 +346,7 @@
 .is-tap4 .ch-parrot .bob { animation: tap-wiggle 0.9s ease-in-out; }
 .is-tap4 .ch-parrot .eyes { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-parrot .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-parrot .eyes-sleep { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-parrot .m-closed { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-parrot .m-open { animation: tap-face-on 0.9s linear; }
 .is-tap4 .ch-parrot .tail { animation: ch-wag 0.15s ease-in-out 6; }
@@ -348,6 +355,7 @@
 .is-tap4 .ch-monkey .bob { animation: tap-wiggle 0.9s ease-in-out; }
 .is-tap4 .ch-monkey .eyes { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-monkey .eyes-happy { animation: tap-face-on 0.9s linear; }
+.is-tap4 .ch-monkey .eyes-sleep { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-monkey .m-closed { animation: tap-face-off 0.9s linear; }
 .is-tap4 .ch-monkey .m-open { animation: tap-face-on 0.9s linear; }
 .is-tap4 .ch-monkey .tail { animation: ch-wag 0.15s ease-in-out 6; }
@@ -358,6 +366,7 @@
 .is-tap4 .ch-elephant .head { animation: tap-yawn-head 0.95s ease-in-out; }
 .is-tap4 .ch-elephant .eyes { animation: tap-face-off 0.95s linear; }
 .is-tap4 .ch-elephant .eyes-sleep { animation: tap-face-on 0.95s linear; }
+.is-tap4 .ch-elephant .eyes-happy { animation: tap-face-off 0.95s linear; }
 .is-tap4 .ch-elephant .m-closed { animation: tap-yawn-shut 0.95s linear; }
 .is-tap4 .ch-elephant .m-open { animation: tap-yawn-open 0.95s ease-in-out; }
 .is-tap4 .ch-elephant .ear-l { animation: tap-ear-l 0.95s ease-in-out; }
@@ -385,8 +394,10 @@
 }
 @keyframes tap-yawn-stretch { 0%, 100% { transform: none; } 30%, 70% { transform: scale(0.97, 1.05); } }
 @keyframes tap-yawn-head { 0%, 100% { transform: rotate(0); } 30%, 70% { transform: rotate(-9deg) translateY(-3px); } }
-/* Face swaps: the plain eyes (or the closed mouth) hide for the whole move and the
-   happy or sleepy ones show; when the move ends the animal's own state takes over again. */
+/* Face swaps: the plain eyes (or the closed mouth) and the other mood's eyes hide for
+   the whole move and the happy or sleepy ones show, so only one pair of eyes is ever
+   on, even on a friend that is already happy or eating. When the move ends the
+   animal's own state takes over again. */
 @keyframes tap-face-off { 0%, 100% { opacity: 0; } }
 @keyframes tap-face-on { 0%, 100% { opacity: 1; } }
 @keyframes tap-yawn-open { 0%, 12%, 85%, 100% { opacity: 0; } 25%, 70% { opacity: 1; } }
