@@ -262,6 +262,9 @@ describe("home page dino jungle: never in the way", () => {
     for (const kf of css.match(/@keyframes [\s\S]*?\n\}/g) || []) {
       assert.doesNotMatch(kf.replace(/transform:/g, ""), /\b(left|top|width|height|margin)\s*:/, kf.slice(0, 30));
     }
+    // Nothing inside the SVG is animated: that redraws it every frame and slows taps on a cheap phone.
+    assert.doesNotMatch(css, /\.dino-art [^{]*\{[^}]*animation/, "only HTML boxes move");
+    assert.match(css, /\.dino-waddle \{[^}]*animation: dino-waddle/);
     const calm = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     assert.match(calm, /\.dino-walk \{ animation: none; transform: translateX\(calc\(\(100vw - var\(--dw\)\) \* var\(--rest\)\)\); \}/);
     assert.match(calm, /\.dino-face \{ animation: none;/);

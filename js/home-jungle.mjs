@@ -33,10 +33,16 @@ const splash = document.getElementById("splash");
 function build() {
   const trees = TREES.map((t) => `<span class="jungle-tree" style="--at:${t.left}">${treeSVG(t.kind)}</span>`).join("");
   const ferns = FERNS.map((left) => `<span class="jungle-fern" style="--at:${left}">${fernSVG()}</span>`).join("");
+  // Names are written in now, in the family's language, so a tap only shows them.
+  const lang = settings().lang;
+  const named = (id) => {
+    const [a, b] = nameLines(id, lang);
+    return `<span class="dino-name-first" lang="${a.lang}">${a.text}</span><span class="dino-name-second" lang="${b ? b.lang : ""}">${b ? b.text : ""}</span>`;
+  };
   const dinos = DINOS.map(
     (d) => `<div class="dino-walk dino-walk--${d.id}" style="--size:${d.size};--lap:${d.lap}s;--start:${-d.start * d.lap}s;--rest:${d.rest};--face:${d.rest > 0.5 ? -1 : 1}">
-      <span class="dino-name" aria-hidden="true"><span class="dino-name-first"></span><span class="dino-name-second"></span></span>
-      <button class="dino" type="button" data-dino="${d.id}"><span class="sr-only">${d.en}</span> <span class="sr-only" lang="hi">${d.hi}</span><span class="dino-face">${dinoSVG(d.id)}</span></button>
+      <span class="dino-name" aria-hidden="true">${named(d.id)}</span>
+      <button class="dino" type="button" data-dino="${d.id}"><span class="sr-only">${d.en}</span> <span class="sr-only" lang="hi">${d.hi}</span><span class="dino-face"><span class="dino-waddle">${dinoSVG(d.id)}</span></span></button>
     </div>`
   ).join("");
   jungle.innerHTML = `<div class="jungle-clip">
@@ -207,10 +213,11 @@ function cheer(btn) {
   const lines = nameLines(id, settings().lang);
   const first = walk.querySelector(".dino-name-first");
   const second = walk.querySelector(".dino-name-second");
-  first.textContent = lines[0] ? lines[0].text : d.en;
-  first.lang = lines[0] ? lines[0].lang : "en";
-  second.textContent = lines[1] ? lines[1].text : "";
-  second.lang = lines[1] ? lines[1].lang : "";
+  // Only rewritten if a grown-up changed the language since the page opened.
+  const a = lines[0] || { text: d.en, lang: "en" };
+  const b = lines[1] || { text: "", lang: "" };
+  if (first.textContent !== a.text) Object.assign(first, { textContent: a.text, lang: a.lang });
+  if (second.textContent !== b.text) Object.assign(second, { textContent: b.text, lang: b.lang });
   const show = () => {
     walk.classList.add("is-happy", "is-named");
     keepOnScreen(walk, walk.querySelector(".dino-name"));
