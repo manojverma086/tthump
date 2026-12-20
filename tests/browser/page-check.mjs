@@ -11,7 +11,8 @@
    Home is also opened on smaller and shorter phones, a phone on its side
    and with "reduce motion", to check the four play tiles stay fully on
    screen with nothing on top of them, and that no walking dino ever comes
-   within reach of a tile, the words or the parents' link. With --shots
+   within reach of a tile, the words or the parents' link. The train of
+   friends is waited for, and its engine and wagons are tapped. With --shots
    <folder> it saves a picture of the home page at each size.
 
    Only the site's own files are served, from this folder. Any request to
@@ -331,6 +332,84 @@ async function checkTails(page, problems, label) {
   if (!found) problems.push(`meadow ${label}: a tap on the tail did not find the friend`);
 }
 
+/* The train of friends: it comes into the jungle, stops in the middle,
+   and every car takes a tap: a wagon's rider pops up with its name on
+   the wagon, the engine puffs. Nothing of the train, a popped-up rider
+   included, may reach the tiles, the words or the parents' link, and
+   the names stay on screen. On a screen with no room it never comes. */
+async function checkTrain(page, problems, { expect = "auto", calm = false } = {}) {
+  if (expect === "auto") {
+    // It comes when the jungle is shown and at least 90 px tall (TRAIN_MIN_JUNGLE),
+    // which depends on the phone's font as well as its size.
+    const jh = await page.evaluate(() => {
+      const jungle = document.getElementById("jungle");
+      return jungle && !jungle.hidden ? parseFloat(getComputedStyle(jungle).height) || 0 : 0;
+    });
+    expect = jh >= 90;
+    LOG.push(`  jungle ${Math.round(jh)} px tall: ${expect ? "a train should come" : "no room for a train"}`);
+  }
+  const came = await page.waitForSelector(".train.is-stopped", { timeout: expect ? 20000 : 14000 }).then(() => true).catch(() => false);
+  if (!expect) {
+    if (came || (await page.$(".train"))) problems.push("home: the train came on a screen with no room for it");
+    else LOG.push("  no train: no room for it, as expected");
+    return;
+  }
+  if (!came) {
+    problems.push("home: the train of friends did not come and stop");
+    return;
+  }
+  if (calm) {
+    await sleep(500); // its 0.3 s fade in is over
+    const moving = await page.evaluate(() =>
+      [...document.querySelectorAll(".train, .train *")].reduce((n, el) => n + el.getAnimations().length, 0)
+    );
+    if (moving) problems.push(`home with less motion: ${moving} train animations running`);
+  }
+  const cars = await page.$$eval(".train .train-btn", (els) => els.length);
+  const wagons = (await page.evaluate(() => innerWidth)) < 400 ? 2 : 3;
+  if (cars !== wagons + 1) problems.push(`home: the train has ${cars} cars, not an engine and ${wagons} wagons`);
+  for (let i = 0; i < cars; i++) {
+    const spot = await page.evaluate((i) => {
+      const btn = document.querySelectorAll(".train .train-btn")[i];
+      const r = btn.getBoundingClientRect();
+      for (const [fx, fy] of [[0.5, 0.7], [0.3, 0.8], [0.7, 0.8]]) {
+        const x = r.left + r.width * fx;
+        const y = r.top + r.height * fy;
+        const hit = document.elementFromPoint(x, y);
+        if (hit && btn.contains(hit)) return { x, y };
+      }
+      return null;
+    }, i);
+    if (!spot) {
+      problems.push(`home: train car ${i + 1} can't be tapped (something is on top of it)`);
+      continue;
+    }
+    LOG.push(`  tap train car ${i + 1}`);
+    await page.touchscreen.tap(spot.x, spot.y);
+    await sleep(400);
+    const after = await page.evaluate((i) => {
+      const btn = document.querySelectorAll(".train .train-btn")[i];
+      const board = btn.querySelector(".car-board").getBoundingClientRect();
+      const reach = [btn, ...btn.querySelectorAll(".coach-rider, .car-board, .train-puff")].map((el) => el.getBoundingClientRect());
+      const splash = document.getElementById("splash");
+      const jungle = document.getElementById("jungle");
+      const above = [...splash.children].filter((el) => el !== jungle && !el.classList.contains("splash-sky") && el.getClientRects().length);
+      const ceiling = Math.max(...above.map((el) => el.getBoundingClientRect().bottom));
+      return {
+        up: btn.classList.contains("is-up") && btn.classList.contains("is-named"),
+        top: Math.min(...reach.map((r) => r.top)),
+        ceiling,
+        boardLeft: board.left,
+        boardRight: board.right,
+        w: innerWidth
+      };
+    }, i);
+    if (!after.up) problems.push(`home: train car ${i + 1} did not pop up and show its name after a tap`);
+    if (after.top < after.ceiling + 8) problems.push(`home: train car ${i + 1} reaches up near the words above (${Math.round(after.top)} < ${Math.round(after.ceiling + 8)})`);
+    if (after.boardLeft < -1 || after.boardRight > after.w + 1) problems.push(`home: train car ${i + 1}'s name is cut off`);
+  }
+}
+
 /* After tapping dinos, still on the home page with nothing opened. */
 async function stillHome(page, problems) {
   const where = await page.evaluate(() => ({ path: location.pathname, splash: !!document.getElementById("splash") }));
@@ -359,6 +438,16 @@ async function tapDino(page, id) {
   LOG.push(`  tap dino ${id}`);
   await page.touchscreen.tap(spot.x, spot.y);
   await sleep(150);
+  // The train of friends can roll in front of a dino between the look and
+  // the tap; then the tap is the train's, as it would be for a child.
+  const missed = await page.evaluate(
+    (id) => !document.querySelector(`.dino[data-dino="${id}"]`).parentElement.classList.contains("is-happy") && !!document.querySelector(".train.is-arriving, .train.is-leaving"),
+    id
+  );
+  if (missed) {
+    LOG.push(`  dino ${id}: the train rolled in front of it, so the tap was the train's`);
+    return false;
+  }
   const at = await page.evaluate((id) => document.querySelector(`.dino[data-dino="${id}"]`).getBoundingClientRect().left, id);
   await sleep(750);
   // It stood still to smile, and its whole name cloud is up and on screen.
@@ -398,6 +487,11 @@ const PAGES = [
     url: "/",
     async play(page, problems) {
       await checkHomeLayout(page, problems);
+      // The first train comes about 12 s after the page opens: tap it first,
+      // so a slow run can't miss it and wait for the next one.
+      await checkTrain(page, problems);
+      // Then let it go on its way, so the dinos are all in view again.
+      await page.waitForSelector(".train", { state: "detached", timeout: 40000 }).catch(() => problems.push("home: the train never left"));
       // Tap the walking dinos, but only where nothing else is on top.
       let tapped = 0;
       for (let round = 0; round < 3; round++) {
@@ -414,11 +508,11 @@ const PAGES = [
   // tiles stay fully on screen and uncovered, and no dino ever walks under
   // a tile, the promise or the parents' link.
   ...[
-    { name: "Home small phone", width: 360, height: 640, file: "home-360x640" },
+    { name: "Home small phone", width: 360, height: 640, file: "home-360x640", train: "auto" },
     { name: "Home iPhone SE", width: 375, height: 667, file: "home-375x667" },
     { name: "Home 360x720", width: 360, height: 720, file: "home-360x720" },
     { name: "Home 360x780", width: 360, height: 780, file: "home-360x780" },
-    { name: "Home on its side", width: 740, height: 360, file: "home-740x360" }
+    { name: "Home on its side", width: 740, height: 360, file: "home-740x360", train: false }
   ].map((v) => ({
     name: v.name,
     url: "/",
@@ -426,6 +520,7 @@ const PAGES = [
     async play(page, problems) {
       await checkHomeLayout(page, problems);
       await tapDino(page, "threehorn");
+      if (v.train !== undefined) await checkTrain(page, problems, { expect: v.train });
       await stillHome(page, problems);
       await shot(page, v.file);
     }
@@ -448,6 +543,7 @@ const PAGES = [
         [...document.querySelectorAll("#jungle .dino, #jungle .dino-hop, #jungle .dino-waddle")].reduce((n, el) => n + el.getAnimations().length, 0)
       );
       if (hopping) problems.push("home with less motion: a tapped dino still hops");
+      await checkTrain(page, problems, { calm: true });
       await stillHome(page, problems);
       await shot(page, "home-less-motion");
     }
@@ -525,8 +621,9 @@ const PAGES = [
     async play(page) {
       await tapAll(page, "#playBtn", 1, 1500);
       await tapAll(page, "#dhol", 6, 400);
-      await tapAll(page, "#manjira", 3, 400);
-      await tapAll(page, "#dancers .dancer", 3, 600);
+      await tapAll(page, "#manjira", 3, 400); // the 8th tap changes the groove
+      await tapAll(page, "#dhol", 8, 350); // ...and the 16th changes it again
+      await tapAll(page, "#dancers .dancer", 8, 600); // every friend says a line
       await doubleTap(page, "#grownGate");
       await tapAll(page, "#grownClose", 1, 800);
     }

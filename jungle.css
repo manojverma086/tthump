@@ -39,7 +39,7 @@
 /* ---------- the jungle itself ---------- */
 
 .jungle-back,
-.jungle-front { position: absolute; inset: 0; pointer-events: none; }
+.jungle-front { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
 
 .jungle-tree {
   position: absolute;
@@ -89,7 +89,8 @@
 
 .dino {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
   width: 100%;
   height: 100%;
   margin: 0;
@@ -215,4 +216,186 @@
   .dino-waddle,
   .dino-walk.is-happy .dino-hop { animation: none; }
   .dino-name { transition: none; }
+}
+
+/* =========================================================
+   The train of friends (Dec 20, 2026): drawn by js/home-train.mjs with
+   the art in js/jungle/train.mjs. Now and then it chugs in from the
+   right along the bottom of the jungle, waits in the middle, and chugs
+   off to the left. It has three wagons, or two on a phone under 400 px
+   wide (--cars). Everything is sized from --tu, one wagon's width, so
+   the whole train fits across the screen and a popped-up animal stays
+   inside the jungle (the train is 1.3 wagon widths tall at most, and a
+   wagon is at most 0.56 of the jungle's height). Only the cars take a
+   tap, and every move is a transform on an HTML box.
+   ========================================================= */
+
+.train {
+  --units: calc(1.15 + 1.06 * var(--cars, 3));
+  --tu: min(calc(var(--jh) * 0.56), calc((100vw - 16px) / var(--units)));
+  --tw: calc(var(--tu) * var(--units));
+  --stop: calc((100vw - var(--tw)) / 2);
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--jh) * 0.04);
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--tu) * 0.06);
+  width: var(--tw);
+  height: calc(var(--tu) * 1.3);
+  transform: translateX(var(--stop));
+  pointer-events: none;
+  will-change: transform;
+}
+.train.is-arriving { animation: train-arrive 4.5s cubic-bezier(0.12, 0.55, 0.3, 1) both; }
+.train.is-leaving { animation: train-leave 4.5s cubic-bezier(0.6, 0, 0.85, 0.5) both; }
+
+.train-car {
+  position: relative;
+  flex: 0 0 var(--tu);
+  height: 100%;
+  pointer-events: none;
+}
+.train-car--engine { flex-basis: calc(var(--tu) * 1.15); }
+
+/* The tap area is the car itself (and the ears peeking out of a wagon),
+   not the air above it, so the dinos behind can still be tapped. */
+.train-btn {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--tu) * 0.86);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.train-btn[data-car="engine"] { height: var(--tu); }
+.train-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 14px; }
+
+.car-bob { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: block; transform-origin: 50% 100%; }
+.train.is-arriving .car-bob,
+.train.is-leaving .car-bob { animation: car-chug 0.36s ease-in-out infinite; }
+.train-car:nth-child(2n) .car-bob { animation-delay: -0.18s; }
+
+.train-art { position: absolute; left: 0; bottom: 0; display: block; width: 100%; overflow: visible; }
+.train-engine-art { height: 100%; }
+.train-coach-art { height: calc(var(--tu) * 0.7); }
+
+/* The rider sits inside its wagon with only its ears showing, and pops
+   up on a tap. Drawn behind the wagon, so the wagon hides its body. */
+.coach-rider {
+  position: absolute;
+  left: 13%;
+  bottom: calc(var(--tu) * 0.2);
+  width: calc(var(--tu) * 0.74);
+  height: calc(var(--tu) * 0.74);
+  transition: transform 0.16s cubic-bezier(0.3, 1.6, 0.5, 1);
+  will-change: transform;
+}
+/* Riders hold still inside the picture (a moving part redraws the SVG
+   every frame and slows taps on a cheap phone); the pop is the move. */
+.coach-rider .ch,
+.coach-rider .ch * { animation: none !important; }
+.train-btn.is-up .coach-rider { transform: translateY(calc(var(--tu) * -0.48)); }
+.train-btn.is-up .coach-rider .eyes { opacity: 0; }
+.train-btn.is-up .coach-rider .eyes-happy,
+.train-btn.is-up .coach-rider .m-open { opacity: 1; }
+.train-btn.is-up .coach-rider .m-closed { opacity: 0; }
+
+/* The engine gives a little hop and a puff of smoke. */
+.train-btn[data-car="engine"].is-up .car-bob { animation: engine-hop 0.5s ease-out; }
+.train-puff { position: absolute; left: 22%; bottom: calc(var(--tu) * 0.86); width: calc(var(--tu) * 0.26); height: calc(var(--tu) * 0.26); }
+.train-puff i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  opacity: 0;
+}
+.train-btn.is-up .train-puff i { animation: train-puff 1.2s ease-out both; }
+.train-btn.is-up .train-puff i:nth-child(2) { animation-delay: 0.18s; }
+.train-btn.is-up .train-puff i:nth-child(3) { animation-delay: 0.36s; }
+
+/* The name, on the side of the wagon or the engine's boiler. */
+.car-board {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--tu) * 0.12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: calc(var(--tu) * 0.8);
+  width: max-content;
+  padding: 2px 8px 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 3px 0 rgba(61, 46, 92, 0.16);
+  color: var(--ink, #3d2e5c);
+  line-height: 1.15;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%) scale(0.6);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  pointer-events: none;
+}
+.train-btn[data-car="engine"] .car-board { left: 38%; bottom: calc(var(--tu) * 0.24); }
+.car-board-first { font-size: clamp(13px, calc(var(--tu) * 0.2), 18px); font-weight: 800; }
+.car-board-second { font-size: clamp(11px, calc(var(--tu) * 0.15), 14px); font-weight: 700; }
+.train-btn.is-named .car-board { opacity: 1; transform: translateX(-50%) scale(1); }
+
+@keyframes train-arrive {
+  from { transform: translateX(calc(100vw + 8px)); }
+  to { transform: translateX(var(--stop)); }
+}
+@keyframes train-leave {
+  from { transform: translateX(var(--stop)); }
+  to { transform: translateX(calc(var(--tw) * -1 - 8px)); }
+}
+@keyframes car-chug {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3%); }
+}
+@keyframes engine-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(0) scale(1.04, 0.94); }
+  60% { transform: translateY(-6%) scale(0.98, 1.03); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+@keyframes train-puff {
+  0% { opacity: 0; transform: translateY(0) scale(0.4); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(calc(var(--tu) * -0.3)) translateX(calc(var(--tu) * 0.2)) scale(1.3); }
+}
+
+@keyframes train-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Less motion: the train doesn't drive or bob; it fades in for a while,
+   then fades out. A tap still pops a rider up and shows its name. */
+@media (prefers-reduced-motion: reduce) {
+  .train,
+  .train.is-arriving,
+  .train.is-leaving { animation: train-fade-in 0.3s ease-out; transform: translateX(var(--stop)); }
+  .train.is-fading { opacity: 0; transition: opacity 0.3s ease-in; }
+  .train.is-fading .train-btn { pointer-events: none; }
+  .train .car-bob,
+  .train-btn[data-car="engine"].is-up .car-bob,
+  .train-btn.is-up .train-puff i { animation: none; }
+  .coach-rider,
+  .car-board { transition: none; }
 }
