@@ -19,7 +19,7 @@ import { loadFamilyKeys, getFamilyClip, recordList, LINE_MAX_MS } from "../famil
 import {
   MOVE_CLASSES, moveFor, friendLine, lineLanguage, hasHindiVoice, pickFriendVoice,
   FRIEND_VOICE_RATE, FRIEND_VOICE_PITCH, LINE_GAP_MS, lineTimeoutMs
-} from "./alive.mjs?v=1";
+} from "./alive.mjs?v=2";
 
 export { LETTERS, letterFor, bubbleText, MOVE_CLASSES };
 
@@ -106,7 +106,7 @@ function speak(text, lang, settings) {
  * another voice: it waits for the name, and skips if the phone is still
  * talking. Resolves when the line is done (or at once with no voice).
  */
-function sayFriendLine(text, lang, settings) {
+function sayFriendLine(text, lang, settings, holder) {
   return new Promise((resolve) => {
     const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
     if (!text || !synth) return resolve();
@@ -119,6 +119,8 @@ function sayFriendLine(text, lang, settings) {
     u.lang = v.lang;
     u.rate = FRIEND_VOICE_RATE;
     u.pitch = FRIEND_VOICE_PITCH;
+    // The mouth moves only when there is a voice to go with it.
+    if (holder) setState(holder, "is-talk", lineTimeoutMs(text) - 600);
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(); } };
     u.onend = finish;
@@ -341,8 +343,7 @@ export async function play(letter, { ctx, master, muted, holder } = {}) {
   if (mine !== token || (typeof document !== "undefined" && document.hidden)) return;
   if (!voices.length) refreshVoices();
   const lang = lineLanguage(settings.lang, count, hasHindiVoice(voices));
-  if (holder) setState(holder, "is-talk", 1200);
-  await sayFriendLine(said[lang], lang, settings);
+  await sayFriendLine(said[lang], lang, settings, holder);
 }
 
 /** The shipped Bulbul clip of a line, if there is one and it plays; else false. */

@@ -71,7 +71,9 @@ describe("A to Z comes alive: moves", () => {
     assert.ok(+html.match(/style\.css\?v=(\d+)/)[1] >= 21);
     assert.ok(+html.match(/script\.js\?v=(\d+)/)[1] >= 21);
     assert.ok(+(await read("script.js")).match(/abc\/board\.mjs\?v=(\d+)/)[1] >= 6);
-    assert.match(await read("js/abc/board.mjs"), /\.\/alive\.mjs\?v=1/);
+    assert.ok(+html.match(/style\.css\?v=(\d+)/)[1] >= 22);
+    assert.ok(+(await read("script.js")).match(/abc\/board\.mjs\?v=(\d+)/)[1] >= 7);
+    assert.match(await read("js/abc/board.mjs"), /\.\/alive\.mjs\?v=2/);
   });
 });
 
@@ -99,8 +101,37 @@ describe("A to Z comes alive: friendly lines", () => {
     assert.deepEqual(friendLine(e, 0), { hi: "हाथी! नमस्ते!", en: "Elephant says hello!" });
     assert.deepEqual(friendLine(e, 1), FUN_LINES.elephant);
     assert.deepEqual(friendLine(e, 3), friendLine(e, 0));
-    assert.equal(friendLine(letterFor("I"), 2).en, "Wave to the ice cream!");
+    assert.equal(friendLine(letterFor("I"), 2).en, "Yummy ice cream!");
+    assert.equal(friendLine(letterFor("V"), 2).en, "Wave to the van!");
     assert.equal(friendLine(null, 0), null);
+  });
+
+  it("says the Hindi name the right way before को (review, Dec 20)", () => {
+    const wave = (L) => friendLine(letterFor(L), 2).hi;
+    assert.equal(wave("D"), "कुत्ते को हाथ हिलाओ!");
+    assert.equal(wave("P"), "तोते को हाथ हिलाओ!");
+    assert.equal(wave("E"), "हाथी को हाथ हिलाओ!");
+    for (const item of LETTERS) assert.doesNotMatch(wave(item.letter), /(कुत्ता|तोता|घोंसला|छाता) को/, item.id);
+  });
+
+  it("gives things you don't wave to a line of their own (review, Dec 20)", () => {
+    for (const id of ["icecream", "jalebi", "yogurt", "watermelon", "quilt", "umbrella", "xylophone", "nest"]) {
+      const item = LETTERS.find((l) => l.id === id);
+      assert.doesNotMatch(friendLine(item, 2).en, /^Wave to/, id);
+      assert.doesNotMatch(friendLine(item, 2).hi, /हाथ हिलाओ/, id);
+    }
+  });
+
+  it("moves the mouth only when a voice really says the line", async () => {
+    const board = await read("js/abc/board.mjs");
+    const line = between(board, "function sayFriendLine(", "\n}\n");
+    assert.ok(line.indexOf('setState(holder, "is-talk"') > line.indexOf("if (!v) return resolve()"));
+    const after = between(board, "Then the friend's own short line", "\n}\n");
+    assert.doesNotMatch(after.replace(/sayFriendLine[^;]*;/, ""), /is-talk/);
+  });
+
+  it("spins round its middle, so it never flips down over the keys", async () => {
+    assert.match(await read("style.css"), /\.abc-move-spin\s*\{[^}]*transform-origin:\s*50% 50%/);
   });
 
   it("follows the family's language pick, taking turns for both", () => {
