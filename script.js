@@ -107,7 +107,7 @@
   function unlockAudioContext() {
     if (!audioCtx || !masterGain) return;
     if (board && board.audioIsStuck(audioCtx)) {
-      board.stop();
+      // Closing it stops its sounds; the phone's voice is left talking.
       board.retireAudio(audioCtx);
       makeAudio();
     }
@@ -136,8 +136,11 @@
     if (started) unlockAudioContext();
     if (board) board.wakeSpeech();
   }
-  document.addEventListener("pointerdown", wakeOnTap, { capture: true, passive: true });
-  document.addEventListener("keydown", wakeOnTap, { capture: true, passive: true });
+  // On the finger going down, and again on it lifting and on the click:
+  // iPhone only counts a lifted finger as a real tap for sound.
+  ["pointerdown", "pointerup", "click", "keydown"].forEach(function (type) {
+    document.addEventListener(type, wakeOnTap, { capture: true, passive: true });
+  });
 
   // Swapping the home screen for the board is the biggest piece of drawing
   // the page does. From the A to Z tile it waits one frame, so the tile shows

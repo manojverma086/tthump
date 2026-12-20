@@ -16,12 +16,13 @@
      2. audioIsStuck(ctx): if it still hasn't woken a little after the
         first try, or its clock has stopped while it says "running", the
         page throws it away and makes a new one, inside the tap.
-     3. wakeSpeech(): the phone's own voice can be left "paused", or stuck
-        on a line that never ends, after the page was put away. Un-pause
-        it, and clear a queue that has been stuck too long.
-   It also asks iPhone (Safari 17 and newer) to treat the game's sound like
-   a video's, so the side silent switch doesn't mute the animals while
-   the narrator's clips still play.
+     3. wakeSpeech(): the phone's own voice can be left "paused" after the
+        page was put away. Un-pause it. Coming back to the page also clears
+        a line left over from before, which can block every new one.
+   The check runs on the finger going down and again on the finger lifting
+   (and on the click), because iPhone only counts a lifted finger as a real
+   tap for sound. A sound engine is replaced at most twice each time the
+   page is looked at, and each page's engine keeps its own count.
 
    Nothing here talks to the internet. Pure logic, so tests can drive it
    with a pretend sound engine and a pretend clock.
@@ -35,40 +36,56 @@ export const CLOCK_CHECK_MS = 1500;
 export const CLOCK_MIN_SHARE = 0.25;
 /** No more than one new sound engine this often, so a bad phone doesn't churn. */
 export const REBUILD_GAP_MS = 2000;
-/** Speech still "talking" across taps this long is stuck (no line is this long). */
-export const SPEECH_STUCK_MS = 20000;
-/** Right after a wake, sound may be played while the engine finishes waking. */
+/** At most this many new engines each time the page is looked at (per page engine). */
+export const MAX_REBUILDS = 2;
+/** Put away at least this long, a "running" engine is replaced on the next tap anyway:
+    iPhone can bring one back that says "running", keeps time, and stays silent. */
+export const RENEW_AFTER_AWAY_MS = 30000;
+/** Right after a wake, one sound may be played while the engine finishes waking. */
 export const JUST_WOKE_MS = 600;
 
-const notes = new WeakMap(); // ctx -> { wokeAt, clockAt, clockTime, epoch }
+const notes = new WeakMap(); // ctx -> { wokeAt, clockAt, clockTime, epoch, letOne, renew }
+const live = new Set(); // engines handed to wakeAudio and not yet retired
+const rebuilds = new Map(); // owner -> { at, count, epoch }
 let epoch = 0; // goes up each time the page is put away or comes back
-let lastRebuildAt = -Infinity;
-let speechBusySince = 0;
-let playbackAsked = false;
+let hiddenAt = 0;
 
 const nowMs = () => (typeof performance !== "undefined" && performance.now ? performance.now() : Date.now());
 
 function noteFor(ctx) {
   let n = notes.get(ctx);
   if (!n) {
-    n = { wokeAt: 0, clockAt: 0, clockTime: 0, epoch: -1 };
+    n = { wokeAt: 0, clockAt: 0, clockTime: 0, epoch: -1, letOne: false, renew: false };
     notes.set(ctx, n);
+    live.add(ctx);
+    // Any sleep and wake (a call, Siri, an alarm) times the clock afresh,
+    // so time spent asleep never looks like a stopped clock.
+    try {
+      ctx.addEventListener?.("statechange", () => {
+        n.epoch = -1;
+        if (ctx.state === "running") {
+          n.wokeAt = 0;
+          n.letOne = false;
+        }
+      });
+    } catch {
+      /* an older phone: the page's away/back count still applies */
+    }
   }
   return n;
 }
 
-/**
- * iPhone: play the game's sound like a video's, so the ringer's silent
- * switch doesn't mute it. Only where the phone offers it; once per page.
- */
-export function preferPlayback(nav = typeof navigator !== "undefined" ? navigator : null) {
-  if (playbackAsked) return;
-  playbackAsked = true;
-  try {
-    if (nav && nav.audioSession && nav.audioSession.type !== "playback") nav.audioSession.type = "playback";
-  } catch {
-    /* older phone: nothing to set */
+function rebuildFor(owner) {
+  let r = rebuilds.get(owner);
+  if (!r) {
+    r = { at: -Infinity, count: 0, epoch };
+    rebuilds.set(owner, r);
   }
+  if (r.epoch !== epoch) {
+    r.epoch = epoch;
+    r.count = 0;
+  }
+  return r;
 }
 
 /**
@@ -77,11 +94,11 @@ export function preferPlayback(nav = typeof navigator !== "undefined" ? navigato
  */
 export function wakeAudio(ctx, now = nowMs()) {
   if (!ctx) return ctx;
-  preferPlayback();
   const n = noteFor(ctx);
   const state = ctx.state;
   if (state === "running") {
     n.wokeAt = 0;
+    n.letOne = false;
     if (n.epoch !== epoch) {
       // First look since the page came back: start timing the clock afresh.
       n.epoch = epoch;
@@ -117,29 +134,35 @@ export function wakeAudio(ctx, now = nowMs()) {
 
 /**
  * True when the sound can't be woken and should be replaced: closed,
- * still asleep a while after the first wake try, or "running" with a clock
- * that has stopped moving.
+ * still asleep a while after the first wake try, "running" with a clock
+ * that has stopped moving, or back from a long time away. `owner` names
+ * the page's engine (Home has two), so each keeps its own limit.
  */
-export function audioIsStuck(ctx, now = nowMs()) {
+export function audioIsStuck(ctx, now = nowMs(), owner = "page") {
   if (!ctx) return false;
-  if (now - lastRebuildAt < REBUILD_GAP_MS) return false;
+  const r = rebuildFor(owner);
+  if (r.count >= MAX_REBUILDS || now - r.at < REBUILD_GAP_MS) return false;
   const state = ctx.state;
   if (state === "closed") return true;
   const n = notes.get(ctx);
   if (!n) return false;
+  if (n.renew) return true;
   if (state !== "running") return Boolean(n.wokeAt) && now - n.wokeAt >= STUCK_MS;
-  if (n.epoch !== epoch) return false; // the page was away since the last look
+  if (n.epoch !== epoch) return false; // not timed since the page came back or it last slept
   const gap = now - n.clockAt;
   if (gap < CLOCK_CHECK_MS) return false;
   const moved = (ctx.currentTime - n.clockTime) * 1000;
   return moved < gap * CLOCK_MIN_SHARE;
 }
 
-/** Lets go of a stuck engine quietly, and notes when, so it isn't replaced again at once. */
-export function retireAudio(ctx, now = nowMs()) {
-  lastRebuildAt = now;
+/** Lets go of a stuck engine quietly, and counts it, so it isn't replaced again at once. */
+export function retireAudio(ctx, now = nowMs(), owner = "page") {
+  const r = rebuildFor(owner);
+  r.at = now;
+  r.count++;
   if (!ctx) return;
   notes.delete(ctx);
+  live.delete(ctx);
   try {
     const p = ctx.close?.();
     if (p && typeof p.catch === "function") p.catch(() => {});
@@ -148,32 +171,26 @@ export function retireAudio(ctx, now = nowMs()) {
   }
 }
 
-/** True when a sound can be played now: running, or woken in this very tap. */
+/**
+ * True when a sound can be played now: running, or woken in this very tap.
+ * While it finishes waking only one sound is let through, since its clock
+ * is stopped and every sound queued then would play at the same moment.
+ */
 export function canPlay(ctx, now = nowMs()) {
   if (!ctx) return false;
   if (ctx.state === "running") return true;
   if (ctx.state === "closed") return false;
   const n = notes.get(ctx);
-  return Boolean(n && n.wokeAt) && now - n.wokeAt < JUST_WOKE_MS;
+  if (!n || !n.wokeAt || now - n.wokeAt >= JUST_WOKE_MS || n.letOne) return false;
+  n.letOne = true;
+  return true;
 }
 
-/**
- * The phone's own voice: un-pause it, and clear a line stuck "talking"
- * across taps for longer than any line lasts. Call it inside every tap.
- */
-export function wakeSpeech(synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null, now = nowMs()) {
+/** The phone's own voice: un-pause a voice left paused. Call it inside every tap. */
+export function wakeSpeech(synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null) {
   if (!synth) return;
   try {
     if (synth.paused) synth.resume();
-    if (synth.speaking || synth.pending) {
-      if (!speechBusySince) speechBusySince = now;
-      else if (now - speechBusySince >= SPEECH_STUCK_MS) {
-        speechBusySince = 0;
-        synth.cancel();
-      }
-    } else {
-      speechBusySince = 0;
-    }
   } catch {
     /* no speech on this phone */
   }
@@ -181,13 +198,31 @@ export function wakeSpeech(synth = typeof window !== "undefined" && "speechSynth
 
 /**
  * The page was put away or came back (lock screen, another app, the back
- * button): the next tap times the clock afresh, and the phone's voice
- * starts clean, since a line left from before can block every new one.
+ * button): the clock is timed afresh, an engine away a long time is
+ * replaced on the next tap, each engine may be replaced again, and the
+ * phone's voice starts clean, since a line left from before can block
+ * every new one.
  */
-export function pageMoved(shown, synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null) {
+export function pageMoved(shown, synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null, now = nowMs()) {
   epoch++;
-  speechBusySince = 0;
-  if (!shown || !synth) return;
+  if (!shown) {
+    hiddenAt = now;
+    return;
+  }
+  const longAway = hiddenAt && now - hiddenAt >= RENEW_AFTER_AWAY_MS;
+  hiddenAt = 0;
+  for (const ctx of live) {
+    const n = notes.get(ctx);
+    if (!n) continue;
+    if (longAway) n.renew = true;
+    if (ctx.state === "running") {
+      // Start timing now, so a stopped clock is found on an early tap.
+      n.epoch = epoch;
+      n.clockAt = now;
+      n.clockTime = ctx.currentTime;
+    }
+  }
+  if (!synth) return;
   try {
     if (synth.paused) synth.resume();
     if (synth.speaking || synth.pending) synth.cancel();
@@ -198,28 +233,30 @@ export function pageMoved(shown, synth = typeof window !== "undefined" && "speec
 
 /**
  * Runs `onTap` at the very start of every tap or key press on the page,
- * before the page's own handlers, so sound is awake by the time they play.
+ * before the page's own handlers, so sound is awake by the time they play:
+ * on the finger going down, and again on it lifting and on the click,
+ * which are the moments iPhone counts as a real tap for sound.
  */
+export const TAP_EVENTS = ["pointerdown", "pointerup", "click", "keydown"];
+
 export function onEveryTap(onTap, doc = typeof document !== "undefined" ? document : null) {
   if (!doc || typeof onTap !== "function") return () => {};
   const run = () => {
     try { onTap(); } catch { /* never block the tap */ }
   };
   const opts = { capture: true, passive: true };
-  doc.addEventListener("pointerdown", run, opts);
-  doc.addEventListener("keydown", run, opts);
+  for (const type of TAP_EVENTS) doc.addEventListener(type, run, opts);
   return () => {
-    doc.removeEventListener("pointerdown", run, opts);
-    doc.removeEventListener("keydown", run, opts);
+    for (const type of TAP_EVENTS) doc.removeEventListener(type, run, opts);
   };
 }
 
-/** For tests only: forget the clock, rebuild and speech timers. */
+/** For tests only: forget the clock, the engines and the rebuild counts. */
 export function _resetForTests() {
   epoch = 0;
-  lastRebuildAt = -Infinity;
-  speechBusySince = 0;
-  playbackAsked = false;
+  hiddenAt = 0;
+  rebuilds.clear();
+  live.clear();
 }
 
 if (typeof document !== "undefined" && typeof document.addEventListener === "function") {

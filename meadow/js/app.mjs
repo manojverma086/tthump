@@ -179,7 +179,8 @@ function ensureAudio() {
   // Sound put to sleep by the lock screen, a call or a long break and
   // never woken: let it go and make a new one, inside this tap.
   if (ctx && audioIsStuck(ctx)) {
-    stopAllSound();
+    // Closing it stops its sounds; the phone's voice is left talking.
+    liveSources.clear();
     retireAudio(ctx);
     ctx = null;
     lastTapFader = null;

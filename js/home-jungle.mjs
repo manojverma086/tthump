@@ -94,13 +94,16 @@ function fit() {
 let ctx = null;
 let out = null;
 const busyUntil = {};
+let hushed = false; // a play area opened on this page: keep this sound asleep
 
 /* Made inside the tap (browsers only allow sound to start there). */
 function ensureAudio() {
+  hushed = false; // a dino or the train is playing again
   // Sound put to sleep by the lock screen, a call or a long break and
   // never woken: let it go and make a new one, inside this tap.
-  if (ctx && audioIsStuck(ctx)) {
-    retireAudio(ctx);
+  // "jungle": Home's second sound engine (A to Z has the other) keeps its own limit.
+  if (ctx && audioIsStuck(ctx, undefined, "jungle")) {
+    retireAudio(ctx, undefined, "jungle");
     ctx = null;
     // The old clock's times mean nothing to the new one.
     for (const id of Object.keys(busyUntil)) delete busyUntil[id];
@@ -124,7 +127,7 @@ function ensureAudio() {
 
 // Every tap checks the sound first, even a tap that plays nothing itself.
 onEveryTap(() => {
-  if (ctx) ensureAudio();
+  if (ctx && !hushed) ensureAudio();
   wakeSpeech();
 });
 
@@ -211,6 +214,7 @@ function say(lines, prefs) {
 let hushTrain = null;
 function hush() {
   if (hushTrain) hushTrain();
+  hushed = true; // A to Z's taps don't wake it; a dino or the train does
   if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
   if (!speaking || !("speechSynthesis" in window)) return;
   speaking = false;

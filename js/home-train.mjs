@@ -270,6 +270,7 @@ export function startTrain(jungle, kit) {
     if (!ctx) return 0;
     const clip = await decoded(id, ctx);
     if (token !== callToken || gone || !jungle.isConnected) return 0; // a newer tap, or the child moved on
+    if (kit.output()?.context !== ctx) return 0; // the sound was replaced meanwhile (js/sound-wake.mjs)
     if (!clip) {
       kit.playNotes("train-" + id, tapNotes(id));
       return 0.2;
@@ -277,9 +278,13 @@ export function startTrain(jungle, kit) {
     quiet();
     const src = ctx.createBufferSource();
     const g = ctx.createGain();
-    src.buffer = clip.buf;
-    src.connect(g);
-    g.connect(kit.output());
+    try {
+      src.buffer = clip.buf;
+      src.connect(g);
+      g.connect(kit.output());
+    } catch {
+      return 0;
+    }
     const len = Math.min(clip.buf.duration, CLIP_MOODS.hello.maxSec);
     const t = ctx.currentTime;
     g.gain.setValueAtTime(clip.gain, t);
