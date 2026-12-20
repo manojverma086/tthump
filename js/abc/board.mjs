@@ -16,8 +16,12 @@ import { callNotes, clipLevelGain, CALL_LEVEL } from "../../meadow/js/sounds.mjs
 import { normalizeSettings, chooseVoice } from "../../meadow/js/logic.mjs?v=14";
 import { setState } from "../../meadow/js/characters.mjs?v=3";
 import { loadFamilyKeys, getFamilyClip, recordList, LINE_MAX_MS } from "../family-voice.mjs?v=1";
+import {
+  MOVE_CLASSES, moveFor, friendLine, lineLanguage, hasHindiVoice, pickFriendVoice,
+  FRIEND_VOICE_RATE, FRIEND_VOICE_PITCH, LINE_GAP_MS, lineTimeoutMs
+} from "./alive.mjs?v=1";
 
-export { LETTERS, letterFor, bubbleText };
+export { LETTERS, letterFor, bubbleText, MOVE_CLASSES };
 
 const SETTINGS_KEY = "meadowDay.settings"; // the same language pick as Meadow Day and Rhymes
 const SPEECH_LANG = { hi: "hi-IN", en: "en-IN" };
@@ -94,6 +98,47 @@ function speak(text, lang, settings) {
     setTimeout(finish, 1500 + text.length * 120); // some Android browsers never say "end"
     window.speechSynthesis.speak(u);
   });
+}
+
+/*
+ * A friend's own line after its name ("हाथी! नमस्ते!" / "Elephant says
+ * hello!"), in the phone's own voice only (js/abc/alive.mjs). Never over
+ * another voice: it waits for the name, and skips if the phone is still
+ * talking. Resolves when the line is done (or at once with no voice).
+ */
+function sayFriendLine(text, lang, settings) {
+  return new Promise((resolve) => {
+    const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+    if (!text || !synth) return resolve();
+    if (synth.speaking || synth.pending) return resolve();
+    if (!voices.length) refreshVoices();
+    const v = pickFriendVoice(voices, lang, lang === "hi" ? settings.voiceHi : settings.voiceEn);
+    if (!v) return resolve(); // no voice on this phone: the move and the sound are enough
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = v;
+    u.lang = v.lang;
+    u.rate = FRIEND_VOICE_RATE;
+    u.pitch = FRIEND_VOICE_PITCH;
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    u.onend = finish;
+    u.onerror = finish;
+    setTimeout(finish, lineTimeoutMs(text));
+    try { synth.speak(u); } catch { finish(); }
+  });
+}
+
+/* ---------------- moves ---------------- */
+
+let taps = 0;
+const tapsByLetter = new Map(); // letter -> taps so far, for its line and language
+
+/**
+ * The move class for this tap (style.css .abc-move-*): a different one
+ * every tap. script.js puts it on the picture in the tap's one layout.
+ */
+export function nextMove() {
+  return `abc-move-${moveFor(taps++)}`;
 }
 
 /* ---------------- sounds ---------------- */
@@ -246,13 +291,19 @@ export function stop() {
 
 /**
  * A letter was tapped: the friend's sound, then the narrator says its
- * name (a Bulbul clip, else the phone's voice). A new tap cuts the last one short, so mashing keys never piles up.
+ * name (the family's take, a Bulbul clip, else the phone's voice), then
+ * the friend says its own short line in the phone's voice. A new tap
+ * cuts the last one short, so mashing keys never piles up.
  */
 export async function play(letter, { ctx, master, muted, holder } = {}) {
   const item = letterFor(letter);
   stop();
   const mine = token;
-  if (!item || muted || !ctx || !master) return;
+  if (!item) return;
+  // Counted at the tap, so even quick taps move this friend on to its next line.
+  const count = tapsByLetter.get(item.letter) || 0;
+  tapsByLetter.set(item.letter, count + 1);
+  if (muted || !ctx || !master) return;
   if (ctx.state === "suspended") ctx.resume?.();
 
   let seconds = 0;
@@ -282,6 +333,16 @@ export async function play(letter, { ctx, master, muted, holder } = {}) {
     if (mine !== token) return;
     await speak(line.text, line.lang, settings);
   }
+
+  // Then the friend's own short line, a new one each tap of this letter.
+  const said = friendLine(item, count);
+  if (!said) return;
+  await wait(LINE_GAP_MS);
+  if (mine !== token || (typeof document !== "undefined" && document.hidden)) return;
+  if (!voices.length) refreshVoices();
+  const lang = lineLanguage(settings.lang, count, hasHindiVoice(voices));
+  if (holder) setState(holder, "is-talk", 1200);
+  await sayFriendLine(said[lang], lang, settings);
 }
 
 /** The shipped Bulbul clip of a line, if there is one and it plays; else false. */

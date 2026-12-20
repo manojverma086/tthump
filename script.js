@@ -16,7 +16,7 @@
 
   // The board's letters, pictures and sounds (js/abc/board.mjs).
   let board = null;
-  const boardReady = import("./js/abc/board.mjs?v=5")
+  const boardReady = import("./js/abc/board.mjs?v=6")
     .then((m) => {
       board = m;
       labelKeys();
@@ -260,6 +260,12 @@
     animalName.classList.add("visible");
     animalCard.classList.remove("idle");
     pairs.push([animalCard, "hop"]);
+    // A to Z comes alive: a new move every tap (hop, spin, wiggle, squish),
+    // started in the same one layout as the rest of the tap.
+    if (board.MOVE_CLASSES) {
+      animalArt.classList.remove(...board.MOVE_CLASSES);
+      pairs.push([animalArt, board.nextMove()]);
+    }
 
     speechBubble.textContent = board.bubbleText(item);
     pairs.push([speechBubble, "pop"]);
