@@ -28,8 +28,8 @@ export function moveFor(tap = 0) {
 export const FUN_LINES = {
   ant:        { hi: "छोटी सी चींटी!",          en: "A tiny little ant!" },
   buffalo:    { hi: "बड़ी सी भैंस!",            en: "A big, big buffalo!" },
-  cow:        { hi: "गाय देती दूध!",            en: "The cow gives us milk!" },
-  dog:        { hi: "भौं भौं! पूँछ हिलाओ!",      en: "Woof woof! Wag wag!" },
+  cow:        { hi: "गाय दूध देती है!",          en: "The cow gives us milk!" },
+  dog:        { hi: "भौं भौं! पूँछ हिलाए!",      en: "Woof woof! Wag wag!" },
   elephant:   { hi: "सूँड ऊपर!",               en: "Trunk up high!" },
   fish:       { hi: "मछली तैरे!",              en: "Swim, fish, swim!" },
   goat:       { hi: "में में! बकरी आई!",         en: "Maa maa! Here's the goat!" },
@@ -41,7 +41,7 @@ export const FUN_LINES = {
   monkey:     { hi: "बंदर कूदे!",               en: "Jump, monkey, jump!" },
   nest:       { hi: "घोंसले में अंडे!",          en: "Eggs in the nest!" },
   owl:        { hi: "उल्लू जागे रात को!",        en: "Owls wake up at night!" },
-  parrot:     { hi: "मिट्ठू मिट्ठू!",              en: "Hello, Mitthu!" },
+  parrot:     { hi: "मिट्ठू मिट्ठू!",              en: "Mitthu, Mitthu!" },
   quilt:      { hi: "गरम गरम रज़ाई!",           en: "A warm, cosy quilt!" },
   rabbit:     { hi: "खरगोश कूदे!",             en: "Hop, hop, rabbit!" },
   sheep:      { hi: "नरम नरम भेड़!",            en: "Soft, woolly sheep!" },
@@ -50,21 +50,39 @@ export const FUN_LINES = {
   van:        { hi: "पों पों गाड़ी!",             en: "Beep beep, van!" },
   watermelon: { hi: "लाल लाल तरबूज़!",          en: "Red, juicy watermelon!" },
   xylophone:  { hi: "टिन टिन टिन!",            en: "Ting ting ting!" },
-  yogurt:     { hi: "ठंडा ठंडा दही!",           en: "Cool, cool yogurt!" },
+  yogurt:     { hi: "ठंडा ठंडा दही!",           en: "Cold, yummy yogurt!" },
   zebra:      { hi: "काली सफ़ेद धारियाँ!",       en: "Black and white stripes!" }
+};
+
+/**
+ * The Hindi name as it is said before "को" ("कुत्ते को", not "कुत्ता को"),
+ * for the names that change there.
+ */
+export const HI_BEFORE_KO = { dog: "कुत्ते", parrot: "तोते", nest: "घोंसले", umbrella: "छाते" };
+
+/** Things you don't wave to get a line of their own in place of the wave. */
+export const WAVE_LINES = {
+  icecream:   { hi: "मज़ेदार आइसक्रीम!",  en: "Yummy ice cream!" },
+  jalebi:     { hi: "गोल गोल जलेबी!",     en: "Round and round jalebi!" },
+  yogurt:     { hi: "मज़ेदार दही!",        en: "Yummy yogurt!" },
+  watermelon: { hi: "गोल मटोल तरबूज़!",    en: "A big, round watermelon!" },
+  quilt:      { hi: "रज़ाई ओढ़ लो!",        en: "Snuggle in the quilt!" },
+  umbrella:   { hi: "छाते के नीचे आओ!",    en: "Come under the umbrella!" },
+  xylophone:  { hi: "चलो बजाएँ!",         en: "Let's play a tune!" },
+  nest:       { hi: "चिड़िया का घर!",      en: "A home for birds!" }
 };
 
 /** Lines stay short: a toddler hears the whole thing before the next tap. */
 export const MAX_LINE_CHARS = 32;
 
-/** Three lines per friend: hello, its own line, and a wave. */
+/** Three lines per friend: hello, its own line, and a wave (or, for a thing, one more line). */
 export function friendLines(item) {
   if (!item || !item.id) return [];
   const fun = FUN_LINES[item.id];
   const lines = [
     { hi: `${item.hi}! नमस्ते!`, en: `${item.en} says hello!` },
     fun,
-    { hi: `${item.hi} को हाथ हिलाओ!`, en: `Wave to the ${item.en.toLowerCase()}!` }
+    WAVE_LINES[item.id] || { hi: `${HI_BEFORE_KO[item.id] || item.hi} को हाथ हिलाओ!`, en: `Wave to the ${item.en.toLowerCase()}!` }
   ];
   return lines.filter(Boolean);
 }

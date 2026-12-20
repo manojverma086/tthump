@@ -707,7 +707,7 @@ a.parent-pill { text-decoration: none; color: inherit; }
    a cheap phone; off with "reduce motion" (below). */
 .animal-art { transform-origin: 50% 90%; }
 .animal-art.abc-move-hop    { animation: abcHop 0.8s ease-out 0.3s both; }
-.animal-art.abc-move-spin   { animation: abcSpin 0.8s ease-in-out 0.3s both; }
+.animal-art.abc-move-spin   { animation: abcSpin 0.8s ease-in-out 0.3s both; transform-origin: 50% 50%; }
 .animal-art.abc-move-wiggle { animation: abcWiggle 0.8s ease-in-out 0.3s both; }
 .animal-art.abc-move-squish { animation: abcSquish 0.8s ease-in-out 0.3s both; }
 @keyframes abcHop {
