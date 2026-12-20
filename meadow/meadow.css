@@ -351,21 +351,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .spot.reveal .cover { animation: squash 0.4s ease; }
 .spot.rustle .cover { animation: rustle 0.45s ease; }
 /* Hide and seek (js/hideseek.mjs): the hiding friend's tail peeks out
-   beside its hiding place, wagging now and then. Only the bottom right of
-   its picture shows, where every friend's tail is. */
+   just past the edge of its hiding place, wagging now and then. Only the
+   bottom right of its picture shows, where every friend's tail is, and
+   its head is hidden. The peeking place sits above its neighbours, so a
+   tap on the tail is a tap on its own place, even over the gap. Where the
+   right has no room on screen, the picture is turned round and the tail
+   peeks out on the left (js/app.mjs showTail). */
+.spot.peeking { z-index: 3; }
 .spot.peeking .peeker {
   opacity: 1;
-  transform: translate(-8%, 16%) scale(0.86);
+  transform: translate(-16%, 16%) scale(0.86);
   clip-path: inset(48% 2% 0 56%);
   animation: tail-peek 2.4s ease-in-out infinite;
 }
+.spot.peeking .peeker .head { visibility: hidden; }
 @keyframes tail-peek {
-  0%, 70%, 100% { transform: translate(-8%, 16%) scale(0.86) rotate(0deg); }
-  78% { transform: translate(-6%, 14%) scale(0.86) rotate(-7deg); }
-  88% { transform: translate(-7%, 15%) scale(0.86) rotate(6deg); }
+  0%, 70%, 100% { transform: translate(-16%, 16%) scale(0.86) rotate(0deg); }
+  78% { transform: translate(-14%, 14%) scale(0.86) rotate(-7deg); }
+  88% { transform: translate(-15%, 15%) scale(0.86) rotate(6deg); }
+}
+.spot.peeking.peek-left .peeker {
+  transform: translate(-84%, 16%) scale(-0.86, 0.86);
+  animation-name: tail-peek-left;
+}
+@keyframes tail-peek-left {
+  0%, 70%, 100% { transform: translate(-84%, 16%) scale(-0.86, 0.86) rotate(0deg); }
+  78% { transform: translate(-86%, 14%) scale(-0.86, 0.86) rotate(-7deg); }
+  88% { transform: translate(-85%, 15%) scale(-0.86, 0.86) rotate(6deg); }
 }
 .spot.hint .cover { animation: rustle 0.6s ease 2; }
-.spot.hint .peeker { opacity: 1; transform: translate(-50%, 0%) scale(0.55); }
+/* (A peeking tail stays where it is: it is already the hint.) */
+.spot.hint:not(.peeking) .peeker { opacity: 1; transform: translate(-50%, 0%) scale(0.55); }
 .spot.wiggle .peeker { animation: wiggle 0.5s ease; }
 /* A found friend moving on: it ducks slowly back behind its hiding place. */
 .spot.leaving .peeker {

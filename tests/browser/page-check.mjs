@@ -271,6 +271,66 @@ async function checkHomeLayout(page, problems) {
   }
 }
 
+/* Hide and seek: a peeking tail must be on screen and every part of it
+   must take a tap for its own hiding place, whichever place the friend
+   hides in. Each place is tried in turn (as js/app.mjs showTail does it:
+   the tail goes on the left where the right has no room), then the live
+   round's tail is tapped at its tip and must find the friend. */
+async function checkTails(page, problems, label) {
+  const issues = await page.evaluate(() => {
+    const out = [];
+    const spots = [...document.querySelectorAll("#spots .spot")];
+    const live = spots.find((s) => s.classList.contains("peeking"));
+    if (!live) return ["no tail peeking out"];
+    const art = live.querySelector(".peeker").innerHTML;
+    const keep = spots.map((s) => [s.className, s.querySelector(".peeker").innerHTML]);
+    spots.forEach((spot, i) => {
+      spots.forEach((s) => s.classList.remove("peeking", "peek-left"));
+      spot.querySelector(".peeker").innerHTML = art;
+      spot.classList.add("peeking");
+      const r = spot.getBoundingClientRect();
+      if (r.right + r.width * 0.26 > innerWidth - 4) spot.classList.add("peek-left");
+      const peeker = spot.querySelector(".peeker");
+      peeker.style.animation = "none"; // measured at rest
+      const b = peeker.getBoundingClientRect();
+      const left = spot.classList.contains("peek-left");
+      for (const fx of [0.62, 0.75, 0.9]) {
+        for (const fy of [0.6, 0.75, 0.92]) {
+          const x = b.left + b.width * (left ? 1 - fx : fx);
+          const y = b.top + b.height * fy;
+          if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
+            out.push(`place ${i + 1}: part of the tail is off the screen`);
+            continue;
+          }
+          const hit = document.elementFromPoint(x, y);
+          if (!hit || !spot.contains(hit)) out.push(`place ${i + 1}: a tap on the tail lands on ${hit ? hit.closest(".spot") ? "another hiding place" : hit.className || hit.tagName : "nothing"}`);
+        }
+      }
+      peeker.style.animation = "";
+    });
+    spots.forEach((s, i) => {
+      s.className = keep[i][0];
+      s.querySelector(".peeker").innerHTML = keep[i][1];
+    });
+    return [...new Set(out)];
+  });
+  for (const i of issues) problems.push(`meadow ${label}: ${i}`);
+  // Now the real thing: a tap on the tip of the live tail finds the friend.
+  const tip = await page.evaluate(() => {
+    const spot = document.querySelector("#spots .spot.peeking");
+    if (!spot) return null;
+    const b = spot.querySelector(".peeker").getBoundingClientRect();
+    const left = spot.classList.contains("peek-left");
+    return { x: b.left + b.width * (left ? 0.2 : 0.8), y: b.top + b.height * 0.8 };
+  });
+  if (!tip) return;
+  LOG.push(`  tap the tail (${label})`);
+  await page.touchscreen.tap(tip.x, tip.y);
+  await sleep(1200);
+  const found = await page.$$eval("#spots .spot.reveal", (els) => els.length);
+  if (!found) problems.push(`meadow ${label}: a tap on the tail did not find the friend`);
+}
+
 /* After tapping dinos, still on the home page with nothing opened. */
 async function stillHome(page, problems) {
   const where = await page.evaluate(() => ({ path: location.pathname, splash: !!document.getElementById("splash") }));
@@ -414,14 +474,10 @@ const PAGES = [
       await expectScreen(page, "!document.getElementById('meadow').hidden && document.querySelectorAll('#spots .spot').length > 0");
       await tracedTap(page, "#playGo", "Meadow play tap", 2500);
       // The first round of a visit is hide and seek: one friend's tail peeks
-      // out beside its hiding place, and a tap there finds it.
+      // out beside its hiding place, and a tap on it finds the friend.
       const peeking = await page.$$eval("#spots .spot.peeking", (els) => els.length);
       if (peeking !== 1) problems.push(`meadow: the first round should be hide and seek with one tail peeking out (found ${peeking})`);
-      else {
-        await tapAll(page, "#spots .spot.peeking", 1, 1200);
-        const found = await page.$$eval("#spots .spot.reveal", (els) => els.length);
-        if (!found) problems.push("meadow: tapping the hiding place with the tail did not find the friend");
-      }
+      else await checkTails(page, problems, "412x860");
       for (let round = 0; round < 3; round++) {
         await tapAll(page, "#spots .spot", 4, 900);
         await tapAll(page, "#spots .spot.reveal", 4, 400); // a found friend's four tap moves
@@ -435,6 +491,19 @@ const PAGES = [
       await doubleTap(page, "#meadowGate");
     }
   },
+  // Hide and seek's tail on a small phone and on a phone on its side.
+  ...[
+    { name: "Meadow small phone", width: 360, height: 640 },
+    { name: "Meadow on its side", width: 640, height: 360 }
+  ].map((v) => ({
+    name: v.name,
+    url: "/meadow/",
+    viewport: { width: v.width, height: v.height },
+    async play(page, problems) {
+      await tapAll(page, "#playGo", 1, 2500);
+      await checkTails(page, problems, `${v.width}x${v.height}`);
+    }
+  })),
   {
     name: "Rhymes",
     url: "/rhymes/",

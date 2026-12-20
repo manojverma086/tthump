@@ -116,8 +116,14 @@ describe("hide and seek: in the game", () => {
     const app = await read("meadow/js/app.mjs");
     assert.match(app, /import \{ HIDE_SEEK_KEY, hideSeekDue, firstSeek, whereLines, dhappaLines, hideSeekPrompt \} from "\.\/hideseek\.mjs\?v=1";/);
     const hide = between(app, "function hideNextAnimal(", "function replay(");
-    assert.match(hide, /peek\.rounds\+\+;\n  peek\.seek = hideSeekDue\(peek\.rounds\);/);
-    assert.match(hide, /if \(peek\.seek && i === peek\.spot\) el\.classList\.add\("peeking"\);/);
+    assert.match(hide, /peek\.rounds\+\+;\n    peek\.seek = hideSeekDue\(peek\.rounds\);/);
+    assert.match(hide, /if \(peek\.seek\) showTail\(\);/);
+    // A friend nobody found yet is still hiding when the child comes back from feeding.
+    assert.match(hide, /const carry = peek\.seek && !peek\.revealed && peek\.animal;\n  if \(!carry\) \{/);
+    // Every play from the start screen is a new visit.
+    assert.match(between(app, "function startPlay(", "show(\"meadow\")"), /peek\.rounds = 0;\n  peek\.seek = false;/);
+    // The quiet-time nudge names the friend too.
+    assert.match(between(app, "function nudge(", "} else {"), /say\(peek\.seek \? whereLines\(peek\.animal\.id, turnLangs\(\)\) : phraseLines\("who", turnLangs\(\)\)\);/);
     assert.match(hide, /say\(peek\.seek \? whereLines\(peek\.animal\.id, turnLangs\(\)\) : phraseLines\("who", turnLangs\(\)\)\)/);
     const first = between(app, "function firstSeekOfVisit(", "function hideNextAnimal(");
     assert.match(first, /localStorage\.getItem\(HIDE_SEEK_KEY\)/);
@@ -129,7 +135,7 @@ describe("hide and seek: in the game", () => {
     const app = await read("meadow/js/app.mjs");
     const tap = between(app, "async function tapSpot(", "function liftPlanFor(");
     assert.match(tap, /el\.classList\.remove\("hint", "peeking"\);/);
-    assert.match(tap, /if \(peek\.seek\) \{\n    \/\/ [^\n]*\n    playNotes\(giggleNotes\(a\.id\), tapFader\(\)\);\n    lines\.unshift\(\.\.\.dhappaLines\(ls\)\);/);
+    assert.match(tap, /const giggle = giggleNotes\(a\.id\);\n    playNotes\(giggle, tapFader\(\)\);\n    lines\.unshift\(\{ pause: Math\.ceil\(notesLength\(giggle\) \* 1000\) \+ 15 \}, \.\.\.dhappaLines\(ls\)\);/, "the giggle, then धप्पा, never on top of each other");
     // A wrong place only rustles, in hide and seek as in every round.
     assert.match(tap, /if \(i !== peek\.spot\) \{\n    replay\(el, "rustle"\);/);
   });
@@ -138,23 +144,33 @@ describe("hide and seek: in the game", () => {
     const app = await read("meadow/js/app.mjs");
     assert.match(between(app, "function refreshCoplay(", "$(\"parentClose\")"), /hidingCoplay\(\);/);
     assert.match(between(app, "function hidingCoplay(", "function replay("), /else if \(peek\.seek\) showCoplay\(hideSeekPrompt\(peek\.animal\.id, settings\.lang\)\);/);
+    // A visitor walking in doesn't cover the tail line while the friend is still hiding.
+    assert.match(between(app, "function visitorArrives(", "visitorEl.addEventListener"), /if \(activeScene === "peek" && peek\.seek && !peek\.revealed\) return;\n  const line = \$\("coplay"\);\n  showCoplay\(visitorPrompt/);
   });
 
-  it("shows only the tail corner of the friend, wagging now and then, still with less motion", async () => {
+  it("shows only the tail end of the friend, its head hidden, on top of its neighbours and on screen", async () => {
     const css = await read("meadow/meadow.css");
     const peeking = between(css, ".spot.peeking .peeker {", "}");
     assert.match(peeking, /opacity: 1;/);
     assert.match(peeking, /clip-path: inset\(48% 2% 0 56%\);/, "only the bottom right, where every tail is");
     assert.match(peeking, /animation: tail-peek 2\.4s ease-in-out infinite;/);
-    const kf = between(css, "@keyframes tail-peek", "\n}");
-    assert.doesNotMatch(kf.replace(/transform:/g, ""), /\b(left|top|width|height|margin)\s*:/);
-    // Every friend's tail is in that corner of its picture (viewBox 0 0 200 200).
-    const chars = await read("meadow/js/characters.mjs");
-    const tails = [...chars.matchAll(/tail: `<path d="M(\d+) (\d+)/g)];
-    assert.ok(tails.length >= 4);
-    for (const m of tails) {
-      assert.ok(Number(m[1]) >= 112 && Number(m[2]) >= 96, `a tail starts at ${m[1]},${m[2]}`);
+    assert.match(css, /\.spot\.peeking \{ z-index: 3; \}/, "a tap on the tail is a tap on its own place");
+    assert.match(css, /\.spot\.peeking \.peeker \.head \{ visibility: hidden; \}/, "no half a face");
+    assert.match(css, /\.spot\.peeking\.peek-left \.peeker \{\n  transform: translate\(-84%, 16%\) scale\(-0\.86, 0\.86\);/, "turned round on the left");
+    // The two-miss hint never pulls a peeking tail back behind its hiding place.
+    assert.match(css, /\.spot\.hint:not\(\.peeking\) \.peeker \{ opacity: 1;/);
+    for (const name of ["tail-peek", "tail-peek-left"]) {
+      const kf = between(css, `@keyframes ${name} {`, "\n}");
+      assert.ok(kf.length > 20, name);
+      assert.doesNotMatch(kf.replace(/transform:/g, ""), /\b(left|top|width|height|margin)\s*:/);
     }
+    const app = await read("meadow/js/app.mjs");
+    assert.match(between(app, "function showTail(", "function replay("), /if \(r\.width && r\.right \+ r\.width \* TAIL_REACH > window\.innerWidth - 4\) el\.classList\.add\("peek-left"\);/);
+    // Every friend's tail is in that corner of its picture (viewBox 0 0 200 200), the hen's round one too.
+    const chars = await read("meadow/js/characters.mjs");
+    const tails = [...chars.matchAll(/tail: `<(?:path d="M|ellipse cx=")(\d+)(?:" cy=")? ?(\d+)/g)];
+    assert.equal(tails.length, 8, "all eight friends");
+    for (const m of tails) assert.ok(Number(m[1]) >= 112 && Number(m[2]) >= 96, `a tail starts at ${m[1]},${m[2]}`);
     // The page-wide less-motion rule stops the wag.
     assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n  \*, \*::before, \*::after \{ animation-duration: 0\.01ms !important; animation-iteration-count: 1 !important;/);
   });
@@ -166,6 +182,10 @@ describe("hide and seek: in the game", () => {
     assert.ok(sw.includes('"./js/app.mjs?v=29"') && html.includes("js/app.mjs?v=29"));
     const check = await read("tests/browser/page-check.mjs");
     assert.match(check, /the first round should be hide and seek with one tail peeking out/);
-    assert.match(check, /tapAll\(page, "#spots \.spot\.peeking", 1, 1200\)/);
+    assert.match(check, /async function checkTails/);
+    assert.match(check, /a tap on the tail lands on/);
+    assert.match(check, /a tap on the tail did not find the friend/);
+    assert.match(check, /name: "Meadow small phone", width: 360, height: 640/);
+    assert.match(check, /name: "Meadow on its side", width: 640, height: 360/);
   });
 });
