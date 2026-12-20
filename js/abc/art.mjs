@@ -9,7 +9,7 @@
    smiling face and a gentle bob.
    ========================================================= */
 
-import { characterSVG } from "../../meadow/js/characters.mjs?v=2";
+import { characterSVG } from "../../meadow/js/characters.mjs?v=3";
 import { propSVG } from "../../rhymes/js/props.mjs?v=1";
 
 const INK = "#3d2e5c";

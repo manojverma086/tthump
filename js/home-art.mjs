@@ -1,6 +1,6 @@
 /* Home page: draws the play-area pictures with the same original SVG
    animals, rhyme pictures and dhol the games use. No image files, no emoji. */
-import { characterSVG } from "../meadow/js/characters.mjs?v=2";
+import { characterSVG } from "../meadow/js/characters.mjs?v=3";
 import { propSVG } from "../rhymes/js/props.mjs?v=1";
 import { dholSVG } from "../dhol/js/art.mjs?v=1";
 

@@ -18,7 +18,8 @@
    State classes go on the element that holds the svg:
      is-surprised, is-talk, is-happy, is-eat, is-no, is-sleep
    Tap moves (tapMove) go on the same element and sit on top of a state:
-     is-tap1 on the first tap, is-tap2 on the next, then they take turns
+     is-tap1 on the first tap, then is-tap2, is-tap3, is-tap4, and round
+     again (what each animal does on each is in TAP_REACTIONS)
    ========================================================= */
 
 const INK = "#3d2e5c";
@@ -271,14 +272,50 @@ export function setState(holder, state, ms) {
 }
 
 /** The tap moves, in turn order. Each animal's version is in characters.css. */
-export const TAP_MOVES = ["is-tap1", "is-tap2"];
+export const TAP_MOVES = ["is-tap1", "is-tap2", "is-tap3", "is-tap4"];
 /** Longest tap move in ms; the class comes off after this. */
 export const TAP_MOVE_MS = 1000;
 
-/** Which move a tap gets: 1st, 3rd, 5th... tap → is-tap1, the others → is-tap2. */
+/**
+ * What each animal does on each tap move, in turn order, so repeated taps
+ * keep surprising: move 1 is a quick hello, move 2 a sillier one, then a
+ * twirl, a happy wiggle or a sleepy yawn. Each animal gets its own mix and
+ * order. The names are for tests and for picking the sound; the moves
+ * themselves are in characters.css (.is-tapN .ch-<id> ...).
+ */
+export const TAP_REACTIONS = {
+  cow:      ["hop",     "shimmy",      "twirl",  "yawn"],
+  dog:      ["hop",     "double-hop",  "twirl",  "wiggle"],
+  cat:      ["stretch", "tilt",        "yawn",   "twirl"],
+  crow:     ["flap",    "double-hop",  "wiggle", "twirl"],
+  parrot:   ["sway",    "double-hop",  "twirl",  "wiggle"],
+  monkey:   ["spring",  "shimmy",      "twirl",  "wiggle"],
+  elephant: ["trunk-up", "trunk-swing", "wiggle", "yawn"],
+  hen:      ["flap",    "peck",        "wiggle", "twirl"]
+};
+
+/**
+ * The sound each reaction makes, all made in code (sounds.mjs): a soft boop
+ * for the quick hello, a giggle for the silly move, a "wheee" for a twirl,
+ * a little trill for a happy wiggle and a soft "aah-mm" for a yawn.
+ */
+const SOUND_OF = { twirl: "whee", wiggle: "trill", yawn: "yawn" };
+export function reactionSound(name, moveIndex) {
+  return SOUND_OF[name] || (moveIndex === 0 ? "boop" : "giggle");
+}
+
+/** Which move a tap gets: tap 1 → is-tap1, tap 2 → is-tap2 ... then round again. */
 export function tapMoveFor(tapCount) {
   const n = Math.max(1, Math.floor(Number(tapCount) || 1));
   return TAP_MOVES[(n - 1) % TAP_MOVES.length];
+}
+
+/** The animal's reaction to a move: { name, sound }. Unknown ids get the first animal's mix. */
+export function tapReaction(id, move) {
+  const list = TAP_REACTIONS[id] || TAP_REACTIONS.cow;
+  const i = Math.max(0, TAP_MOVES.indexOf(move));
+  const name = list[i % list.length];
+  return { name, sound: reactionSound(name, i) };
 }
 
 /**
