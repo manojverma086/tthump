@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Digger yard: a toddler building game in Hindi &amp; English | Tap &amp; Roar</title>
+<meta name="description" content="Tap the digger to fill the truck and count the scoops together: एक, दो, तीन! Three loads build a little house for the animals. For toddlers aged 2 to 3, played together. Free, no ads, no sign-up.">
+<link rel="canonical" href="https://toddlerclicks.com/digger/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tap &amp; Roar">
+<meta property="og:title" content="Digger yard for toddlers">
+<meta property="og:description" content="Tap the digger, fill the truck, count the scoops and build a house for the animals. Hindi and English, free, no ads, no sign-up.">
+<meta property="og:url" content="https://toddlerclicks.com/digger/">
+<meta property="og:image" content="https://toddlerclicks.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Digger yard",
+  "url": "https://toddlerclicks.com/digger/",
+  "isPartOf": { "@id": "https://toddlerclicks.com/#website" },
+  "description": "A building game for toddlers aged 2 to 3 and their grown-ups: every tap on the digger is a scoop of sand for the truck, counted out loud in Hindi and English, and three truckloads build a little house for the animals.",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any (web browser)",
+  "inLanguage": ["hi", "en"],
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+  "audience": { "@type": "PeopleAudience", "suggestedMinAge": 2, "suggestedMaxAge": 4 },
+  "image": "https://toddlerclicks.com/og-image.png"
+}
+</script>
+<meta name="theme-color" content="#8fd3f4">
+<link rel="icon" href="../meadow/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../meadow/icon-192.png">
+<!-- No analytics, fonts or other outside requests: the policy below makes the
+     browser refuse any request to another site, so nothing leaves the phone. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="stylesheet" href="../meadow/characters.css?v=5">
+<link rel="stylesheet" href="digger.css?v=1">
+<link rel="stylesheet" href="../meadow/top-bar.css?v=2">
+</head>
+<body>
+  <!-- Grown-up controls: both need a double tap, so a toddler's tap can't
+       leave the page or change settings. -->
+  <nav class="top-bar tr-bar" aria-label="Grown-up controls">
+    <button id="homeGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: double tap to go to the home page">
+      <span class="gate-ring" aria-hidden="true"></span>
+      <span class="gate-label" aria-hidden="true">🏠</span>
+    </button>
+    <span id="holdHint" class="hold-hint" role="status" hidden>Grown-ups: double tap · दो बार टैप करें</span>
+    <button id="grownGate" class="gate-btn gate-btn--small" type="button" aria-label="Grown-ups: double tap for settings">
+      <span class="gate-ring" aria-hidden="true"></span>
+      <span class="gate-label" aria-hidden="true">⚙</span>
+    </button>
+  </nav>
+
+  <!-- ============ THE YARD ============ -->
+  <!-- Drawn in by js/app.mjs. Tap the digger (or the sand) for a scoop;
+       three scoops fill the truck; three truckloads build the house. -->
+  <main id="yard" class="yard" aria-label="Digger yard">
+    <div class="sky" aria-hidden="true"><span class="cloud cloud-a"></span><span class="cloud cloud-b"></span></div>
+    <div class="ground" aria-hidden="true"></div>
+    <div id="site" class="site" data-stage="0" role="group" aria-label="The animals' house"></div>
+    <button id="mixer" class="mixer" type="button"><span class="sr-only">Mixer</span> <span class="sr-only" lang="hi">मिक्सर</span></button>
+    <div class="machines">
+      <button id="sand" class="sand" type="button"><span class="sr-only">Sand: tap for a scoop</span> <span class="sr-only" lang="hi">रेत</span></button>
+      <button id="digger" class="digger" type="button"><span class="sr-only">Digger: tap for a scoop</span> <span class="sr-only" lang="hi">खुदाई वाली गाड़ी</span></button>
+      <button id="truck" class="truck" type="button" data-load="0"><span class="sr-only">Truck</span> <span class="sr-only" lang="hi">ट्रक</span></button>
+    </div>
+    <div id="arm" class="arm" aria-hidden="true"></div>
+  </main>
+
+  <!-- ============ START ============ -->
+  <!-- The grown-up's Play tap is also the real tap the phone needs before it plays sound. -->
+  <section id="start" class="start" aria-labelledby="startTitle">
+    <div class="start-card">
+      <h1 id="startTitle" class="start-title">Digger yard <span lang="hi">खुदाई वाली गाड़ी</span></h1>
+      <div id="startArt" class="start-art" aria-hidden="true"></div>
+      <button id="playBtn" class="play-btn" type="button">▶ Play <span lang="hi">खेलो</span></button>
+      <p class="grown-line"><span id="grownLineEn"></span>
+        <span id="grownLineHi" lang="hi"></span></p>
+    </div>
+  </section>
+
+  <!-- ============ GROWN-UPS ============ -->
+  <div id="grownPanel" class="grown-overlay" role="dialog" aria-modal="true" aria-labelledby="grownTitle" hidden>
+    <div class="grown-card">
+      <p id="grownTitle" class="grown-title">For grown-ups <span lang="hi">बड़ों के लिए</span></p>
+      <p class="grown-text">Count each scoop together: एक, दो, तीन! Point to the truck when it honks, and to each new part of the house. The words follow Meadow Day's language setting.</p>
+      <p class="grown-text" lang="hi">हर बार साथ में गिनो: एक, दो, तीन! ट्रक हॉर्न बजाए तो उसकी तरफ़ इशारा करो, और घर का हर नया हिस्सा दिखाओ।</p>
+      <button id="quietBtn" class="toggle-btn" type="button" aria-pressed="false">Quieter sounds <span lang="hi">धीमी आवाज़</span></button>
+      <p class="grown-text">All sounds are made on the phone. Nothing you do here leaves the phone.</p>
+      <button id="grownClose" class="big-btn" type="button">Done</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.mjs?v=1"></script>
+</body>
+</html>

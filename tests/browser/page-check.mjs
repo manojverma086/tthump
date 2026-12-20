@@ -272,6 +272,56 @@ async function checkHomeLayout(page, problems) {
   }
 }
 
+/* Digger yard: the machines and the house are on screen and take their own
+   taps; nine scoops, with the truck's trips between loads, build a house
+   that three friends move into. With less motion nothing swings or drives. */
+async function until(page, fn, timeout) {
+  // page.waitForFunction would need eval, which the pages' policy refuses.
+  for (const end = Date.now() + timeout; Date.now() < end; await sleep(100)) {
+    if (await page.evaluate(fn).catch(() => false)) return true;
+  }
+  return false;
+}
+
+async function checkDigger(page, problems, { label, calm = false } = {}) {
+  const issues = await page.evaluate(() => {
+    const out = [];
+    for (const id of ["digger", "truck", "sand", "mixer", "site"]) {
+      const el = document.getElementById(id);
+      const r = el && el.getBoundingClientRect();
+      if (!r || !r.width) { out.push(`${id} is missing`); continue; }
+      if (r.left < -0.5 || r.right > innerWidth + 0.5 || r.top < -0.5 || r.bottom > innerHeight + 0.5) out.push(`${id} is not fully on screen`);
+      if (id === "site") continue;
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height * 0.6);
+      if (!hit || !el.contains(hit)) out.push(`${id} is covered in the middle by ${hit ? hit.id || hit.className.baseVal || hit.className || hit.tagName : "nothing"}`);
+    }
+    return out;
+  });
+  for (const i of issues) problems.push(`digger yard ${label}: ${i}`);
+  let scoops = 0;
+  for (let i = 0; i < 24; i++) {
+    const done = await page.$eval("#site", (el) => el.classList.contains("is-done")).catch(() => false);
+    if (done) break;
+    await until(page, () => { const t = document.getElementById("truck"); return !t.classList.contains("is-trip") && t.dataset.load !== "3" && !document.getElementById("yard").classList.contains("is-scooping"); }, 8000);
+    if (i === 1 && calm) {
+      await tapAll(page, "#digger", 1, 300);
+      scoops++;
+      const moving = await page.evaluate(() => ["arm", "digger"].reduce((n, id) => n + document.getElementById(id).getAnimations({ subtree: true }).length, 0));
+      if (moving) problems.push(`digger yard ${label}: ${moving} arm or digger animations running with less motion`);
+      continue;
+    }
+    await tapAll(page, "#digger", 1, 300);
+    scoops++;
+  }
+  if (!(await until(page, () => document.getElementById("site").classList.contains("is-done"), 8000))) problems.push(`digger yard ${label}: no house after ${scoops} digger taps`);
+  const friends = await page.$$eval("#site .house-friend", (els) => els.filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden" && +getComputedStyle(el).opacity > 0).length).catch(() => 0);
+  if (friends !== 3) problems.push(`digger yard ${label}: ${friends} friends in the house, not 3`);
+  LOG.push(`  digger yard ${label}: ${scoops} digger taps built a house with ${friends} friends`);
+  await tapAll(page, "#site .house-friend", 3, 500);
+  await tapAll(page, "#mixer", 1, 600);
+  await tapAll(page, "#truck", 1, 600);
+}
+
 /* Hide and seek: a peeking tail must be on screen and every part of it
    must take a tap for its own hiding place, whichever place the friend
    hides in. Each place is tried in turn (as js/app.mjs showTail does it:
@@ -504,7 +554,7 @@ const PAGES = [
       await shot(page, "home-412x860");
     }
   },
-  // Smaller and shorter phones, and a phone on its side: the four play
+  // Smaller and shorter phones, and a phone on its side: the five play
   // tiles stay fully on screen and uncovered, and no dino ever walks under
   // a tile, the promise or the parents' link.
   ...[
@@ -615,6 +665,33 @@ const PAGES = [
       await doubleTap(page, "#grownGate");
     }
   },
+  {
+    name: "Digger yard",
+    url: "/digger/",
+    async play(page, problems) {
+      await tracedTap(page, "#playBtn", "Digger yard play tap", 1200);
+      await tracedTap(page, "#digger", "Digger yard first scoop", 2000);
+      await checkDigger(page, problems, { label: "412x860" });
+      await doubleTap(page, "#grownGate");
+      await tapAll(page, "#grownClose", 1, 800);
+      await shot(page, "digger-412x860");
+    }
+  },
+  ...[
+    { name: "Digger yard small phone", width: 360, height: 640, file: "digger-360x640" },
+    { name: "Digger yard on its side", width: 740, height: 360, file: "digger-740x360" },
+    { name: "Digger yard less motion", width: 412, height: 860, file: "digger-less-motion", calm: true }
+  ].map((v) => ({
+    name: v.name,
+    url: "/digger/",
+    viewport: { width: v.width, height: v.height },
+    context: v.calm ? { reducedMotion: "reduce" } : undefined,
+    async play(page, problems) {
+      await tapAll(page, "#playBtn", 1, 1200);
+      await checkDigger(page, problems, { label: `${v.width}x${v.height}`, calm: !!v.calm });
+      await shot(page, v.file);
+    }
+  })),
   {
     name: "Dhol",
     url: "/dhol/",
@@ -743,7 +820,9 @@ async function main() {
   const browser = await chromium.launch({ args: ["--autoplay-policy=user-gesture-required"] });
   const results = [];
   try {
-    for (const spec of PAGES) results.push(await checkPage(browser, origin, spec));
+    // --only "Digger" checks just the pages whose names start with that.
+    const only = out("--only");
+    for (const spec of PAGES.filter((p) => !only || p.name.startsWith(only))) results.push(await checkPage(browser, origin, spec));
   } finally {
     await browser.close();
     server.close();

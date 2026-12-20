@@ -167,7 +167,7 @@ describe("3. the home tiles match", () => {
 
   it("every tile is built the same way: picture, name, Hindi name", async () => {
     const all = await tiles();
-    assert.equal(all.length, 4);
+    assert.equal(all.length, 5);
     for (const t of all) {
       const visible = [...t.matchAll(/<span class="(play-tile-[a-z-]+(?: [a-z-]+)*)"/g)].map((m) => m[1].split(" ")[0]);
       assert.deepEqual(visible, ["play-tile-art", "play-tile-name", "play-tile-line"], t.slice(0, 80));
@@ -183,7 +183,10 @@ describe("3. the home tiles match", () => {
   it("rows share one height, and each part of a tile has a set height", async () => {
     const css = await read("style.css");
     const grid = rule(css, ".play-areas");
-    assert.match(grid, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+    assert.match(grid, /grid-template-columns: repeat\(6, minmax\(0, 1fr\)\)/);
+    // Five tiles: three on top, two centred below, all the same size.
+    assert.match(css, /\.play-areas > \.play-tile \{ grid-column: span 2; \}/);
+    assert.match(css, /\.play-areas > \.play-tile:nth-child\(4\):nth-last-child\(2\) \{ grid-column: 2 \/ span 2; \}/);
     assert.match(grid, /grid-auto-rows: 1fr/);
     assert.match(grid, /--tile-art: /);
     const tile = rule(css, ".play-tile");
@@ -200,10 +203,10 @@ describe("3. the home tiles match", () => {
     assert.doesNotMatch(css, /\.play-tile--wide/);
   });
 
-  it("the landscape row of four uses the same parts, only smaller", async () => {
+  it("the landscape row of five uses the same parts, only smaller", async () => {
     const css = await read("style.css");
     const land = between(css, "@media (orientation: landscape) and (max-height: 560px) {\n  .splash--home", "\n}\n");
-    assert.match(land, /\.play-areas \{ --tile-art: [^;]+; grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+    assert.match(land, /\.play-areas \{ --tile-art: [^;]+; grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/);
     assert.doesNotMatch(land, /\.tile-friend|\.tile-prop|\.tile-dhol|\.play-tile--meadow/);
   });
 });
