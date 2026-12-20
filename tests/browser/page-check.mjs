@@ -9,7 +9,7 @@
      - how long each tap takes to show its reaction (the next frame after
        the tap, and the browser's own Event Timing figure).
    Home is also opened on smaller and shorter phones, a phone on its side
-   and with "reduce motion", to check the four play tiles stay fully on
+   and with "reduce motion", to check the five play tiles stay fully on
    screen with nothing on top of them, and that no walking dino ever comes
    within reach of a tile, the words or the parents' link. The train of
    friends is waited for, and its engine and wagons are tapped. With --shots
@@ -558,6 +558,7 @@ const PAGES = [
   // tiles stay fully on screen and uncovered, and no dino ever walks under
   // a tile, the promise or the parents' link.
   ...[
+    { name: "Home 320 wide", width: 320, height: 568, file: "home-320x568" },
     { name: "Home small phone", width: 360, height: 640, file: "home-360x640", train: "auto" },
     { name: "Home iPhone SE", width: 375, height: 667, file: "home-375x667" },
     { name: "Home 360x720", width: 360, height: 720, file: "home-360x720" },

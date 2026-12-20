@@ -111,6 +111,7 @@ describe("digger yard: words in Hindi and English", () => {
     assert.deepEqual(machineLines("mixer", "both").map((l) => l.text), ["मिक्सर", "Mixer"]);
     assert.deepEqual(machineLines("rocket", "both"), []);
     assert.deepEqual(sayLines("off", "en"), [{ lang: "en", text: "Off goes the truck!" }]);
+    assert.deepEqual(sayLines("off", "hi"), [{ lang: "hi", text: "ट्रक चल पड़ा!" }]);
     assert.deepEqual(sayLines("done", "hi"), [{ lang: "hi", text: "जानवरों का घर बन गया!" }]);
     assert.deepEqual(sayLines("nope", "hi"), []);
   });
@@ -255,6 +256,51 @@ describe("digger yard: the page", () => {
     assert.match(html, /id="homeGate"/);
     assert.match(html, /id="grownGate"/);
     assert.match(app, /meadow\/js\/gate\.mjs\?v=\d+/);
+  });
+
+  it("game lines wait their turn, so the count is never cut off; machine names only when nothing talks", async () => {
+    const app = await read("digger/js/app.mjs");
+    assert.match(app, /function say\(lines, \{ interrupt = false, ifQuiet = false \} = \{\}\)/);
+    assert.match(app, /if \(interrupt && busy\) synth\.cancel\(\);/);
+    assert.match(app, /if \(ifQuiet && busy\) return;/);
+    assert.match(app, /say\(countLines\(step\.count, meadow\(\)\.lang\)\);/);
+    assert.match(app, /say\(machineLines\("truck", meadow\(\)\.lang\), \{ ifQuiet: true \}\)/);
+    assert.match(app, /say\(machineLines\("mixer", meadow\(\)\.lang\), \{ ifQuiet: true \}\)/);
+    assert.match(app, /\{ interrupt: true \}\);/, "only a friend in the house interrupts");
+    assert.match(app, /document\.hidden/, "nothing is said from a hidden page");
+    assert.match(app, /u\.volume = settings\.quiet \? /);
+  });
+
+  it("a burst of taps on the truck or mixer gives one honk or turn, and the busy boing is spaced out", async () => {
+    const app = await read("digger/js/app.mjs");
+    assert.match(app, /const MACHINE_REST_MS = (\d+);/);
+    assert.ok(+app.match(/const MACHINE_REST_MS = (\d+);/)[1] >= 400);
+    assert.match(app, /if \(!machineTap\("truck"\)\) return;/);
+    assert.match(app, /if \(!machineTap\("mixer"\)\) return;/);
+    assert.match(app, /now - lastBoing > 400/);
+  });
+
+  it("a hidden page finishes its scoop or trip at once and quietly, and sound wakes after a call", async () => {
+    const app = await read("digger/js/app.mjs");
+    const settle = app.slice(app.indexOf("function settle()"), app.indexOf("function settle()") + 500);
+    assert.match(settle, /for \(const id of timers\) clearTimeout\(id\);/);
+    assert.match(settle, /buildStep\(pending\)/);
+    assert.match(settle, /scooping = false;/);
+    assert.match(settle, /truckAway = false;/);
+    assert.match(app, /if \(document\.hidden\) \{\n    hush\(\);\n    settle\(\);/);
+    assert.match(app, /addEventListener\("pagehide", \(\) => \{\n  hush\(\);\n  settle\(\);/);
+    assert.match(app, /ctx\.state !== "running" && ctx\.state !== "closed"\) ctx\.resume\(\)/);
+  });
+
+  it("friends in the house can't be reached before the roof is on, and answer a keyboard too", async () => {
+    const [css, app] = await Promise.all([read("digger/digger.css"), read("digger/js/app.mjs")]);
+    const at = css.indexOf("\n.house-friend {");
+    const friend = css.slice(at, css.indexOf("}", at));
+    assert.match(friend, /visibility: hidden/);
+    assert.match(css, /\.site\.is-done \.house-friend \{ opacity: 1; visibility: visible; pointer-events: auto; \}/);
+    assert.match(app, /siteEl\.addEventListener\("keydown"/);
+    assert.doesNotMatch(css, /^\s*inset:/m, "old iPhones don't know inset");
+    assert.doesNotMatch(css, /\.site \.stage \{[^}]*transition/, "nothing animates inside the house picture");
   });
 
   it("taps react straight away on pointerdown", async () => {

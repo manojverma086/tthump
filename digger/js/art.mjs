@@ -129,6 +129,6 @@ export function houseSVG(colour) {
     <g class="stage stage-2"><rect x="20" y="64" width="120" height="58" rx="6" fill="${wall}" ${LINE}/>
       ${[30, 66, 102].map((x) => `<rect x="${x}" y="74" width="28" height="26" rx="6" fill="#e8f6ff" ${LINE}/>`).join("")}</g>
     <g class="stage stage-3"><path d="M8 70 Q80 4 152 70 Q80 58 8 70 Z" fill="${roof}" ${LINE}/>
-      <rect x="66" y="100" width="28" height="22" rx="8" fill="#9c6b45" ${LINE}/></g>`
+      <rect x="68" y="104" width="24" height="18" rx="7" fill="#9c6b45" ${LINE}/></g>`
   );
 }

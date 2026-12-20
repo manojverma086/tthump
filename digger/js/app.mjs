@@ -11,7 +11,7 @@
    ========================================================= */
 
 import { doubleTapGate } from "../../meadow/js/gate.mjs?v=2";
-import { characterSVG, tapMove } from "../../meadow/js/characters.mjs?v=3";
+import { characterSVG } from "../../meadow/js/characters.mjs?v=3";
 import { chooseVoice } from "../../meadow/js/logic.mjs?v=14";
 import { ANIMALS, HINDI_SPEECH } from "../../meadow/js/data.mjs?v=5";
 import { tapNotes } from "../../meadow/js/sounds.mjs?v=9";
@@ -74,7 +74,8 @@ function ensureAudio() {
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  // iPhone can leave it "interrupted" after a call or Siri: wake it from any state but closed.
+  if (ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => {});
   return ctx;
 }
 
@@ -123,12 +124,20 @@ if ("speechSynthesis" in window) {
 /** Only voices the phone calls its own, and only a Hindi voice for Hindi words. */
 const onPhone = (lang) => voices.filter((v) => v && v.localService !== false && (lang !== "hi" || /^hi/i.test(String(v.lang || ""))));
 
-function say(lines) {
-  if (!started || !("speechSynthesis" in window)) return;
+/**
+ * Say some lines with the phone's own voice. The game's own lines (the
+ * count, the truck going, the house ready) wait their turn, so "Three!"
+ * is never cut off; `interrupt` is only for a tap on a friend in the house.
+ * A machine's name (`ifQuiet`) is only said when nothing else is talking.
+ */
+function say(lines, { interrupt = false, ifQuiet = false } = {}) {
+  if (!started || document.hidden || !("speechSynthesis" in window)) return;
   const synth = window.speechSynthesis;
   if (!voices.length) refreshVoices();
+  const busy = synth.speaking || synth.pending;
+  if (ifQuiet && busy) return;
   // Only cancel when something is talking: on iPhone a cancel straight before a new line can swallow it.
-  if (synth.speaking || synth.pending) synth.cancel();
+  if (interrupt && busy) synth.cancel();
   const prefs = meadow();
   for (const line of lines) {
     const voice = chooseVoice(onPhone(line.lang), line.lang, line.lang === "hi" ? prefs.voiceHi : prefs.voiceEn);
@@ -138,6 +147,7 @@ function say(lines) {
     u.lang = voice.lang;
     u.rate = 0.85;
     u.pitch = 1.1;
+    u.volume = settings.quiet ? 0.6 : 1;
     synth.speak(u);
   }
 }
@@ -203,6 +213,8 @@ let yard = newYard();
 let scooping = false;
 let truckAway = false;
 const timers = new Set();
+// What a scoop or a trip still has to do, so a hidden page can finish it at once.
+let pending = null;
 const later = (fn, ms) => {
   const id = setTimeout(() => {
     timers.delete(id);
@@ -218,15 +230,22 @@ function replay(el, cls) {
 }
 
 /** One scoop, from the tap: the arm moves at once; the sand lands, is counted, and maybe the truck goes. */
+let lastBoing = 0;
 function startScoop() {
   if (scooping || truckAway) {
+    // Busy: a happy bounce, never a "no". The boing at most every 0.4 s.
     replay(diggerEl, "is-bounce");
-    play("boing");
+    const now = performance.now();
+    if (now - lastBoing > 400) {
+      lastBoing = now;
+      play("boing");
+    }
     return;
   }
   scooping = true;
   const step = scoop(yard);
   yard = step.yard;
+  pending = step;
   replay(yardEl, "is-scooping");
   play("scoop");
   later(() => {
@@ -238,6 +257,7 @@ function startScoop() {
     yardEl.classList.remove("is-scooping");
     scooping = false;
     if (step.full) truckTrip(step);
+    else pending = null;
   }, SCOOP_MS);
 }
 
@@ -251,23 +271,44 @@ function truckTrip(step) {
     play("drive");
   }, TRUCK_WAIT_MS);
   later(() => {
-    truckEl.dataset.load = "0";
-    if (step.newHouse) {
-      siteEl.classList.remove("is-done");
-      drawHouse();
-    }
-    siteEl.dataset.stage = String(step.stage);
+    buildStep(step);
     replay(siteEl, "is-growing");
     play(step.done ? "ready" : "build");
-    if (step.done) {
-      siteEl.classList.add("is-done");
-      say(sayLines("done", meadow().lang));
-    }
+    if (step.done) say(sayLines("done", meadow().lang));
   }, TRUCK_WAIT_MS + HOUSE_GROWS_MS);
   later(() => {
     truckEl.classList.remove("is-trip");
     truckAway = false;
+    pending = null;
   }, TRUCK_WAIT_MS + TRUCK_TRIP_MS);
+}
+
+/** The load reaches the house: the truck is empty and the house grows a step. */
+function buildStep(step) {
+  if (step.built) return;
+  step.built = true;
+  truckEl.dataset.load = "0";
+  if (step.newHouse) {
+    siteEl.classList.remove("is-done");
+    drawHouse();
+  }
+  siteEl.dataset.stage = String(step.stage);
+  if (step.done) siteEl.classList.add("is-done");
+}
+
+/** The page was hidden mid-scoop or mid-trip: finish it at once, quietly. */
+function settle() {
+  for (const id of timers) clearTimeout(id);
+  timers.clear();
+  if (pending) {
+    if (pending.full) buildStep(pending);
+    else truckEl.dataset.load = String(pending.count);
+    pending = null;
+  }
+  yardEl.classList.remove("is-scooping");
+  truckEl.classList.remove("is-trip");
+  scooping = false;
+  truckAway = false;
 }
 
 /* ---------------- taps ---------------- */
@@ -291,27 +332,48 @@ const tapped = (el, fn) => {
 
 tapped(diggerEl, startScoop);
 tapped(sandEl, startScoop);
+// Truck and mixer: a burst of taps gives one honk or one turn, not a pile of them.
+const MACHINE_REST_MS = 600;
+const lastMachineTap = { truck: 0, mixer: 0 };
+function machineTap(id) {
+  const now = performance.now();
+  if (now - lastMachineTap[id] < MACHINE_REST_MS) return false;
+  lastMachineTap[id] = now;
+  return true;
+}
 tapped(truckEl, () => {
   if (!truckAway) replay(truckEl, "is-bounce");
+  if (!machineTap("truck")) return;
   play("honk");
-  say(machineLines("truck", meadow().lang));
+  say(machineLines("truck", meadow().lang), { ifQuiet: true });
 });
 tapped(mixerEl, () => {
+  if (!machineTap("mixer")) return;
   replay(mixerEl, "is-turning");
   play("mixer");
-  say(machineLines("mixer", meadow().lang));
+  say(machineLines("mixer", meadow().lang), { ifQuiet: true });
 });
-siteEl.addEventListener("pointerdown", (e) => {
-  const friend = e.target.closest?.(".house-friend");
+function friendTap(friend) {
   if (!friend || !started || !siteEl.classList.contains("is-done")) return;
-  e.preventDefault();
   ensureAudio();
   replay(friend, "is-up");
-  tapMove(friend);
   const id = friend.dataset.friend;
   playParts(tapNotes(id).map((n) => ({ kind: "tone", ...n, gain: n.gain * (settings.quiet ? 0.5 : 1) })));
   const lang = meadow().lang;
-  say(lang === "hi" ? [{ lang: "hi", text: HINDI_SPEECH.animal[id] }] : lang === "en" ? [{ lang: "en", text: animalEn[id] }] : [{ lang: "hi", text: HINDI_SPEECH.animal[id] }, { lang: "en", text: animalEn[id] }]);
+  say(lang === "hi" ? [{ lang: "hi", text: HINDI_SPEECH.animal[id] }] : lang === "en" ? [{ lang: "en", text: animalEn[id] }] : [{ lang: "hi", text: HINDI_SPEECH.animal[id] }, { lang: "en", text: animalEn[id] }], { interrupt: true });
+}
+siteEl.addEventListener("pointerdown", (e) => {
+  const friend = e.target.closest?.(".house-friend");
+  if (!friend) return;
+  e.preventDefault();
+  friendTap(friend);
+});
+siteEl.addEventListener("keydown", (e) => {
+  const friend = e.target.closest?.(".house-friend");
+  if (friend && (e.key === "Enter" || e.key === " ") && !e.repeat) {
+    e.preventDefault();
+    friendTap(friend);
+  }
 });
 
 /* ---------------- start ---------------- */
@@ -363,11 +425,22 @@ doubleTapGate($("grownGate"), openGrownUps, showHint);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     hush();
+    settle();
     if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
   }
 });
-addEventListener("pagehide", hush);
-addEventListener("resize", placeArm);
+addEventListener("pagehide", () => {
+  hush();
+  settle();
+});
+// After a turn, iPhone settles the layout a moment later: measure on the next frame.
+let armFrame = 0;
+const placeArmSoon = () => {
+  cancelAnimationFrame(armFrame);
+  armFrame = requestAnimationFrame(placeArm);
+};
+addEventListener("resize", placeArmSoon);
+addEventListener("orientationchange", placeArmSoon);
 
 /* ---------------- draw ---------------- */
 

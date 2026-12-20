@@ -371,6 +371,10 @@ button { font-family: inherit; border: none; cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The narrowest phones: a long Hindi name may take a second line rather than be cut short. */
+@media (max-width: 359px) {
+  .play-tile-line { white-space: normal; text-wrap: balance; line-height: 1.15; }
+}
 
 @keyframes tile-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) translateY(-3px); } }
 @keyframes tile-drum { 0%, 60%, 100% { transform: scale(1, 1); } 70% { transform: scale(1.07, 0.92); } 85% { transform: scale(0.98, 1.03); } }

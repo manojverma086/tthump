@@ -76,7 +76,10 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 .gate-ring {
   --p: 0;
   position: absolute;
-  inset: 4px;
+  top: 4px;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
   border-radius: 50%;
   background: conic-gradient(var(--berry) calc(var(--p) * 360deg), rgba(0, 0, 0, 0.1) 0);
   -webkit-mask: radial-gradient(circle, transparent 54%, #000 56%);
@@ -266,7 +269,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radi
   bottom: calc(34% - var(--m) * 1);
   width: calc(var(--m) * 58);
 }
-.site .stage { opacity: 0; transition: opacity 0.3s ease; }
+.site .stage { opacity: 0; }
 .site[data-stage="1"] .stage-1,
 .site[data-stage="2"] .stage-1,
 .site[data-stage="2"] .stage-2,
@@ -290,15 +293,16 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radi
   overflow: hidden;
   border-radius: 6px;
   opacity: 0;
+  visibility: hidden; /* no focus or tap before the roof is on */
   pointer-events: none;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.3s ease, visibility 0.3s;
 }
 .house-friend .ch { position: absolute; left: -15%; top: -6%; width: 130%; height: 130%; }
+.house-friend .ch * { animation: none !important; }
 .house-friend:nth-of-type(1) { left: 18.75%; }
 .house-friend:nth-of-type(2) { left: 41.25%; }
 .house-friend:nth-of-type(3) { left: 63.75%; }
-.site.is-done .house-friend { opacity: 1; pointer-events: auto; }
-.house-friend .ch * { animation: none !important; }
+.site.is-done .house-friend { opacity: 1; visibility: visible; pointer-events: auto; }
 .house-friend.is-up { animation: bounce 0.45s ease-out; }
 
 /* Phone on its side: everything is sized to the height; the machines
@@ -306,7 +310,8 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radi
 @media (orientation: landscape) {
   .yard { --m: min(0.62vw, 1vh); }
   .site { width: calc(var(--m) * 40); bottom: calc(34% - var(--m) * 2); }
-  .mixer { left: calc(max(10px, env(safe-area-inset-left)) + 110px); width: calc(var(--m) * 24); bottom: calc(34% - var(--m) * 2); }
+  /* The mixer stands beside the house, clear of the digger's arm. */
+  .mixer { left: auto; right: calc(max(12px, env(safe-area-inset-right)) + var(--m) * 43); width: calc(var(--m) * 24); bottom: calc(34% - var(--m) * 2); }
   .machines { right: auto; width: calc(var(--m) * 104); }
 }
 
@@ -317,7 +322,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radi
 
 .start {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 20;
   display: grid;
   place-items: center;
@@ -380,7 +388,10 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radi
 
 .grown-overlay {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: 40;
   display: grid;
   place-items: center;
@@ -431,7 +442,6 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; border-radi
   .truck.is-bounce,
   .site.is-growing,
   .house-friend.is-up { animation: none; }
-  .truck .load { transition: opacity 0.3s ease; }
   .truck.is-trip { animation: truck-fade 3.4s ease-in-out; }
 }
 @keyframes truck-fade {

@@ -105,7 +105,7 @@ export function machineLines(id, lang) {
 }
 
 const SAYS = {
-  off: { hi: "ट्रक चला!", en: "Off goes the truck!" },
+  off: { hi: "ट्रक चल पड़ा!", en: "Off goes the truck!" },
   done: { hi: "जानवरों का घर बन गया!", en: "The animals' house is ready!" }
 };
 /** The truck driving off, and the house being ready. */
@@ -117,7 +117,7 @@ export function sayLines(key, lang) {
 /** The grown-up's line on the start card and in the yard, in both languages. */
 export const GROWN_LINE = {
   en: "Tap the digger to fill the truck, and count the scoops together. Three loads build a house for the animals.",
-  hi: "खुदाई वाली गाड़ी पर टैप करो, ट्रक भरो, और साथ में गिनो: एक, दो, तीन! तीन ट्रक से जानवरों का घर बनता है।"
+  hi: "खुदाई वाली गाड़ी पर टैप करें, ट्रक भरें, और साथ में गिनें: एक, दो, तीन! तीन बार ट्रक भरने पर जानवरों का घर बन जाता है।"
 };
 
 /* ---------------- soft sounds, made in code ----------------
