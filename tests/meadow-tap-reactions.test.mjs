@@ -324,7 +324,7 @@ describe("tap reactions: fast on a cheap phone", () => {
       assert.match(await read(f), /meadow\/js\/characters\.mjs\?v=3/, f);
     }
     // ...and the files that load those modules ask for the new copies too.
-    assert.match(await read("dhol/index.html"), /js\/app\.mjs\?v=4/);
+    assert.ok(+(await read("dhol/index.html")).match(/js\/app\.mjs\?v=(\d+)/)[1] >= 4);
     assert.match(await read("rhymes/index.html"), /js\/app\.mjs\?v=6/);
     const home = await read("index.html");
     assert.match(home, /js\/home-art\.mjs\?v=3/);

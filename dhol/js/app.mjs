@@ -14,8 +14,11 @@ import { dholSVG, manjiraSVG } from "./art.mjs?v=1";
 import {
   DANCERS, REST_AFTER_MS, ROLL_HOLD_MS, ROLL_STEP_MS, CHEER_MS, NUDGE_AFTER_MS, WELCOME, SETTINGS_KEY,
   beatSide, beatTempo, recentBeats, danceMode, stepSide, beatHasChing, nudgeDue, rollOver,
-  beatSound, chingSound, rollSound, normalizeDholSettings, confettiPieces
-} from "./logic.mjs?v=1";
+  beatSound, chingSound, rollSound, normalizeDholSettings, confettiPieces,
+  friendLine, hasHindiVoice, lineLanguage, pickFriendVoice, canSayLine, lineTimeoutMs,
+  FRIEND_VOICE_RATE, FRIEND_VOICE_PITCH, FRIEND_VOICE_VOLUME, FRIEND_VOICE_QUIET,
+  GROOVES, BURST_CONFETTI, grooveFor, grooveChanged, grooveHasChing, grooveEcho
+} from "./logic.mjs?v=2";
 
 const $ = (id) => document.getElementById(id);
 const party = $("party");
@@ -93,6 +96,63 @@ function playParts(parts) {
 /** Meadow Day's soft tap notes use a different shape; turn them into parts. */
 const notesToParts = (notes) => notes.map((n) => ({ kind: "tone", ...n, gain: n.gain * (settings.quiet ? 0.5 : 1) }));
 
+/* ---------------- friends talk, in the phone's own voice ---------------- */
+
+const synth = "speechSynthesis" in window ? window.speechSynthesis : null;
+let voices = [];
+const refreshVoices = () => { try { voices = synth.getVoices() || []; } catch { voices = []; } };
+if (synth) {
+  refreshVoices();
+  synth.addEventListener?.("voiceschanged", refreshVoices);
+}
+
+let lineTurn = 0;
+let talking = false;
+let lastLineEndedAt = 0;
+let lineTimer = 0;
+const tapsPerFriend = {};
+
+function lineDone() {
+  if (!talking) return;
+  talking = false;
+  lastLineEndedAt = Date.now();
+  clearTimeout(lineTimer);
+}
+
+/** This friend says its next line, unless another friend is still talking. */
+function sayLine(id) {
+  if (!synth || typeof SpeechSynthesisUtterance === "undefined") return;
+  const count = tapsPerFriend[id] || 0;
+  tapsPerFriend[id] = count + 1;
+  if (!canSayLine(talking, lastLineEndedAt, Date.now())) return;
+  const line = friendLine(id, count);
+  if (!line) return;
+  const lang = lineLanguage(lineTurn++, hasHindiVoice(voices));
+  const text = line[lang];
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickFriendVoice(voices, lang);
+  if (v) u.voice = v;
+  u.lang = v ? v.lang : lang === "hi" ? "hi-IN" : "en-IN";
+  u.rate = FRIEND_VOICE_RATE;
+  u.pitch = FRIEND_VOICE_PITCH;
+  u.volume = settings.quiet ? FRIEND_VOICE_QUIET : FRIEND_VOICE_VOLUME;
+  u.onend = lineDone;
+  u.onerror = lineDone;
+  talking = true;
+  // Some Android phones never say a line has ended: don't wait forever.
+  clearTimeout(lineTimer);
+  lineTimer = setTimeout(lineDone, lineTimeoutMs(text));
+  try { synth.speak(u); } catch { lineDone(); }
+}
+
+/** Stop any friend mid-line (grown-ups panel, going home, phone put away). */
+function hush() {
+  if (synth && (talking || synth.speaking || synth.pending)) {
+    try { synth.cancel(); } catch { /* nothing to stop */ }
+  }
+  lineDone();
+}
+
 /* ---------------- the dancers ---------------- */
 
 function drawDancers() {
@@ -105,12 +165,14 @@ function drawDancers() {
     d.style.setProperty("--i", String(i));
     d.setAttribute("aria-label", id);
     d.innerHTML = characterSVG(id);
-    // Tapping a friend: a little move and its own soft boop, every time.
+    // Tapping a friend: a little move and its own soft boop, every time,
+    // then a short friendly line in Hindi or English.
     d.addEventListener("pointerdown", () => {
       ensureAudio();
       tapMove(d);
       playParts(notesToParts(tapNotes(id)));
       activity();
+      sayLine(id);
     });
     box.appendChild(d);
   });
@@ -126,6 +188,10 @@ let lastActivityAt = Date.now();
 let restTimer = 0;
 let nudgeTimer = 0;
 let rolling = false;
+/** The child's own taps on the dhol and manjira (not the welcome tune). */
+let childBeats = 0;
+let groove = 0;
+const lessMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 function setMode(mode) {
   party.classList.toggle("is-waiting", mode === "wait");
@@ -151,15 +217,43 @@ function checkNudge() {
   nudgeTimer = setTimeout(checkNudge, NUDGE_AFTER_MS);
 }
 
+/** Every few of the child's taps: a new groove, new lights, a little burst. */
+function setGroove(g) {
+  groove = g;
+  GROOVES.forEach((_, i) => party.classList.toggle(`groove-${i}`, i === g));
+}
+
+function grooveBurst() {
+  document.querySelectorAll(".dancer").forEach((d) => setState(d, "is-happy", 700));
+  if (lessMotion()) return;
+  const lights = party.querySelector(".lights");
+  lights?.animate?.(
+    [{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }],
+    { duration: 500, easing: "ease-out" }
+  );
+  confetti(BURST_CONFETTI);
+}
+
 /** One beat: the sound, a squash of the drum, and a dance step for everyone. */
-function beat(side, { ching = false, from = dhol } = {}) {
+function beat(side, { ching = false, from = dhol, child = true } = {}) {
   const now = Date.now();
   ensureAudio();
   beatCount++;
+  let burst = false;
+  if (child) {
+    childBeats++;
+    if (grooveChanged(childBeats)) {
+      setGroove(grooveFor(childBeats));
+      burst = true;
+    }
+  }
   if (side !== "ching") playParts(beatSound(side, settings.quiet));
-  if (ching || beatHasChing(beatCount)) playParts(chingSound(settings.quiet));
+  const grooveChing = groove === 0 ? beatHasChing(beatCount) : grooveHasChing(groove, beatCount);
+  if (ching || grooveChing) playParts(chingSound(settings.quiet));
 
   beats = recentBeats([...beats, now], now);
+  // The groove's soft echo hit, halfway to the next beat at the child's speed.
+  if (child) playParts(grooveEcho(groove, side, beatTempo(beats), settings.quiet));
   lastBeatAt = now;
   party.style.setProperty("--beat", `${beatTempo(beats)}ms`);
   // Two step classes that take turns: switching class restarts the CSS
@@ -171,6 +265,7 @@ function beat(side, { ching = false, from = dhol } = {}) {
   if (!rolling) setMode("dance");
 
   bump(from, side);
+  if (burst) grooveBurst();
   activity();
   clearTimeout(restTimer);
   restTimer = setTimeout(() => {
@@ -234,10 +329,11 @@ function endRoll() {
   restTimer = setTimeout(() => setMode(danceMode(lastBeatAt, Date.now())), REST_AFTER_MS + 20);
 }
 
-function confetti() {
+let confettiTimer = 0;
+function confetti(count) {
   const box = $("confetti");
   box.innerHTML = "";
-  for (const c of confettiPieces()) {
+  for (const c of confettiPieces(count)) {
     const s = document.createElement("span");
     s.style.left = `${c.x}%`;
     s.style.setProperty("--hue", String(c.hue));
@@ -245,7 +341,8 @@ function confetti() {
     s.style.animationDelay = `${c.delay}ms`;
     box.appendChild(s);
   }
-  setTimeout(() => { box.innerHTML = ""; }, 2200);
+  clearTimeout(confettiTimer);
+  confettiTimer = setTimeout(() => { box.innerHTML = ""; }, 2200);
 }
 
 /* ---------------- dhol and manjira input ---------------- */
@@ -296,7 +393,7 @@ let welcomeTimers = [];
 /** A little tune on start, so the child sees what a beat does. Stops at her first tap. */
 function welcome() {
   welcomeTimers = WELCOME.map((w) => setTimeout(() => {
-    if (started && !rolling) beat(w.side, { ching: !!w.ching });
+    if (started && !rolling) beat(w.side, { ching: !!w.ching, child: false });
   }, 300 + w.at));
 }
 function stopWelcome() {
@@ -325,6 +422,7 @@ function showHint() {
 
 function stopAll() {
   stopWelcome();
+  hush();
   dholFingers.clear();
   clearTimeout(holdTimer);
   if (rolling) {

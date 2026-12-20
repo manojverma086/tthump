@@ -242,6 +242,21 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 .party.is-dancing.step-l .dancer:nth-child(even) .ch { animation-name: hop-l; }
 .party.is-dancing.step-r .dancer:nth-child(even) .ch { animation-name: hop-r; }
 
+/* Every few taps the groove changes, and with it the dance move.
+   groove-0 is the sway above. The lights turn to new colours too. */
+.party.groove-1.is-dancing.step-l .dancer:nth-child(n) .ch { animation-name: hop-l; }
+.party.groove-1.is-dancing.step-r .dancer:nth-child(n) .ch { animation-name: hop-r; }
+.party.groove-2.is-dancing.step-l .dancer:nth-child(n) .ch { animation-name: bhangra-l; }
+.party.groove-2.is-dancing.step-r .dancer:nth-child(n) .ch { animation-name: bhangra-r; }
+.party.groove-3.is-dancing.step-l .dancer:nth-child(n) .ch,
+.party.groove-3.is-dancing.step-r .dancer:nth-child(n) .ch { animation-name: bounce; }
+.party.groove-3.is-dancing.step-r .dancer:nth-child(odd) .ch,
+.party.groove-3.is-dancing.step-l .dancer:nth-child(even) .ch { animation-name: bounce-b; }
+.lights { transition: filter 0.6s ease; }
+.party.groove-1 .lights { filter: hue-rotate(50deg); }
+.party.groove-2 .lights { filter: hue-rotate(150deg); }
+.party.groove-3 .lights { filter: hue-rotate(250deg); }
+
 /* Resting: sit down and pant happily, waiting for the next beat. */
 .party.is-resting .dancer .ch { transform: translateY(6%) scale(1.04, 0.9); transition: transform 0.4s ease; }
 .party.is-resting .dancer .ch .bob { animation: pant 0.42s ease-in-out infinite; }
@@ -392,6 +407,28 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
   35% { transform: translateY(-16%) translateX(4%) scale(0.96, 1.06); }
   100% { transform: none; }
 }
+@keyframes bhangra-l {
+  0% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-8%) rotate(-14deg) scale(1.02, 1); }
+  60% { transform: translateY(-3%) rotate(6deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes bhangra-r {
+  0% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-8%) rotate(14deg) scale(1.02, 1); }
+  60% { transform: translateY(-3%) rotate(-6deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes bounce {
+  0% { transform: scale(1.08, 0.9); }
+  40% { transform: translateY(-12%) scale(0.95, 1.07); }
+  100% { transform: none; }
+}
+@keyframes bounce-b {
+  0% { transform: scale(1.05, 0.93); }
+  40% { transform: translateY(-6%) scale(0.97, 1.04); }
+  100% { transform: none; }
+}
 @keyframes pant { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 0.96); } }
 @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes dhol-glow { 0%, 100% { opacity: 0.15; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.08); } }
@@ -411,4 +448,5 @@ button { font-family: inherit; border: none; cursor: pointer; color: var(--ink);
 
 @media (prefers-reduced-motion: reduce) {
   .party .dancer .ch, .confetti span, .lights span, .dhol::before, .dhol-art { animation: none !important; }
+  .lights { transition: none; }
 }
