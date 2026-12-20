@@ -231,7 +231,8 @@ function cheer(btn) {
   );
 }
 
-/* A dino near the edge still shows its whole name: slide the cloud in. */
+/* A dino near the edge still shows its whole name: slide the cloud in.
+   (offsetWidth is the cloud's full size, even while it grows in.) */
 function keepOnScreen(walk, name) {
   requestAnimationFrame(() => {
     const box = walk.getBoundingClientRect();

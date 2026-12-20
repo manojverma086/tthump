@@ -299,6 +299,15 @@ async function tapDino(page, id) {
   LOG.push(`  tap dino ${id}`);
   await page.touchscreen.tap(spot.x, spot.y);
   await sleep(900);
+  // Its name cloud is up, and all of it is on screen.
+  const cloud = await page.evaluate((id) => {
+    const walk = document.querySelector(`.dino[data-dino="${id}"]`).closest(".dino-walk");
+    const r = walk.querySelector(".dino-name").getBoundingClientRect();
+    return { named: walk.classList.contains("is-named"), left: r.left, right: r.right, w: innerWidth };
+  }, id);
+  if (!cloud.named) PROBLEMS_NOW.push(`home: the ${id} dino's name did not show after a tap`);
+  else if (cloud.left < -1 || cloud.right > cloud.w + 1)
+    PROBLEMS_NOW.push(`home: the ${id} dino's name is cut off (${Math.round(cloud.left)} to ${Math.round(cloud.right)} of ${cloud.w})`);
   return true;
 }
 
@@ -309,6 +318,8 @@ async function shot(page, file) {
   await page.screenshot({ path: join(SHOTS, file + ".png") }).catch((err) => LOG.push(`  screenshot ${file} failed: ${err.message}`));
 }
 let SHOTS = null;
+/* Problems found by a helper during the page being checked now. */
+let PROBLEMS_NOW = [];
 
 /* How each page is played. Taps go where a child taps. */
 const PAGES = [
@@ -492,6 +503,7 @@ async function checkPage(browser, origin, spec) {
   LOG.push(spec.name);
   await page.goto(origin + spec.url, { waitUntil: "load" });
   await sleep(1500);
+  PROBLEMS_NOW = problems;
   await spec.play(page, problems);
   await sleep(1500);
   const taps = tapList.map((t) => t.ms);
