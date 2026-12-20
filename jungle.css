@@ -144,8 +144,10 @@
 .dino-walk.is-happy,
 .dino-walk.is-happy .dino-face,
 .dino-walk.is-happy .dino-waddle { animation-play-state: paused; }
-/* The hop is on the picture, not the button, so a long press stays on the button. */
-.dino-walk.is-happy .dino-waddle { animation: dino-hop 0.7s ease-out 2; }
+/* The hop is on the picture, not the button, so a long press stays on the
+   button. Its box is ready on its own layer, so a hop starts at once. */
+.dino-hop { display: block; width: 100%; height: 100%; will-change: transform; }
+.dino-walk.is-happy .dino-hop { animation: dino-hop 0.7s ease-out 2; }
 .dino-walk.is-happy .d-eyes,
 .dino-walk.is-happy .d-m-closed { opacity: 0; }
 .dino-walk.is-happy .d-eyes-happy,
@@ -211,6 +213,6 @@
   .dino-walk { animation: none; transform: translateX(calc((100vw - var(--dw)) * var(--rest))); }
   .dino-face { animation: none; transform: scaleX(var(--face, 1)); }
   .dino-waddle,
-  .dino-walk.is-happy .dino-waddle { animation: none; }
+  .dino-walk.is-happy .dino-hop { animation: none; }
   .dino-name { transition: none; }
 }

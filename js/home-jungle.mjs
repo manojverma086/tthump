@@ -41,7 +41,7 @@ function build() {
   };
   const dinos = DINOS.map(
     (d) => `<div class="dino-walk dino-walk--${d.id}" style="--size:${d.size};--lap:${d.lap}s;--start:${-d.start * d.lap}s;--rest:${d.rest};--face:${d.rest > 0.5 ? -1 : 1}">
-      <button class="dino" type="button" data-dino="${d.id}"><span class="sr-only">${d.en}</span> <span class="sr-only" lang="hi">${d.hi}</span><span class="dino-face"><span class="dino-waddle">${dinoSVG(d.id)}</span></span></button>
+      <button class="dino" type="button" data-dino="${d.id}"><span class="sr-only">${d.en}</span> <span class="sr-only" lang="hi">${d.hi}</span><span class="dino-face"><span class="dino-hop"><span class="dino-waddle">${dinoSVG(d.id)}</span></span></span></button>
     </div>`
   ).join("");
   // Each dino's name cloud sits in the jungle itself, not on the dino, so it

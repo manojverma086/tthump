@@ -385,7 +385,7 @@ const PAGES = [
       for (const id of ["longneck", "threehorn", "little"]) if (await tapDino(page, id)) tapped++;
       if (!tapped) problems.push("home with less motion: no dino could be tapped");
       const hopping = await page.evaluate(() =>
-        [...document.querySelectorAll("#jungle .dino, #jungle .dino-waddle")].reduce((n, el) => n + el.getAnimations().length, 0)
+        [...document.querySelectorAll("#jungle .dino, #jungle .dino-hop, #jungle .dino-waddle")].reduce((n, el) => n + el.getAnimations().length, 0)
       );
       if (hopping) problems.push("home with less motion: a tapped dino still hops");
       await stillHome(page, problems);
