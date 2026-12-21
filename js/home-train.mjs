@@ -41,6 +41,32 @@ const CALM_FADE_MS = 300;
 const DRIVE_SLACK_MS = 600;
 const soundOf = Object.fromEntries(ANIMALS.map((a) => [a.id, a.sound]));
 
+/* An offline sound engine decodes the riders' calls ahead of the first
+   tap. It never plays anything, so phones let a page make one at any
+   time; a decoded call plays on the jungle's own sound later. One is
+   shared by every train, and made only when the first call is read. */
+const OfflineEngine = typeof window !== "undefined" ? window.OfflineAudioContext || window.webkitOfflineAudioContext : undefined;
+let offline; // undefined: not tried yet; null: this phone has none
+function aheadDecoder() {
+  if (offline === undefined) {
+    try {
+      offline = OfflineEngine ? new OfflineEngine(1, 1, 44100) : null;
+    } catch {
+      offline = null;
+    }
+  }
+  return offline;
+}
+
+/* Decodes the bytes with `engine` (a live or an offline one). */
+function decodeWith(engine, bytes) {
+  return new Promise((resolve, reject) => {
+    // Older Safari only has the callback form, and needs its own copy of the bytes.
+    const p = engine.decodeAudioData(bytes.slice(0), resolve, reject);
+    if (p && typeof p.then === "function") p.then(resolve, reject);
+  });
+}
+
 /**
  * Starts the trains. `kit` is lent by the jungle: its sound (ensureAudio,
  * playNotes, and output, the jungle's own volume), its voice (say) and
@@ -116,6 +142,8 @@ export function startTrain(jungle, kit) {
     if (next || gone) return;
     const riders = ridersFor(order, seated, coachesFor(innerWidth));
     next = { riders, el: draw(riders) };
+    // Each rider's call is made ready now, long before the train comes.
+    for (const id of riders) readClip(id);
   }
   const prepareSoon = () => setTimeout(prepare, 1000);
 
@@ -130,7 +158,7 @@ export function startTrain(jungle, kit) {
     train = next.el;
     next = null;
     seated += riders.length;
-    // Each rider's call, read before the first tap (the game's own clips, on this site).
+    // Each rider's call, ready before the first tap (the game's own clips, on this site).
     for (const id of riders) readClip(id);
     front.after(train); // in front of the ferns, under the dinos' name clouds
     lastTapAt = null;
@@ -211,32 +239,34 @@ export function startTrain(jungle, kit) {
      loudness (clipLevelGain), through the jungle's volume, cut with a
      short fade at Meadow Day's longest call. */
 
+  /* Reads a rider's call and gets it ready to play before any tap: the
+     bytes are read, decoded by an offline engine (which needs no tap and
+     makes no sound) and turned to Meadow Day's loudness. A first tap then
+     only starts it, with nothing loading or decoding in between. */
   function readClip(id) {
     if (clipBytes[id] || !soundOf[id]) return;
     clipBytes[id] = fetch(new URL("meadow/" + soundOf[id], document.baseURI).href)
       .then((res) => (res.ok ? res.arrayBuffer() : null))
       .catch(() => null);
+    const engine = aheadDecoder();
+    if (engine && !clipBufs[id]) clipBufs[id] = ready(id, engine);
+  }
+
+  /* The call decoded with `engine` and levelled; null if it can't be. */
+  function ready(id, engine) {
+    const p = Promise.resolve(clipBytes[id])
+      .then((bytes) => (bytes ? decodeWith(engine, bytes) : null))
+      .then((buf) => (buf ? { buf, gain: levelOf(buf) } : null))
+      .catch(() => {
+        // Couldn't decode (or a sound engine replaced mid-decode, js/sound-wake.mjs): try again next tap.
+        if (clipBufs[id] === p) delete clipBufs[id];
+        return null;
+      });
+    return p;
   }
 
   function decoded(id, ctx) {
-    if (!clipBufs[id]) {
-      clipBufs[id] = Promise.resolve(clipBytes[id])
-        .then((bytes) =>
-          bytes
-            ? new Promise((resolve, reject) => {
-                // Older Safari only has the callback form, and needs its own copy of the bytes.
-                const p = ctx.decodeAudioData(bytes.slice(0), resolve, reject);
-                if (p && typeof p.then === "function") p.then(resolve, reject);
-              })
-            : null
-        )
-        .then((buf) => (buf ? { buf, gain: levelOf(buf) } : null))
-        .catch(() => {
-          // A sound engine replaced mid-decode (js/sound-wake.mjs): try again next tap.
-          delete clipBufs[id];
-          return null;
-        });
-    }
+    if (!clipBufs[id]) clipBufs[id] = ready(id, ctx);
     return clipBufs[id];
   }
 
