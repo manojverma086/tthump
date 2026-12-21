@@ -48,4 +48,4 @@ jobs:
           node-version: "20"
       - run: npm install --no-save --ignore-scripts playwright@1.49.1
       - run: npx playwright install --with-deps chromium
-      - run: node tests/browser/train-first-tap.mjs --runs 20
+      - run: node tests/browser/train-first-tap.mjs --runs 20 --trace

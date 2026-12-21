@@ -139,7 +139,10 @@ async function visit(browser, origin, run, carIndex, trace) {
     await context.close();
     return { run, car: "none", problems: [...problems, "the train did not come and stop"] };
   }
-  await sleep(600); // settled after stopping
+  // Half the visits tap the moment the train stops (as a child waiting for it
+  // would), the other half a little later, once it has settled.
+  const atStop = run % 2 === 1;
+  if (!atStop) await sleep(600);
   const spot = await page.evaluate((i) => {
     const btn = document.querySelectorAll(".train .train-btn")[i];
     if (!btn) return null;
@@ -213,7 +216,7 @@ async function visit(browser, origin, run, carIndex, trace) {
   else if (r.sound >= LIMIT_MS) problems.push(`sound took ${Math.round(r.sound)} ms`);
   if (r.loads.length) problems.push(`loaded during the tap: ${r.loads.join(", ")}`);
   if (!r.up) problems.push("the car did not pop up");
-  return { run, car: spot.car, ...r, trace: traceTop, problems: [...new Set(problems)] };
+  return { run, car: spot.car, when: atStop ? "as it stops" : "settled", ...r, trace: traceTop, problems: [...new Set(problems)] };
 }
 
 async function main() {
@@ -226,12 +229,12 @@ async function main() {
   const results = [];
   try {
     for (let i = 0; i < runs; i++) {
-      // The engine, then each wagon in turn (412 px wide: an engine and 3 wagons).
-      const res = await oneRun(chromium, origin, i + 1, i % 4, args.includes("--trace") && i < 4);
+      // The engine, then each wagon in turn (412 px wide: an engine and 3 wagons), each tapped both ways.
+      const res = await oneRun(chromium, origin, i + 1, Math.floor(i / 2) % 4, args.includes("--trace") && i < 4);
       results.push(res);
       const f = (ms) => (ms === null || ms === undefined ? "-" : `${Math.round(ms)} ms`);
       console.log(
-        `run ${res.run} ${res.car}: move ${f(res.move)}, sound ${f(res.sound)} (${res.soundKind || "none"}), Event Timing ${f(res.eventTiming)}, click at ${f(res.click)}${
+        `run ${res.run} ${res.car} ${res.when || ""}: move ${f(res.move)}, sound ${f(res.sound)} (${res.soundKind || "none"}), Event Timing ${f(res.eventTiming)}, click at ${f(res.click)}${
           res.costs && Object.keys(res.costs).length ? " [" + Object.entries(res.costs).map(([k, v]) => `${k} ${v} ms`).join(", ") + "]" : ""
         }${
           res.problems.length ? " FAIL: " + res.problems.join("; ") : ""
