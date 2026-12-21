@@ -163,8 +163,11 @@ async function main() {
     await sleep(250);
     const down = await page.evaluate(() => window.__appCheckDown || { hit: false, on: "nothing: no touch reached the page" }).catch((e) => ({ gone: String(e.message).slice(0, 80) }));
     say(`tap ${label}: aimed ${Math.round(box.x)},${Math.round(box.y)} (${Math.round(box.w)}x${Math.round(box.h)}); finger ${JSON.stringify(down)}; now at ${page.url()}`);
+    // Only a hint: when a tap opens a page, the old page can be gone before it
+    // records the touch. What the tap should do (open a page, make a sound)
+    // is checked on its own, and that is what fails the check.
     if (down && !down.gone && !down.hit) {
-      problems.push(`${label}: ${down.x === undefined ? "no touch reached the page" : `the finger landed at ${down.x},${down.y} on "${down.on}", not on it`} (aimed at ${Math.round(box.x)},${Math.round(box.y)}; screen ${screenH}px, page ${box.innerH}px at ${box.dpr}x)`);
+      warnings.push(`${label}: ${down.x === undefined ? "no touch reached the page" : `the finger landed at ${down.x},${down.y} on "${down.on}", not on it`} (aimed at ${Math.round(box.x)},${Math.round(box.y)}; screen ${screenH}px, page ${box.innerH}px at ${box.dpr}x)`);
     }
     return true;
   }
