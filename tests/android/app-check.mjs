@@ -54,6 +54,19 @@ async function adb(...a) {
   }
 }
 
+/** On the way out: anything that crashed, and the app's own log lines. */
+async function dumpLogs() {
+  try {
+    const crash = await run("adb", ["logcat", "-d", "-b", "crash"], { timeout: 30000 });
+    if (crash.stdout.trim()) console.log("---- crash log ----\n" + crash.stdout.split("\n").slice(-80).join("\n"));
+    const all = await run("adb", ["logcat", "-d"], { maxBuffer: 64 * 1024 * 1024, timeout: 30000 });
+    const keep = all.stdout.split("\n").filter((l) => /TapRoar|AndroidRuntime|chromium|cr_|lowmemorykiller|ActivityManager: (Process|Killing|ANR)| F /.test(l));
+    console.log("---- app log (last 120 lines) ----\n" + keep.slice(-120).join("\n"));
+  } catch (err) {
+    console.log(`(no device log: ${String(err.stderr || err.message).trim()})`);
+  }
+}
+
 /** Progress, printed as it happens so a run that stops part way still shows how far it got. */
 function say(line) {
   console.log(`[app-check] ${line}`);
@@ -71,7 +84,7 @@ async function main() {
   await adb("install", "-r", "-g", APK);
   const perms = await adb("shell", "dumpsys", "package", PKG);
   if (/android\.permission\.INTERNET/.test(perms)) problems.push("the app holds the internet permission");
-  const uid = (perms.match(/userId=(\d+)/) || [])[1];
+  const uid = (perms.match(/(?:userId|appId)=(\d+)/) || [])[1];
   notes.push(`app uid: ${uid}`);
   say(`installed; ${notes.at(-1)}`);
   await adb("logcat", "-c");
@@ -104,7 +117,26 @@ async function main() {
     }
     // The game fills the screen; any space above it is the camera cutout.
     const top = Math.max(0, screenH - Math.round(box.innerH * box.dpr));
+    // Note where the finger lands, to tell a missed tap from a tap that did nothing.
+    await page
+      .evaluate((sel) => {
+        window.__appCheckDown = null;
+        addEventListener(
+          "pointerdown",
+          (e) => {
+            const target = document.querySelector(sel);
+            window.__appCheckDown = { x: Math.round(e.clientX), y: Math.round(e.clientY), hit: !!(target && target.contains(e.target)), on: e.target.id || e.target.className || e.target.tagName };
+          },
+          { capture: true, once: true }
+        );
+      }, selector)
+      .catch(() => {});
     await adb("shell", "input", "tap", String(Math.round(box.x * box.dpr)), String(Math.round(top + box.y * box.dpr)));
+    await sleep(250);
+    const down = await page.evaluate(() => window.__appCheckDown).catch(() => undefined);
+    if (down && !down.hit) {
+      problems.push(`${label}: the finger landed at ${down.x},${down.y} on "${down.on}", not on it (aimed at ${Math.round(box.x)},${Math.round(box.y)}; screen ${screenH}px, page ${box.innerH}px at ${box.dpr}x)`);
+    }
     return true;
   }
 
@@ -293,6 +325,7 @@ async function main() {
   for (const u of outside) problems.push(`request for an address outside the app: ${u}`);
 
   await device.close();
+  await dumpLogs();
 
   const md = [
     "## Android app check",
@@ -312,4 +345,5 @@ main().catch((err) => {
   console.error(err);
   if (notes.length || problems.length) console.log(["", "Before it stopped:", ...notes, ...problems.map((p) => `PROBLEM ${p}`)].join("\n"));
   process.exitCode = 2;
+  return dumpLogs();
 });

@@ -13,20 +13,25 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
+
+import androidx.annotation.RequiresApi;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -64,10 +69,15 @@ public class MainActivity extends Activity {
     Window window = getWindow();
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
+    // The WebView sits in a plain frame: the frame keeps clear of the camera
+    // cutout, so taps land exactly where the game draws.
+    FrameLayout frame = new FrameLayout(this);
+    frame.setBackgroundColor(0xFFBFE9FF);
     webView = new WebView(this);
     webView.setBackgroundColor(0xFFBFE9FF);
-    setContentView(webView);
-    keepClearOfCameraCutout(webView);
+    frame.addView(webView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    setContentView(frame);
+    keepClearOfCameraCutout(frame);
 
     WebSettings s = webView.getSettings();
     s.setJavaScriptEnabled(true);
@@ -228,6 +238,22 @@ public class MainActivity extends Activity {
         if (debuggable) Log.w(NET_TAG, "missing file " + url.getPath());
         return refused(404, "Not Found");
       }
+    }
+
+    @Override
+    @RequiresApi(26)
+    public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+      // The page's process stopped (the phone ran short of memory, or it crashed).
+      // Start the game again from home instead of letting the whole app close.
+      Log.w(TAG, "game page stopped (crash: " + detail.didCrash() + "); reopening home");
+      if (webView == view) {
+        ViewGroup parent = (ViewGroup) view.getParent();
+        if (parent != null) parent.removeView(view);
+        view.destroy();
+        webView = null;
+        recreate();
+      }
+      return true;
     }
 
     private WebResourceResponse refused(int code, String reason) {
