@@ -92,3 +92,73 @@ describe("search and AI visibility", () => {
     for (const m of txt.matchAll(/\]\((https:\/\/[^)]+)\)/g)) assert.ok(urls.includes(m[1]), m[1]);
   });
 });
+
+// Dec 21, 2026: help families find the site in Google, in English and Hindi.
+describe("search visibility, round 2", () => {
+  it("leads the home title and visible text with what parents search for", async () => {
+    const html = await read("index.html");
+    const title = html.match(/<title>([^<]+)<\/title>/)[1];
+    assert.match(title, /^Free toddler games in Hindi &amp; English/);
+    const promise = html.match(/<p class="home-promise">([\s\S]*?)<\/p>/)[1];
+    assert.match(promise, /Free toddler games for ages 2 to 3/, "the words people search are on the page, not only in the head");
+  });
+
+  it("has exactly one h1 on every sitemap page", async () => {
+    for (const url of await sitemapUrls()) {
+      const html = await read(fileFor(url));
+      assert.equal((html.match(/<h1[\s>]/g) ?? []).length, 1, url);
+    }
+  });
+
+  it("has a real Hindi parents' page, paired with the English one", async () => {
+    const hi = await read("hi/index.html");
+    assert.match(hi, /<html lang="hi">/);
+    const title = hi.match(/<title>([^<]+)<\/title>/)[1];
+    assert.match(title, /बच्चों के मुफ़्त खेल/);
+    assert.match(title, /जानवरों की आवाज़/);
+    assert.equal(meta(hi, "property", "og:locale"), "hi_IN");
+    const text = hi.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, " ");
+    assert.ok(text.split(/\s+/).filter(Boolean).length > 400, "enough Hindi words to describe the site");
+    assert.ok(!/<script(?![^>]*application\/ld\+json)/i.test(hi), "no scripts to run");
+  });
+
+  it("links the English and Hindi pages both ways, in the pages and the sitemap", async () => {
+    const pairs = { "about/index.html": "https://toddlerclicks.com/about/", "hi/index.html": "https://toddlerclicks.com/hi/" };
+    for (const f of Object.keys(pairs)) {
+      const html = await read(f);
+      assert.match(html, /<link rel="alternate" hreflang="en-IN" href="https:\/\/toddlerclicks\.com\/about\/">/, f);
+      assert.match(html, /<link rel="alternate" hreflang="hi-IN" href="https:\/\/toddlerclicks\.com\/hi\/">/, f);
+      assert.match(html, /<link rel="alternate" hreflang="x-default" href="https:\/\/toddlerclicks\.com\/about\/">/, f);
+    }
+    assert.match(await read("about/index.html"), /href="\.\.\/hi\/"/, "parents can reach the Hindi page");
+    const xml = await read("sitemap.xml");
+    assert.match(xml, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/);
+    for (const url of Object.values(pairs)) {
+      const entry = xml.match(new RegExp(`<url>\\s*<loc>${url}</loc>[\\s\\S]*?</url>`))[0];
+      assert.match(entry, /hreflang="en-IN"/, url);
+      assert.match(entry, /hreflang="hi-IN"/, url);
+    }
+  });
+
+  it("lists every game page on the parents' page", async () => {
+    const about = await read("about/index.html");
+    for (const href of ["../meadow/", "../rhymes/", "../dhol/", "../digger/"]) assert.ok(about.includes(`href="${href}"`), href);
+    assert.doesNotMatch(about, /home page opens on Meadow Day/, "describes today's home page");
+  });
+
+  it("serves a friendly not-found page that search engines skip", async () => {
+    const html = await read("404.html");
+    assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.match(html, /href="\/"/);
+    assert.ok(!/href="\.\.?\//.test(html), "links work from any depth");
+    assert.ok(!(await sitemapUrls()).some((u) => u.includes("404")));
+  });
+
+  it("keeps sitemap dates real", async () => {
+    const xml = await read("sitemap.xml");
+    for (const m of xml.matchAll(/<lastmod>([^<]+)<\/lastmod>/g)) {
+      assert.match(m[1], /^\d{4}-\d{2}-\d{2}$/);
+      assert.ok(!Number.isNaN(Date.parse(m[1])), m[1]);
+    }
+  });
+});
