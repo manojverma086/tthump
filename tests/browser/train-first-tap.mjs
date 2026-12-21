@@ -54,7 +54,9 @@ function firstTapProbe() {
   if (AS && AS.prototype.start) {
     const start = AS.prototype.start;
     AS.prototype.start = function (...args) {
-      mark(this.constructor && this.constructor.name);
+      // The one-sample silent blip that wakes a phone's sound is not a sound.
+      const silent = this.buffer !== undefined && (!this.buffer || this.buffer.length <= 1);
+      if (!silent) mark(this.constructor && this.constructor.name);
       return start.apply(this, args);
     };
   }
