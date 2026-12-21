@@ -45,12 +45,12 @@ const soundOf = Object.fromEntries(ANIMALS.map((a) => [a.id, a.sound]));
    tap. It never plays anything, so phones let a page make one at any
    time; a decoded call plays on the jungle's own sound later. One is
    shared by every train, and made only when the first call is read. */
-const OfflineEngine = typeof window !== "undefined" ? window.OfflineAudioContext || window.webkitOfflineAudioContext : undefined;
 let offline; // undefined: not tried yet; null: this phone has none
 function aheadDecoder() {
   if (offline === undefined) {
     try {
-      offline = OfflineEngine ? new OfflineEngine(1, 1, 44100) : null;
+      const Engine = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      offline = Engine ? new Engine(1, 1, 44100) : null;
     } catch {
       offline = null;
     }

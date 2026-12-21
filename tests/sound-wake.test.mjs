@@ -415,9 +415,9 @@ describe("sound wake: on every page", () => {
       read("rhymes/index.html"), read("digger/index.html"), read("script.js"), read("js/home-jungle.mjs")
     ]);
     assert.match(home, /script\.js\?v=23/);
-    assert.match(home, /js\/home-jungle\.mjs\?v=4/);
+    assert.match(home, /js\/home-jungle\.mjs\?v=5/);
     assert.match(script, /js\/abc\/board\.mjs\?v=8/);
-    assert.match(jungle, /home-train\.mjs\?v=2/);
+    assert.match(jungle, /home-train\.mjs\?v=3/);
     assert.match(meadow, /js\/app\.mjs\?v=30/);
     assert.match(dhol, /js\/app\.mjs\?v=6/);
     assert.match(rhymes, /js\/app\.mjs\?v=7/);

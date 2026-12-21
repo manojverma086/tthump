@@ -24,7 +24,7 @@ import {
   dinoNotes
 } from "./jungle/dinos.mjs?v=2";
 import { chooseVoice } from "../meadow/js/logic.mjs?v=14";
-import { startTrain } from "./home-train.mjs?v=2";
+import { startTrain } from "./home-train.mjs?v=3";
 import { wakeAudio, audioIsStuck, retireAudio, wakeSpeech, onEveryTap } from "./sound-wake.mjs?v=1";
 
 const jungle = document.getElementById("jungle");

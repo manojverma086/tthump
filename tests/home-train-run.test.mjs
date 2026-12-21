@@ -214,3 +214,97 @@ describe("train of friends, run on a fake clock", () => {
     assert.equal(said.length, 1, "no name after a hush");
   });
 });
+
+/* A pretend sound engine: counts decodes and started sounds. */
+function fakeBuffer() {
+  return { duration: 1, sampleRate: 8000, length: 8000, getChannelData: () => new Float32Array(8000).fill(0.1) };
+}
+function fakeEngine(log, kind) {
+  return {
+    currentTime: 0,
+    decodeAudioData(bytes, ok) {
+      log.decodes.push(kind);
+      const buf = fakeBuffer();
+      setTimeout(() => ok(buf), 0); // decodes take a moment
+      return undefined; // the callback form, like older Safari
+    },
+    createBufferSource() {
+      return { connect() {}, start: () => log.started.push(kind), stop() {} };
+    },
+    createGain() {
+      return {
+        connect() {},
+        gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} }
+      };
+    }
+  };
+}
+
+describe("train of friends: a rider's call is ready before the first tap", () => {
+  it("is read and decoded by an offline engine before the train stops, so the first tap only starts it", async () => {
+    const { jungle, kit } = setUp();
+    const log = { decodes: [], started: [], offlineMade: 0, fetched: [] };
+    globalThis.OfflineAudioContext = function () {
+      log.offlineMade++;
+      return fakeEngine(log, "offline");
+    };
+    globalThis.fetch = async (url) => {
+      log.fetched.push(String(url));
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(16) };
+    };
+    const live = fakeEngine(log, "live");
+    const out = { context: live, connect() {} };
+    kit.ensureAudio = () => live;
+    kit.output = () => out;
+    try {
+      startTrain(jungle, kit);
+      tick(1000); // the next train is made ready a moment after the page opens
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      tick(10);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      assert.equal(log.offlineMade, 1, "one offline engine for every call");
+      assert.equal(log.fetched.length, 3, "each rider's call read once");
+      assert.deepEqual(log.decodes, ["offline", "offline", "offline"], "all decoded before the train even comes");
+      tick(TRAIN_FIRST_MS + TRAIN_ARRIVE_MS + 600);
+      const riders = [...current().innerHTML.matchAll(/data-rider="(\w+)"/g)].map((m) => m[1]);
+      assert.equal(riders.length, 3);
+      assert.equal(log.fetched.length, 3, "nothing read again when it comes");
+      // The first tap, on the first wagon.
+      const btn = element();
+      btn.dataset = { car: "coach", rider: riders[0] };
+      const target = { closest: () => btn };
+      jungle.fire("pointerdown", { target, timeStamp: Date.now() });
+      jungle.fire("click", { target, timeStamp: Date.now() });
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      assert.deepEqual(log.started, ["live"], "the call starts on the jungle's own sound, within the tap");
+      assert.equal(log.decodes.filter((k) => k === "live").length, 0, "nothing decoded during the tap");
+      assert.equal(log.fetched.length, 3, "nothing read during the tap");
+    } finally {
+      delete globalThis.OfflineAudioContext;
+    }
+  });
+
+  it("still plays the call on a phone with no offline engine, decoding it on the first tap", async () => {
+    const { jungle, kit } = setUp();
+    const log = { decodes: [], started: [] };
+    globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(16) });
+    const live = fakeEngine(log, "live");
+    const out = { context: live, connect() {} };
+    kit.ensureAudio = () => live;
+    kit.output = () => out;
+    startTrain(jungle, kit);
+    tick(TRAIN_FIRST_MS + TRAIN_ARRIVE_MS + 600);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    assert.equal(log.decodes.length, 0, "nothing decoded before a tap without an offline engine");
+    const rider = current().innerHTML.match(/data-rider="(\w+)"/)[1];
+    const btn = element();
+    btn.dataset = { car: "coach", rider };
+    jungle.fire("pointerdown", { target: { closest: () => btn }, timeStamp: Date.now() });
+    jungle.fire("click", { target: { closest: () => btn }, timeStamp: Date.now() });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    tick(10);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    assert.deepEqual(log.decodes, ["live"]);
+    assert.deepEqual(log.started, ["live"]);
+  });
+});
