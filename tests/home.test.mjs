@@ -156,8 +156,9 @@ describe("home page opens on Meadow Day", () => {
     const { html } = await splashHtml();
     const title = html.match(/<title>([^<]*)<\/title>/)[1];
     const desc = html.match(/<meta name="description" content="([^"]*)"/)[1];
-    assert.match(title, /Meadow Day/);
-    assert.match(desc, /^Meadow Day/);
+    // Dec 21: the title leads with what parents search for, not a game name.
+    assert.match(title, /toddler games/i);
+    assert.match(desc, /^Free games for toddlers/);
     assert.ok(!/sound board/i.test(title + desc));
     assert.ok(desc.length >= 80 && desc.length <= 200, "description fits search results");
   });
