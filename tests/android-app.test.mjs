@@ -253,3 +253,12 @@ test("the game's own folders have no Android build output in them", async () => 
   const top = await readdir(ROOT);
   assert.ok(!top.includes("www"));
 });
+
+test("the app build tries Google's copy of Maven Central before the main one", async () => {
+  const settings = await readFile(join(ROOT, "android/settings.gradle"), "utf8");
+  for (const block of ["pluginManagement", "dependencyResolutionManagement"]) {
+    const part = settings.slice(settings.indexOf(block));
+    const mirror = part.indexOf("maven-central.storage-download.googleapis.com");
+    assert.ok(mirror > 0 && mirror < part.indexOf("mavenCentral()"), `${block} lists the mirror first`);
+  }
+});
