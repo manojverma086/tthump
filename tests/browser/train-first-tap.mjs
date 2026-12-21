@@ -50,12 +50,13 @@ function firstTapProbe() {
     p.soundAt = performance.now();
     p.soundKind = kind;
   };
-  const AS = window.AudioScheduledSourceNode;
-  if (AS && AS.prototype.start) {
-    const start = AS.prototype.start;
-    AS.prototype.start = function (...args) {
+  // A buffer's start is its own (AudioBufferSourceNode), an oscillator's comes from AudioScheduledSourceNode.
+  for (const Node of [window.AudioScheduledSourceNode, window.AudioBufferSourceNode]) {
+    if (!Node || !Object.prototype.hasOwnProperty.call(Node.prototype, "start")) continue;
+    const start = Node.prototype.start;
+    Node.prototype.start = function (...args) {
       // The one-sample silent blip that wakes a phone's sound is not a sound.
-      const silent = this.buffer !== undefined && (!this.buffer || this.buffer.length <= 1);
+      const silent = this instanceof AudioBufferSourceNode && (!this.buffer || this.buffer.length <= 1);
       if (!silent) mark(this.constructor && this.constructor.name);
       return start.apply(this, args);
     };
@@ -135,14 +136,22 @@ async function oneRun(browser, origin, run, carIndex, trace) {
     const buf = await browserRef.stopTracing();
     try {
       const { traceEvents } = JSON.parse(buf.toString());
-      const totals = {};
-      for (const e of traceEvents) if (e.ph === "X" && e.dur) totals[e.name] = (totals[e.name] || 0) + e.dur / 1000;
-      traceTop = Object.entries(totals)
-        .filter(([n]) => !/^(ThreadControllerImpl|RunTask|Task|TaskQueueManager|ProcessTask|SequenceManager|ThreadPool)/.test(n))
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 14)
-        .map(([n, ms]) => `${n} ${Math.round(ms)}ms`)
-        .join(", ");
+      // What the page's main thread did from the touch until 160 ms later, in order.
+      const down = traceEvents.find((e) => e.name === "EventDispatch" && e.args?.data?.type === "pointerdown");
+      if (!down) traceTop = "no pointerdown in the trace";
+      else {
+        const t0 = down.ts;
+        const shown = traceEvents
+          .filter((e) => e.ph === "X" && e.tid === down.tid && e.pid === down.pid && e.ts >= t0 - 1000 && e.ts <= t0 + 160000 && e.dur >= 1500)
+          .filter((e) => !/^(ThreadControllerImpl|RunTask|ProcessTask|SequenceManager|ThreadPool|TaskQueueManager|Responsiveness)/.test(e.name))
+          .sort((a, b) => a.ts - b.ts)
+          .map((e) => {
+            const d = e.args?.data || {};
+            const what = d.type || d.functionName || (d.url ? d.url.split("/").pop() + ":" + d.lineNumber : "") || "";
+            return `+${Math.round((e.ts - t0) / 1000)} ${e.name}${what ? "(" + what + ")" : ""} ${Math.round(e.dur / 1000)}ms`;
+          });
+        traceTop = shown.join(", ");
+      }
     } catch (err) {
       traceTop = `trace unreadable (${err.message})`;
     }
