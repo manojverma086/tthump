@@ -40,8 +40,23 @@ const notes = [];
 const outside = new Set();
 
 async function adb(...a) {
-  const { stdout } = await run("adb", a, { maxBuffer: 32 * 1024 * 1024 });
-  return stdout;
+  // An emulator on a shared runner can drop off adb for a moment: wait and try again.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { stdout } = await run("adb", a, { maxBuffer: 32 * 1024 * 1024, timeout: 60000 });
+      return stdout;
+    } catch (err) {
+      if (attempt >= 3 || !/offline|not found|closed|no devices/i.test(String(err.stderr || err.message))) throw err;
+      say(`adb ${a.join(" ")}: ${String(err.stderr || err.message).trim()}; waiting for the device`);
+      await run("adb", ["wait-for-device"], { timeout: 120000 }).catch(() => {});
+      await sleep(3000);
+    }
+  }
+}
+
+/** Progress, printed as it happens so a run that stops part way still shows how far it got. */
+function say(line) {
+  console.log(`[app-check] ${line}`);
 }
 
 async function main() {
@@ -51,12 +66,14 @@ async function main() {
   const [device] = await android.devices();
   if (!device) throw new Error("no Android device or emulator on adb");
   notes.push(`device: ${device.model()} (${device.serial()})`);
+  say(notes.at(-1));
 
   await adb("install", "-r", "-g", APK);
   const perms = await adb("shell", "dumpsys", "package", PKG);
   if (/android\.permission\.INTERNET/.test(perms)) problems.push("the app holds the internet permission");
   const uid = (perms.match(/userId=(\d+)/) || [])[1];
   notes.push(`app uid: ${uid}`);
+  say(`installed; ${notes.at(-1)}`);
   await adb("logcat", "-c");
 
   await adb("shell", "am", "start", "-W", "-n", `${PKG}/com.toddlerclicks.taproar.MainActivity`);
@@ -97,7 +114,7 @@ async function main() {
       const audio = await adb("shell", "dumpsys", "audio");
       const mine = audio.split("\n").filter((l) => l.includes(`u/pid:${uid}/`) && /state:started/.test(l));
       if (mine.length) return true;
-      await sleep(250);
+      await sleep(600);
     }
     return false;
   }
@@ -132,6 +149,7 @@ async function main() {
   const feedback = await page.$eval("#feedbackBtn", (el) => getComputedStyle(el).display).catch(() => "none");
   if (feedback !== "none") problems.push("the feedback button shows in the app");
   await shot("1-home");
+  say(`home: ${tiles} tiles, app mode ${inApp}, feedback button ${feedback}`);
 
   // ---- The phone voice ----
   const voices = await page.evaluate(
@@ -144,6 +162,7 @@ async function main() {
       })
   );
   notes.push(`phone voices on this device: ${voices.length} (${[...new Set(voices)].slice(0, 12).join(", ")})`);
+  say(notes.at(-1));
   if (!voices.length) warnings.push("no phone voices found on this device: lines nobody recorded would be silent");
   for (const [lang, text] of [
     ["en-IN", "The cow says moo moo!"],
@@ -164,6 +183,7 @@ async function main() {
       { lang, text }
     );
     notes.push(`phone voice, ${lang}: ${said}`);
+    say(notes.at(-1));
     if (lang === "en-IN" && voices.length && said !== "spoke" && said !== "still speaking") problems.push(`the phone voice couldn't say an English line (${said})`);
     if (lang === "hi-IN" && said !== "spoke" && said !== "still speaking") warnings.push(`the phone voice couldn't say a Hindi line on this device (${said})`);
   }
@@ -243,6 +263,7 @@ async function main() {
       return false;
     });
     notes.push(`${area.name}: opened, sound ${sound ? "playing" : "not heard"}`);
+    say(notes.at(-1));
     if (!sound) problems.push(`${area.name}: no sound after the taps`);
     await shot(`${n++}-${area.name.toLowerCase().replace(/\W+/g, "-")}`);
     await backHome(area.name);
@@ -289,5 +310,6 @@ async function main() {
 
 main().catch((err) => {
   console.error(err);
+  if (notes.length || problems.length) console.log(["", "Before it stopped:", ...notes, ...problems.map((p) => `PROBLEM ${p}`)].join("\n"));
   process.exitCode = 2;
 });
