@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.TapRoar" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/meadow_sky</item>
+    <item name="android:statusBarColor">@color/meadow_sky</item>
+    <item name="android:navigationBarColor">@color/meadow_sky</item>
+    <item name="android:windowFullscreen">true</item>
+  </style>
+  <color name="meadow_sky">#BFE9FF</color>
+</resources>
