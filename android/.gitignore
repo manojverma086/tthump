@@ -1,0 +1,11 @@
+# Built by Gradle
+.gradle/
+build/
+app/build/
+local.properties
+# The game's files are copied in by scripts/build-android-web.mjs
+app/src/main/assets/www/
+# Signing keys never go in the repo
+*.jks
+*.keystore
+keystore.properties
