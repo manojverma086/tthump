@@ -69,8 +69,9 @@ describe("A to Z start tile: reacts first, then draws the board", () => {
   it("unlocks sound inside the tap, then draws the board on the next frame", async () => {
     const js = await read("script.js");
     const start = between(js, "function startExperience(fromTile)", "\n  }\n");
-    const audio = start.indexOf("new (window.AudioContext");
+    const audio = start.indexOf("makeAudio()");
     const unlock = start.indexOf("unlockAudioContext()");
+    assert.match(between(js, "function makeAudio()", "\n  }\n"), /new \(window\.AudioContext/);
     const defer = start.indexOf("requestAnimationFrame(() => setTimeout(showBoard, 0))");
     assert.ok(audio > 0 && unlock > audio && defer > unlock);
     assert.match(start, /startBtn\.classList\.add\("is-pressed"\)/);

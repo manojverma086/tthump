@@ -142,6 +142,7 @@ import {
   reactionNotes,
   notesLength
 } from "./sounds.mjs?v=9";
+import { wakeAudio, audioIsStuck, retireAudio, wakeSpeech, onEveryTap } from "../../js/sound-wake.mjs?v=1";
 
 const SETTINGS_KEY = "meadowDay.settings";
 const NIGHT_KEY = "meadowDay.nightAt";
@@ -175,6 +176,15 @@ const bufferCache = new Map(); // url or clip key -> AudioBuffer
 let clipKeys = new Set();
 
 function ensureAudio() {
+  // Sound put to sleep by the lock screen, a call or a long break and
+  // never woken: let it go and make a new one, inside this tap.
+  if (ctx && audioIsStuck(ctx)) {
+    // Closing it stops its sounds; the phone's voice is left talking.
+    liveSources.clear();
+    retireAudio(ctx);
+    ctx = null;
+    lastTapFader = null;
+  }
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -183,9 +193,16 @@ function ensureAudio() {
     master.gain.value = muted ? 0 : 0.8;
     master.connect(ctx.destination);
   }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  // Wakes it from any sleep, "interrupted" (iPhone) as well as "suspended".
+  wakeAudio(ctx);
   return ctx;
 }
+
+// Every tap checks the sound first, even a tap that plays nothing itself.
+onEveryTap(() => {
+  if (ctx) ensureAudio();
+  wakeSpeech();
+});
 
 function decode(arrayBuffer) {
   return new Promise((resolve, reject) => {

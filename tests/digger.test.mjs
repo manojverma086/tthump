@@ -289,7 +289,7 @@ describe("digger yard: the page", () => {
     assert.match(settle, /truckAway = false;/);
     assert.match(app, /if \(document\.hidden\) \{\n    hush\(\);\n    settle\(\);/);
     assert.match(app, /addEventListener\("pagehide", \(\) => \{\n  hush\(\);\n  settle\(\);/);
-    assert.match(app, /ctx\.state !== "running" && ctx\.state !== "closed"\) ctx\.resume\(\)/);
+    assert.match(app, /wakeAudio\(ctx\);/); // from any sleep but closed (js/sound-wake.mjs)
   });
 
   it("friends in the house can't be reached before the roof is on, and answer a keyboard too", async () => {

@@ -179,7 +179,7 @@ describe("hide and seek: in the game", () => {
     const [sw, html] = await Promise.all([read("meadow/sw.js"), read("meadow/index.html")]);
     assert.match(sw, /"\.\/js\/hideseek\.mjs\?v=1",/);
     assert.ok(sw.includes('"./meadow.css?v=19"') && html.includes('href="meadow.css?v=19"'));
-    assert.ok(sw.includes('"./js/app.mjs?v=29"') && html.includes("js/app.mjs?v=29"));
+    assert.ok(sw.includes('"./js/app.mjs?v=30"') && html.includes("js/app.mjs?v=30"));
     const check = await read("tests/browser/page-check.mjs");
     assert.match(check, /the first round should be hide and seek with one tail peeking out/);
     assert.match(check, /async function checkTails/);

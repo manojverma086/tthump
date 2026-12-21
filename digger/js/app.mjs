@@ -21,6 +21,7 @@ import {
   newYard, scoop, houseColour, friendsFor, countLines, machineLines, sayLines, soundParts,
   normalizeDiggerSettings, meadowLang, armReach
 } from "./logic.mjs?v=1";
+import { wakeAudio, audioIsStuck, retireAudio, canPlay, wakeSpeech, onEveryTap } from "../../js/sound-wake.mjs?v=1";
 
 const $ = (id) => document.getElementById(id);
 const yardEl = $("yard");
@@ -62,6 +63,12 @@ let master = null;
 let noise = null;
 
 function ensureAudio() {
+  // Sound put to sleep by the lock screen, a call or a long break and
+  // never woken: let it go and make a new one, inside this tap.
+  if (ctx && audioIsStuck(ctx)) {
+    retireAudio(ctx);
+    ctx = null;
+  }
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -74,13 +81,20 @@ function ensureAudio() {
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  // iPhone can leave it "interrupted" after a call or Siri: wake it from any state but closed.
-  if (ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => {});
+  // iPhone can leave sound "interrupted" (a call, Siri, the lock screen): wake it from any sleep.
+  wakeAudio(ctx);
   return ctx;
 }
 
+// Every tap checks the sound first, even a tap that plays nothing itself.
+onEveryTap(() => {
+  if (ctx) ensureAudio();
+  wakeSpeech();
+});
+
 function playParts(parts) {
-  if (!ctx || ctx.state !== "running") return;
+  // Also right after a wake in this tap, so the first tap after a break is heard.
+  if (!canPlay(ctx)) return;
   const t0 = ctx.currentTime + 0.003;
   for (const p of parts) {
     const t = t0 + p.start;

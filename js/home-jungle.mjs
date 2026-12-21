@@ -24,7 +24,8 @@ import {
   dinoNotes
 } from "./jungle/dinos.mjs?v=2";
 import { chooseVoice } from "../meadow/js/logic.mjs?v=14";
-import { startTrain } from "./home-train.mjs?v=1";
+import { startTrain } from "./home-train.mjs?v=2";
+import { wakeAudio, audioIsStuck, retireAudio, wakeSpeech, onEveryTap } from "./sound-wake.mjs?v=1";
 
 const jungle = document.getElementById("jungle");
 const splash = document.getElementById("splash");
@@ -93,9 +94,20 @@ function fit() {
 let ctx = null;
 let out = null;
 const busyUntil = {};
+let hushed = false; // a play area opened on this page: keep this sound asleep
 
 /* Made inside the tap (browsers only allow sound to start there). */
 function ensureAudio() {
+  hushed = false; // a dino or the train is playing again
+  // Sound put to sleep by the lock screen, a call or a long break and
+  // never woken: let it go and make a new one, inside this tap.
+  // "jungle": Home's second sound engine (A to Z has the other) keeps its own limit.
+  if (ctx && audioIsStuck(ctx, undefined, "jungle")) {
+    retireAudio(ctx, undefined, "jungle");
+    ctx = null;
+    // The old clock's times mean nothing to the new one.
+    for (const id of Object.keys(busyUntil)) delete busyUntil[id];
+  }
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -108,9 +120,16 @@ function ensureAudio() {
     out.gain.value = 0.8;
     out.connect(ctx.destination);
   }
-  if (ctx.state === "suspended") ctx.resume().catch(() => {});
+  // Wakes it from any sleep, "interrupted" (iPhone) as well as "suspended".
+  wakeAudio(ctx);
   return ctx;
 }
+
+// Every tap checks the sound first, even a tap that plays nothing itself.
+onEveryTap(() => {
+  if (ctx && !hushed) ensureAudio();
+  wakeSpeech();
+});
 
 function playNotes(id, notes) {
   if (!ctx || !notes.length) return;
@@ -195,6 +214,7 @@ function say(lines, prefs) {
 let hushTrain = null;
 function hush() {
   if (hushTrain) hushTrain();
+  hushed = true; // A to Z's taps don't wake it; a dino or the train does
   if (ctx && ctx.state === "running") ctx.suspend().catch(() => {});
   if (!speaking || !("speechSynthesis" in window)) return;
   speaking = false;
