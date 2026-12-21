@@ -20,8 +20,10 @@
      node tests/android/app-check.mjs <app.apk> [--shots folder]
    ========================================================= */
 
-import { execFile } from "node:child_process";
-import { mkdir, appendFile } from "node:fs/promises";
+import { execFile, spawn } from "node:child_process";
+import { mkdir, appendFile, readFile } from "node:fs/promises";
+import { createWriteStream } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -35,6 +37,7 @@ const APK = args.find((a) => a.endsWith(".apk"));
 const SHOTS = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : null;
 
 const problems = [];
+let LIVE_LOG = null;
 const warnings = [];
 const notes = [];
 const outside = new Set();
@@ -56,6 +59,12 @@ async function adb(...a) {
 
 /** On the way out: anything that crashed, and the app's own log lines. */
 async function dumpLogs() {
+  if (LIVE_LOG) {
+    const text = await readFile(LIVE_LOG, "utf8").catch(() => "");
+    const keep = text.split("\n").filter((l) => /TapRoar|AndroidRuntime|chromium|cr_(?!Cronet)|lowmemorykiller|ActivityManager: (Process|Killing|ANR)|DEBUG|libc|tombstone| F\/| E\/(AudioFlinger|AudioTrack|MediaCodec|CCodec|ACodec)/.test(l));
+    console.log("---- device log kept on the runner (last 150 matching lines) ----\n" + keep.slice(-150).join("\n"));
+    console.log("---- device log, last 60 lines of all ----\n" + text.split("\n").slice(-60).join("\n"));
+  }
   try {
     const crash = await run("adb", ["logcat", "-d", "-b", "crash"], { timeout: 30000 });
     if (crash.stdout.trim()) console.log("---- crash log ----\n" + crash.stdout.split("\n").slice(-80).join("\n"));
@@ -92,6 +101,13 @@ async function main() {
   notes.push(`app uid: ${uid}`);
   say(`installed; ${notes.at(-1)}`);
   await adb("logcat", "-c");
+  // Keep the device's log on this computer as it happens, so it survives
+  // even if the emulator itself stops.
+  const logFile = join(tmpdir(), "tap-roar-logcat.txt");
+  const logOut = createWriteStream(logFile);
+  const logcat = spawn("adb", ["logcat", "-v", "time"], { stdio: ["ignore", "pipe", "ignore"] });
+  logcat.stdout.pipe(logOut);
+  LIVE_LOG = logFile;
 
   await adb("shell", "am", "start", "-W", "-n", `${PKG}/com.toddlerclicks.taproar.MainActivity`);
   const webview = await device.webView({ pkg: PKG }, { timeout: 30000 });
@@ -137,10 +153,10 @@ async function main() {
       .catch(() => {});
     await adb("shell", "input", "tap", String(Math.round(box.x * box.dpr)), String(Math.round(top + box.y * box.dpr)));
     await sleep(250);
-    const down = await page.evaluate(() => window.__appCheckDown).catch((e) => ({ gone: String(e.message).slice(0, 80) }));
+    const down = await page.evaluate(() => window.__appCheckDown || { hit: false, on: "nothing: no touch reached the page" }).catch((e) => ({ gone: String(e.message).slice(0, 80) }));
     say(`tap ${label}: aimed ${Math.round(box.x)},${Math.round(box.y)} (${Math.round(box.w)}x${Math.round(box.h)}); finger ${JSON.stringify(down)}; now at ${page.url()}`);
-    if (down && !down.hit) {
-      problems.push(`${label}: the finger landed at ${down.x},${down.y} on "${down.on}", not on it (aimed at ${Math.round(box.x)},${Math.round(box.y)}; screen ${screenH}px, page ${box.innerH}px at ${box.dpr}x)`);
+    if (down && !down.gone && !down.hit) {
+      problems.push(`${label}: ${down.x === undefined ? "no touch reached the page" : `the finger landed at ${down.x},${down.y} on "${down.on}", not on it`} (aimed at ${Math.round(box.x)},${Math.round(box.y)}; screen ${screenH}px, page ${box.innerH}px at ${box.dpr}x)`);
     }
     return true;
   }
