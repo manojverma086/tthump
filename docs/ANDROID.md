@@ -36,6 +36,9 @@ The "Android app" workflow runs on every pull request:
    plays it with real taps: every home tile, a few taps in each play area,
    the back button, sound, the phone voice, and that nothing asks for an
    address outside the app. Its pictures are kept as `app-pictures`.
+   A to Z is not played there: starting it stops the CI emulator itself
+   (a second sound channel beside the dinos'), with no crash in the app.
+   Check A to Z on a real phone, or run the check with `--with-abc`.
 
 `npm test` also runs `tests/android-app.test.mjs` (what goes into the app,
 the policy, the manifest and `app-mode.js`).
