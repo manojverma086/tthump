@@ -66,9 +66,28 @@ function firstTapProbe() {
     const speak = synth.speak.bind(synth);
     synth.speak = (u) => {
       mark("speech");
-      return speak(u);
+      return timed("speak", () => speak(u));
     };
+    const getVoices = synth.getVoices.bind(synth);
+    synth.getVoices = () => timed("getVoices", getVoices);
   }
+  // How long the slow parts of a first tap take: making the sound engine and the phone's voice.
+  p.costs = {};
+  function timed(what, fn) {
+    if (p.downAt === null) return fn();
+    const t = performance.now();
+    try {
+      return fn();
+    } finally {
+      p.costs[what] = Math.round((p.costs[what] || 0) + performance.now() - t);
+    }
+  }
+  for (const name of ["AudioContext", "webkitAudioContext"]) {
+    const AC = window[name];
+    if (typeof AC !== "function") continue;
+    window[name] = new Proxy(AC, { construct: (target, args) => timed("newAudioContext", () => Reflect.construct(target, args)) });
+  }
+  addEventListener("click", () => p.downAt !== null && p.clickAt === undefined && (p.clickAt = performance.now()), { capture: true, passive: true });
   try {
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) if (e.interactionId) p.events.push({ name: e.name, duration: e.duration, at: e.startTime });
@@ -78,7 +97,17 @@ function firstTapProbe() {
   }
 }
 
-async function oneRun(browser, origin, run, carIndex, trace) {
+async function oneRun(chromium, origin, run, carIndex, trace) {
+  // A fresh browser each time, like a first visit: nothing is warmed up by an earlier run.
+  const browser = await chromium.launch({ args: ["--autoplay-policy=user-gesture-required"] });
+  try {
+    return await visit(browser, origin, run, carIndex, trace);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function visit(browser, origin, run, carIndex, trace) {
   const context = await browser.newContext({
     viewport: { width: 412, height: 860 },
     deviceScaleFactor: 2,
@@ -170,6 +199,8 @@ async function oneRun(browser, origin, run, carIndex, trace) {
       move: p.frameAt === null || p.downAt === null ? null : p.frameAt - p.downAt,
       sound: p.soundAt === null || p.downAt === null ? null : p.soundAt - p.downAt,
       soundKind: p.soundKind,
+      click: p.clickAt === undefined || p.downAt === null ? null : p.clickAt - p.downAt,
+      costs: p.costs,
       eventTiming: tapEvents.length ? Math.max(...tapEvents.map((e) => e.duration)) : 0,
       loads,
       up: !!document.querySelector(".train .train-btn.is-up")
@@ -192,23 +223,23 @@ async function main() {
   const { chromium } = await import("playwright");
   const server = await startServer();
   const origin = `http://localhost:${server.address().port}`;
-  const browser = await chromium.launch({ args: ["--autoplay-policy=user-gesture-required"] });
   const results = [];
   try {
     for (let i = 0; i < runs; i++) {
       // The engine, then each wagon in turn (412 px wide: an engine and 3 wagons).
-      const res = await oneRun(browser, origin, i + 1, i % 4, args.includes("--trace") && i < 4);
+      const res = await oneRun(chromium, origin, i + 1, i % 4, args.includes("--trace") && i < 4);
       results.push(res);
       const f = (ms) => (ms === null || ms === undefined ? "-" : `${Math.round(ms)} ms`);
       console.log(
-        `run ${res.run} ${res.car}: move ${f(res.move)}, sound ${f(res.sound)} (${res.soundKind || "none"}), Event Timing ${f(res.eventTiming)}${
+        `run ${res.run} ${res.car}: move ${f(res.move)}, sound ${f(res.sound)} (${res.soundKind || "none"}), Event Timing ${f(res.eventTiming)}, click at ${f(res.click)}${
+          res.costs && Object.keys(res.costs).length ? " [" + Object.entries(res.costs).map(([k, v]) => `${k} ${v} ms`).join(", ") + "]" : ""
+        }${
           res.problems.length ? " FAIL: " + res.problems.join("; ") : ""
         }`
       );
       if (res.trace) console.log(`  trace: ${res.trace}`);
     }
   } finally {
-    await browser.close();
     server.close();
   }
   const good = results.filter((r) => !r.problems.length).length;
