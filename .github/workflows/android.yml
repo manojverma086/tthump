@@ -97,7 +97,10 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          # A small, older phone's screen: closer to the cheap phones the game is for,
+          # and light enough for the emulator's software graphics on a shared runner.
+          profile: Nexus 4
+          cores: 4
           ram-size: 4096M
           heap-size: 512M
           disable-animations: true

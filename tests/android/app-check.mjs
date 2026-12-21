@@ -81,6 +81,10 @@ async function main() {
   notes.push(`device: ${device.model()} (${device.serial()})`);
   say(notes.at(-1));
 
+  // Android shows a one-time "viewing full screen" note over the top of the
+  // screen the first time an app hides the system bars. A parent taps it away
+  // once; here it would swallow the taps on the top row of tiles.
+  await adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed");
   await adb("install", "-r", "-g", APK);
   const perms = await adb("shell", "dumpsys", "package", PKG);
   if (/android\.permission\.INTERNET/.test(perms)) problems.push("the app holds the internet permission");
