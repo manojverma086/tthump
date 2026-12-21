@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -100,10 +101,14 @@ public class MainActivity extends Activity {
     else finish();
   }
 
+  /** Older phones (before Android 13) send the back button as a key. */
   @Override
-  @SuppressWarnings("deprecation")
-  public void onBackPressed() {
-    goBack();
+  public boolean onKeyDown(int keyCode, KeyEvent event) {
+    if (keyCode == KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT < 33) {
+      goBack();
+      return true;
+    }
+    return super.onKeyDown(keyCode, event);
   }
 
   @Override
