@@ -35,4 +35,10 @@
     <xhtml:link rel="alternate" hreflang="hi-IN" href="https://toddlerclicks.com/hi/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://toddlerclicks.com/about/"/>
   </url>
+  <url>
+    <loc>https://toddlerclicks.com/privacy/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
+  </url>
 </urlset>

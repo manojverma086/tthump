@@ -16,6 +16,7 @@ Tap & Roar is meant to be played together by a toddler and a parent or grandpare
 
 - [About Tap & Roar](https://toddlerclicks.com/about/): what the games are, ages, languages, privacy and common questions, in English.
 - [टैप एंड रोर के बारे में](https://toddlerclicks.com/hi/): the same parents' page in Hindi (बच्चों के मुफ़्त खेल, जानवरों की आवाज़, कविताएँ).
+- [Privacy](https://toddlerclicks.com/privacy/): no ads, accounts, analytics or trackers; the child's name and family recordings stay on the phone.
 
 ## Privacy
 
