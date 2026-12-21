@@ -38,6 +38,7 @@ const SHOTS = args.includes("--shots") ? args[args.indexOf("--shots") + 1] : nul
 
 const problems = [];
 let LIVE_LOG = null;
+let STOP_LOG = () => {};
 const warnings = [];
 const notes = [];
 const outside = new Set();
@@ -59,6 +60,8 @@ async function adb(...a) {
 
 /** On the way out: anything that crashed, and the app's own log lines. */
 async function dumpLogs() {
+  STOP_LOG();
+  await sleep(300);
   if (LIVE_LOG) {
     const text = await readFile(LIVE_LOG, "utf8").catch(() => "");
     const keep = text.split("\n").filter((l) => /TapRoar|AndroidRuntime|chromium|cr_(?!Cronet)|lowmemorykiller|ActivityManager: (Process|Killing|ANR)|DEBUG|libc|tombstone| F\/| E\/(AudioFlinger|AudioTrack|MediaCodec|CCodec|ACodec)/.test(l));
@@ -107,7 +110,12 @@ async function main() {
   const logOut = createWriteStream(logFile);
   const logcat = spawn("adb", ["logcat", "-v", "time"], { stdio: ["ignore", "pipe", "ignore"] });
   logcat.stdout.pipe(logOut);
+  logcat.unref();
   LIVE_LOG = logFile;
+  STOP_LOG = () => {
+    logcat.kill();
+    logOut.end();
+  };
 
   await adb("shell", "am", "start", "-W", "-n", `${PKG}/com.toddlerclicks.taproar.MainActivity`);
   const webview = await device.webView({ pkg: PKG }, { timeout: 30000 });
@@ -368,7 +376,8 @@ async function main() {
   for (const u of outside) problems.push(`request for an address outside the app: ${u}`);
 
   await device.close();
-  await dumpLogs();
+  if (problems.length) await dumpLogs();
+  else STOP_LOG();
 
   const md = [
     "## Android app check",
@@ -382,11 +391,13 @@ async function main() {
   console.log(md);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, md + "\n");
   process.exitCode = problems.length ? 1 : 0;
+  // Nothing else should hold the run open (adb, the device link).
+  setTimeout(() => process.exit(process.exitCode), 2000).unref();
 }
 
 main().catch((err) => {
   console.error(err);
   if (notes.length || problems.length) console.log(["", "Before it stopped:", ...notes, ...problems.map((p) => `PROBLEM ${p}`)].join("\n"));
   process.exitCode = 2;
-  return dumpLogs();
+  return dumpLogs().finally(() => setTimeout(() => process.exit(2), 2000).unref());
 });
