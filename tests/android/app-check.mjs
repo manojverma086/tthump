@@ -17,7 +17,7 @@
 
    Needs a running emulator or phone on adb, and Playwright:
      npm install --no-save playwright
-     node tests/android/app-check.mjs <app.apk> [--shots folder]
+     node tests/android/app-check.mjs <app.apk> [--shots folder] [--with-abc]
    ========================================================= */
 
 import { execFile, spawn } from "node:child_process";
@@ -339,9 +339,16 @@ async function main() {
   }
 
   // ---- A to Z, last: it is part of the home page ----
+  // On the CI emulator, starting A to Z (a second sound channel on the home
+  // page, beside the dinos') stops the whole emulator, not just the app: the
+  // device log simply ends with no crash in the app (four runs on Dec 21,
+  // 2026). So it is played only with --with-abc, on a real phone or an
+  // emulator with working sound; the browser check still plays it.
+  const withAbc = args.includes("--with-abc");
+  if (!withAbc) notes.push("A to Z: not played on this emulator (see the comment in app-check.mjs); check it on a phone");
   await page.waitForSelector("#startBtn", { timeout: 10000 }).catch(() => {});
   await sleep(800);
-  if (await tap("#startBtn", "A to Z tile")) {
+  if (withAbc && (await tap("#startBtn", "A to Z tile"))) {
     await page.waitForSelector("#keyboard .key", { state: "visible", timeout: 10000 }).catch(() => problems.push("A to Z: the letters didn't show"));
     await sleep(800);
     await tap("#keyboard .key", "the first letter");
