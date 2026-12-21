@@ -133,7 +133,8 @@ async function main() {
       .catch(() => {});
     await adb("shell", "input", "tap", String(Math.round(box.x * box.dpr)), String(Math.round(top + box.y * box.dpr)));
     await sleep(250);
-    const down = await page.evaluate(() => window.__appCheckDown).catch(() => undefined);
+    const down = await page.evaluate(() => window.__appCheckDown).catch((e) => ({ gone: String(e.message).slice(0, 80) }));
+    say(`tap ${label}: aimed ${Math.round(box.x)},${Math.round(box.y)} (${Math.round(box.w)}x${Math.round(box.h)}); finger ${JSON.stringify(down)}; now at ${page.url()}`);
     if (down && !down.hit) {
       problems.push(`${label}: the finger landed at ${down.x},${down.y} on "${down.on}", not on it (aimed at ${Math.round(box.x)},${Math.round(box.y)}; screen ${screenH}px, page ${box.innerH}px at ${box.dpr}x)`);
     }
@@ -149,6 +150,19 @@ async function main() {
       await sleep(600);
     }
     return false;
+  }
+
+  let seenLog = 0;
+  async function newLogLines(label) {
+    try {
+      const all = (await adb("logcat", "-d")).split("\n");
+      const fresh = all.slice(seenLog);
+      seenLog = all.length;
+      const keep = fresh.filter((l) => /TapRoar|AndroidRuntime|chromium|cr_|lowmemorykiller|ActivityManager: (Process|Killing|ANR)|ActivityTaskManager| F /.test(l));
+      if (keep.length) say(`log during ${label}:\n  ${keep.slice(-40).join("\n  ")}`);
+    } catch (err) {
+      say(`log during ${label}: unavailable (${String(err.message).slice(0, 80)})`);
+    }
   }
 
   async function shot(name) {
@@ -288,8 +302,10 @@ async function main() {
       await page.waitForURL(ORIGIN + area.url, { timeout: 10000 });
     } catch {
       problems.push(`${area.name}: its tile didn't open it (at ${page.url()})`);
+      await newLogLines(area.name);
       continue;
     }
+    await newLogLines(area.name);
     const sound = await area.play().catch((e) => {
       problems.push(`${area.name}: ${e.message}`);
       return false;

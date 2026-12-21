@@ -102,7 +102,7 @@ final class SpeechBridge implements WebViewCompat.WebMessageListener, TextToSpee
   private void handle(JSONObject msg, JavaScriptReplyProxy reply) {
     String type = msg.optString("type");
     if ("voices".equals(type)) {
-      sendVoices(reply);
+      sendVoices(reply, 0);
     } else if ("cancel".equals(type)) {
       if (ready) tts.stop();
       replyTo.clear();
@@ -175,7 +175,12 @@ final class SpeechBridge implements WebViewCompat.WebMessageListener, TextToSpee
     return sameCountry != null ? sameCountry : sameLanguage;
   }
 
-  private void sendVoices(JavaScriptReplyProxy reply) {
+  private void sendVoices(JavaScriptReplyProxy reply, int attempt) {
+    // Right after it starts, an engine may not have listed its voices yet: ask again shortly.
+    if (ready && localVoices().isEmpty() && attempt < 4) {
+      main.postDelayed(() -> sendVoices(reply, attempt + 1), 1000);
+      return;
+    }
     JSONObject msg = new JSONObject();
     JSONArray list = new JSONArray();
     try {
