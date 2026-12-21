@@ -1,0 +1,115 @@
+name: Android app
+
+# Builds the Tap & Roar Android app from this commit's game, runs its tests,
+# plays the app's copy of the game in a browser, then installs the APK on an
+# Android emulator and plays it with real taps (tests/android/app-check.mjs).
+# The test APK is kept as a download on each run ("tap-roar-test-apk").
+# Nothing here signs a release, uploads to Google Play or uses any secret.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests, lint and the test APK
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk "out/tap-roar-test-${GITHUB_SHA::7}.apk"
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tap-roar-test-apk
+          path: out/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-lint-and-test-reports
+          path: |
+            android/app/build/reports/
+            android/app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The same browser check as the website, on the app's copy of the game.
+  app-copy-in-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node scripts/build-android-web.mjs --out app-www
+      - run: npm install --no-save --ignore-scripts playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser/page-check.mjs --root app-www
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/download-artifact@v4
+        with:
+          name: tap-roar-test-apk
+          path: apk
+      - run: npm install --no-save --ignore-scripts playwright@1.49.1
+      - name: Let the emulator use the processor's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Play the app on an Android 14 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          # A small, older phone's screen: closer to the cheap phones the game is for,
+          # and light enough for the emulator's software graphics on a shared runner.
+          profile: Nexus 4
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node tests/android/app-check.mjs apk/*.apk --shots app-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-pictures
+          path: app-shots/
+          if-no-files-found: ignore
+          retention-days: 14

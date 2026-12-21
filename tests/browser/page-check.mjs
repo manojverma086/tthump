@@ -21,7 +21,7 @@
 
    Needs Playwright with Chromium (not a dependency of the game itself):
      npm install --no-save playwright && npx playwright install chromium
-     node tests/browser/page-check.mjs [--json out.json] [--md out.md]
+     node tests/browser/page-check.mjs [--json out.json] [--md out.md] [--root folder]
    Exit code 1 when a page logs an error or warning, makes an outside
    request or can't be played; a tap taking 100 ms or more to react is
    flagged as a warning.
@@ -29,7 +29,7 @@
 
 import http from "node:http";
 import { readFile, stat, writeFile, appendFile, mkdir } from "node:fs/promises";
-import { extname, join, normalize, dirname, sep } from "node:path";
+import { extname, join, normalize, dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = normalize(join(dirname(fileURLToPath(import.meta.url)), "..", ".."));
@@ -816,7 +816,9 @@ async function main() {
   SHOTS = out("--shots");
   if (SHOTS) await mkdir(SHOTS, { recursive: true });
   const { chromium } = await import("playwright");
-  const server = await startServer();
+  // --root <folder> checks another copy of the site, such as the Android
+  // app's copy made by scripts/build-android-web.mjs.
+  const server = await startServer(out("--root") ? normalize(resolve(out("--root"))) : ROOT);
   const origin = `http://localhost:${server.address().port}`;
   const browser = await chromium.launch({ args: ["--autoplay-policy=user-gesture-required"] });
   const results = [];
