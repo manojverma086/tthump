@@ -284,6 +284,22 @@ describe("train of friends: a rider's call is ready before the first tap", () =>
     }
   });
 
+  it("reads no call ahead on a screen with no room for a train", async () => {
+    const { jungle, kit } = setUp();
+    jungle.hidden = true; // no room for the jungle, so no train comes
+    const fetched = [];
+    globalThis.fetch = async (url) => {
+      fetched.push(String(url));
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(16) };
+    };
+    startTrain(jungle, kit);
+    tick(TRAIN_FIRST_MS + 30000);
+    assert.equal(fetched.length, 0, "nothing read for a train that never comes");
+    jungle.hidden = false; // turned the phone: now there is room
+    tick(3000);
+    assert.equal(fetched.length, 3, "read once the train comes");
+  });
+
   it("still plays the call on a phone with no offline engine, decoding it on the first tap", async () => {
     const { jungle, kit } = setUp();
     const log = { decodes: [], started: [] };

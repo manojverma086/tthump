@@ -142,8 +142,9 @@ export function startTrain(jungle, kit) {
     if (next || gone) return;
     const riders = ridersFor(order, seated, coachesFor(innerWidth));
     next = { riders, el: draw(riders) };
-    // Each rider's call is made ready now, long before the train comes.
-    for (const id of riders) readClip(id);
+    // Each rider's call is made ready now, long before the train comes, but
+    // only where a train has room to come (else it's read when one does).
+    if (canCome()) for (const id of riders) readClip(id);
   }
   const prepareSoon = () => setTimeout(prepare, 1000);
 
