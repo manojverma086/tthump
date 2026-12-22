@@ -57,7 +57,7 @@ const cssBlock = (css, sel) => css.slice(css.indexOf(`\n${sel} {`), css.indexOf(
 describe("train of friends: on the page", () => {
   it("is started by the jungle, which lends it its sound and voice, and the page asks for the new files", async () => {
     const html = await read("index.html");
-    assert.match(html, /<link rel="stylesheet" href="jungle\.css\?v=3">/);
+    assert.match(html, /<link rel="stylesheet" href="jungle\.css\?v=4">/);
     assert.match(html, /<script type="module" src="js\/home-jungle\.mjs\?v=5"><\/script>/);
     const jungle = await read("js/home-jungle.mjs");
     assert.match(jungle, /import \{ startTrain \} from "\.\/home-train\.mjs\?v=3";/);

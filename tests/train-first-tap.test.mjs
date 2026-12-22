@@ -36,6 +36,13 @@ describe("train's first tap", () => {
     assert.match(css, /\.cloud-a, \.cloud-b, \.cloud-c,[\s\S]*?animation: none !important/);
   });
 
+  it("keeps each car and the engine's puffs on their own layer, ready before a tap", async () => {
+    const css = await read("jungle.css");
+    assert.match(css, /\.car-bob \{[^}]*will-change: transform;/);
+    assert.match(css, /\.train-puff i \{[^}]*will-change: transform, opacity;/);
+    assert.match(css, /\.coach-rider \{[^}]*will-change: transform;/);
+  });
+
   it("is checked in CI: 20 fresh visits on a slow phone, every one under 100 ms", async () => {
     const wf = await read(".github/workflows/browser-check.yml");
     assert.match(wf, /train-first-tap:/);
