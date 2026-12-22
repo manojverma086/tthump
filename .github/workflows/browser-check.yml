@@ -34,3 +34,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
           overwrite: true
+
+  # The train's first tap on the home page, 20 fresh visits on a slow
+  # phone: the car pops up and its sound starts in under 100 ms every
+  # time, with nothing loading in between.
+  train-first-tap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --no-save --ignore-scripts playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser/train-first-tap.mjs --runs 20

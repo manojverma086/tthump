@@ -538,13 +538,17 @@ a.parent-pill { text-decoration: none; color: inherit; }
 .cloud::before { width: 46px; height: 46px; top: -20px; left: 10px; }
 .cloud::after { width: 34px; height: 34px; top: -14px; left: 46px; }
 
+/* The clouds drift across the sky (about 140% of a phone's width) by
+   transform, which the phone moves on its own without redrawing the page.
+   Moving them by "left" made the page lay itself out again every frame,
+   and a tap on a cheap phone had to wait for that. */
 .cloud-a { top: 12%; left: -20%; animation: driftA 32s linear infinite; }
 .cloud-b { top: 40%; left: -20%; animation: driftB 42s linear infinite; transform: scale(0.7); }
 .cloud-c { top: 65%; left: -20%; animation: driftC 50s linear infinite; transform: scale(0.55); }
 
-@keyframes driftA { from { left: -20%; } to { left: 120%; } }
-@keyframes driftB { from { left: -20%; } to { left: 120%; } }
-@keyframes driftC { from { left: -20%; } to { left: 120%; } }
+@keyframes driftA { from { transform: translateX(0); } to { transform: translateX(140vw); } }
+@keyframes driftB { from { transform: translateX(0) scale(0.7); } to { transform: translateX(140vw) scale(0.7); } }
+@keyframes driftC { from { transform: translateX(0) scale(0.55); } to { transform: translateX(140vw) scale(0.55); } }
 
 .falling-letter {
   position: absolute;
