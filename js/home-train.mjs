@@ -89,7 +89,7 @@ export function startTrain(jungle, kit) {
   const popTimers = new WeakMap();
   const lastPointer = new WeakMap();
   const clipBytes = {}; // id -> the clip file's bytes, read once
-  const clipBufs = {}; // id -> the decoded call, once sound is on
+  const clipBufs = {}; // id -> the decoded call, ready before the first tap
   let calling = null; // the call playing now
   let callToken = 0; // a newer tap takes over the voice
   let nameTimer = null;
@@ -235,7 +235,7 @@ export function startTrain(jungle, kit) {
   const keyboardOn = () => !!FOCUS_VISIBLE && !!train && !!train.querySelector(FOCUS_VISIBLE);
 
   /* ---------------- the riders' calls ----------------
-     Read from this site when the train comes, decoded once sound is on,
+     Read from this site and decoded before the first tap,
      and played like Meadow Day plays them: each turned to the same
      loudness (clipLevelGain), through the jungle's volume, cut with a
      short fade at Meadow Day's longest call. */

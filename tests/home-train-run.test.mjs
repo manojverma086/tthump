@@ -284,6 +284,44 @@ describe("train of friends: a rider's call is ready before the first tap", () =>
     }
   });
 
+  it("decodes on the first tap instead when the offline engine can't decode a call", async () => {
+    const { jungle, kit } = setUp();
+    const log = { decodes: [], started: [] };
+    globalThis.OfflineAudioContext = function () {
+      return {
+        decodeAudioData(bytes, ok, fail) {
+          log.decodes.push("offline");
+          setTimeout(() => fail(new Error("can't decode")), 0);
+        }
+      };
+    };
+    globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(16) });
+    const live = fakeEngine(log, "live");
+    const out = { context: live, connect() {} };
+    kit.ensureAudio = () => live;
+    kit.output = () => out;
+    try {
+      startTrain(jungle, kit);
+      tick(TRAIN_FIRST_MS + TRAIN_ARRIVE_MS + 600);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      tick(10); // the offline engine gives up on it
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      assert.deepEqual(log.decodes, ["offline", "offline", "offline"]);
+      const rider = current().innerHTML.match(/data-rider="(\w+)"/)[1];
+      const btn = element();
+      btn.dataset = { car: "coach", rider };
+      jungle.fire("pointerdown", { target: { closest: () => btn }, timeStamp: Date.now() });
+      jungle.fire("click", { target: { closest: () => btn }, timeStamp: Date.now() });
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      tick(10);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      assert.deepEqual(log.decodes.filter((k) => k === "live"), ["live"], "decoded on the tap instead");
+      assert.deepEqual(log.started, ["live"], "and still played");
+    } finally {
+      delete globalThis.OfflineAudioContext;
+    }
+  });
+
   it("reads no call ahead on a screen with no room for a train", async () => {
     const { jungle, kit } = setUp();
     jungle.hidden = true; // no room for the jungle, so no train comes
